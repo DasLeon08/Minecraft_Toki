@@ -262,61 +262,69 @@ const GOLD = hex(0xf2b544);
 const SHADOW = [hex(0xa8731a), hex(0x4f3510)];
 const WHITE = hex(0xeef2f7);
 
-// Titelbild 4:3 – 200×150 → ×6 = 1200×900
-{
-  const img = new Img(200, 150);
-  const horizon = 112;
-  scene(img, horizon, 7, 152);
-  tree(img, 22, horizon);
-  tree(img, 178, horizon);
-  grassBlock(img, 92, 76, 18, 3);
-  sprite(img, PICK, PICK_PAL, 118, 80, 2);
-  const title = 'BLOCKCRAFT';
-  const tw = textWidth(title, 3);
-  text(img, title, Math.floor((200 - tw) / 2), 14, 3, GOLD, SHADOW);
-  const tag = 'BAUEN · GRABEN · ÜBERLEBEN';
-  const gw = textWidth(tag, 1);
-  text(img, tag, Math.floor((200 - gw) / 2), 44, 1, WHITE, [hex(0x1d2550)], false);
-  save(img, 6, 'titelbild.png');
-}
+/** Beschriftungen je Sprache; die Bilder sind sonst gleich. */
+const LANGUAGES = [
+  { tag: 'BAUEN · GRABEN · ÜBERLEBEN', short: 'BAUEN · GRABEN', play: 'JETZT IM BROWSER SPIELEN', files: ['titelbild.png', 'titelbild-quadrat.png', 'banner.png'] },
+  { tag: 'BUILD · DIG · SURVIVE', short: 'BUILD · DIG', play: 'PLAY NOW IN YOUR BROWSER', files: ['titelbild-en.png', 'titelbild-quadrat-en.png', 'banner-en.png'] },
+] as const;
 
-// Quadratisch – 128×128 → ×8 = 1024×1024
-{
-  const img = new Img(128, 128);
-  const horizon = 96;
-  scene(img, horizon, 11, 100);
-  tree(img, 16, horizon);
-  grassBlock(img, 58, 58, 16, 5);
-  sprite(img, PICK, PICK_PAL, 82, 62, 2);
-  const title = 'BLOCKCRAFT';
-  const tw = textWidth(title, 2);
-  text(img, title, Math.floor((128 - tw) / 2), 12, 2, GOLD, SHADOW);
-  const tag = 'BAUEN · GRABEN';
-  text(img, tag, Math.floor((128 - textWidth(tag, 1)) / 2), 34, 1, WHITE, [hex(0x1d2550)], false);
-  save(img, 8, 'titelbild-quadrat.png');
-}
+for (const t of LANGUAGES) {
+  // Titelbild 4:3 – 200×150 → ×6 = 1200×900
+  {
+    const img = new Img(200, 150);
+    const horizon = 112;
+    scene(img, horizon, 7, 152);
+    tree(img, 22, horizon);
+    tree(img, 178, horizon);
+    grassBlock(img, 92, 76, 18, 3);
+    sprite(img, PICK, PICK_PAL, 118, 80, 2);
+    const title = 'BLOCKCRAFT';
+    const tw = textWidth(title, 3);
+    text(img, title, Math.floor((200 - tw) / 2), 14, 3, GOLD, SHADOW);
+    const tag = t.tag;
+    const gw = textWidth(tag, 1);
+    text(img, tag, Math.floor((200 - gw) / 2), 44, 1, WHITE, [hex(0x1d2550)], false);
+    save(img, 6, t.files[0]);
+  }
 
-// Banner 2:1 – 320×160 → ×5 = 1600×800
-{
-  const img = new Img(320, 160);
-  const horizon = 122;
-  scene(img, horizon, 23, 286, 0.9);
-  tree(img, 222, horizon);
-  tree(img, 314, horizon);
-  grassBlock(img, 262, 70, 20, 9);
-  sprite(img, PICK, PICK_PAL, 280, 78, 2);
-  const outline = [hex(0x1d2550)];
-  text(img, 'BLOCKCRAFT', 14, 18, 3, GOLD, SHADOW);
-  text(img, 'BAUEN · GRABEN · ÜBERLEBEN', 16, 50, 1, WHITE, outline, false);
-  // Pixel-Button «Jetzt im Browser spielen»
-  const label = 'JETZT IM BROWSER SPIELEN';
-  const bw = textWidth(label, 1) + 12;
-  const bx = 14;
-  const by = 66;
-  img.rect(bx - 1, by - 1, bw + 2, 15, hex(0x0b1220));
-  img.rect(bx, by, bw, 13, GOLD);
-  img.rect(bx, by, bw, 1, hex(0xffd884));
-  img.rect(bx, by + 11, bw, 2, hex(0xa8731a));
-  text(img, label, bx + 6, by + 3, 1, hex(0x2a1c05), [], false);
-  save(img, 5, 'banner.png');
+  // Quadratisch – 128×128 → ×8 = 1024×1024
+  {
+    const img = new Img(128, 128);
+    const horizon = 96;
+    scene(img, horizon, 11, 100);
+    tree(img, 16, horizon);
+    grassBlock(img, 58, 58, 16, 5);
+    sprite(img, PICK, PICK_PAL, 82, 62, 2);
+    const title = 'BLOCKCRAFT';
+    const tw = textWidth(title, 2);
+    text(img, title, Math.floor((128 - tw) / 2), 12, 2, GOLD, SHADOW);
+    const tag = t.short;
+    text(img, tag, Math.floor((128 - textWidth(tag, 1)) / 2), 34, 1, WHITE, [hex(0x1d2550)], false);
+    save(img, 8, t.files[1]);
+  }
+
+  // Banner 2:1 – 320×160 → ×5 = 1600×800
+  {
+    const img = new Img(320, 160);
+    const horizon = 122;
+    scene(img, horizon, 23, 286, 0.9);
+    tree(img, 222, horizon);
+    tree(img, 314, horizon);
+    grassBlock(img, 262, 70, 20, 9);
+    sprite(img, PICK, PICK_PAL, 280, 78, 2);
+    const outline = [hex(0x1d2550)];
+    text(img, 'BLOCKCRAFT', 14, 18, 3, GOLD, SHADOW);
+    text(img, t.tag, 16, 50, 1, WHITE, outline, false);
+    // Pixel-Button «Jetzt im Browser spielen»
+    const label = t.play;
+    const bw = textWidth(label, 1) + 12;
+    const bx = 14;
+    const by = 66;
+    img.rect(bx - 1, by - 1, bw + 2, 15, hex(0x0b1220));
+    img.rect(bx, by, bw, 13, GOLD);
+    img.rect(bx, by, bw, 1, hex(0xffd884));
+    img.rect(bx, by + 11, bw, 2, hex(0xa8731a));
+    text(img, label, bx + 6, by + 3, 1, hex(0x2a1c05), [], false);
+    save(img, 5, t.files[2]);
+  }
 }

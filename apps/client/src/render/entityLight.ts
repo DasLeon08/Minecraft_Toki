@@ -10,7 +10,7 @@ export interface LightEnv {
 }
 
 export function lightCurve(l: number, gamma: number): number {
-  const base = 0.035 + 0.965 * Math.pow(l, 1.6);
+  const base = 0.035 + 0.965 * l * Math.sqrt(l);
   return base + (Math.sqrt(l) * 0.75 + 0.16 - base) * gamma * 0.55 * (1 - l);
 }
 

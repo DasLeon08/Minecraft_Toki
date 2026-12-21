@@ -23,10 +23,19 @@ async function newSurvivalWorld(page: Page, name: string): Promise<{ x: number; 
   await page.waitForFunction(() => window.__bc?.screen === 'menu', null, { timeout: 30_000 });
   await page.evaluate((n) => window.__bc.create(n, 'Survival-Test', 'survival'), name);
   await page.waitForFunction(() => window.__bc.ready, null, { timeout: 120_000 });
-  await page.evaluate(() => window.__bc.simulateLock());
+  // Ebener Platz ohne Kreaturen, damit das Gelände des Seeds keine Rolle spielt
   return page.evaluate(() => {
-    const p = window.__bc.player();
-    return { x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) };
+    const b = window.__bc;
+    b.simulateLock();
+    b.mobSpawning(false);
+    const p = b.player();
+    const q = { x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) };
+    for (let dx = -4; dx <= 4; dx++)
+      for (let dz = -4; dz <= 4; dz++) {
+        for (let dy = 0; dy < 5; dy++) b.setBlock(q.x + dx, q.y + dy, q.z + dz, 0);
+        b.setBlock(q.x + dx, q.y - 1, q.z + dz, 3);
+      }
+    return q;
   });
 }
 

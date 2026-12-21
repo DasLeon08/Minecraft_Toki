@@ -16,9 +16,10 @@
   "cover_image": "bilder/titelbild.png",
   "screenshots": [
     "bilder/screenshot-1-landschaft.jpg",
-    "bilder/screenshot-2-basis.jpg",
-    "bilder/screenshot-3-werktisch.jpg",
-    "bilder/screenshot-4-mehrspieler.jpg"
+    "bilder/screenshot-2-dorf.jpg",
+    "bilder/screenshot-3-nacht.jpg",
+    "bilder/screenshot-4-werkstatt.jpg",
+    "bilder/screenshot-5-mehrspieler.jpg"
   ],
   "multiplayer": false,
   "max_players": 4,

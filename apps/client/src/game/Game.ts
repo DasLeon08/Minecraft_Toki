@@ -3,10 +3,12 @@
  * Worker, Renderer, Spieler, Sound und Speicherung.
  */
 import {
+  AABB,
   AIR,
   applyBlockChange,
   BIOME_NAMES,
   cleanRules,
+  collides,
   createGenerator,
   isDry,
   isSnowy,
@@ -42,7 +44,7 @@ import { Sound } from '../audio/Sound';
 import { env, testMode, workerCount } from '../config/env';
 import { Input } from '../input/Input';
 import { PlayerController } from '../player/PlayerController';
-import { entityLight } from '../render/entityLight';
+import { entityLight, type LightEnv } from '../render/entityLight';
 import { Renderer } from '../render/Renderer';
 import { tokiAchievement } from '../net/toki';
 import { settings } from '../settings';
@@ -54,6 +56,7 @@ import {
   chatLog,
   deathMessage,
   goalToast,
+  hudHidden,
   hurtAt,
   sleepInfo,
   worldRules,
@@ -144,6 +147,10 @@ export class Game {
   private weather: 0 | 1 | 2 = 0;
   private biome = 0;
   private biomeKey = '';
+  /** Kamera: 0 = Ich-Ansicht, 1 = von hinten, 2 = von vorn. */
+  private view: 0 | 1 | 2 = 0;
+  /** Zähler der eigenen Schläge (löst die Armbewegung der eigenen Figur aus). */
+  private swings = 0;
   private readonly chest = new THREE.Vector3();
   private readonly handLight: [number, number, number] = [1, 1, 1];
   private lightning = 8;
@@ -188,7 +195,10 @@ export class Game {
     this.players = new PlayerRenderer(() => this.remote?.joined.playerId ?? null, this.renderer.figures, this.renderer.models);
     this.player = new PlayerController(this.world, this.input, (m) => this.sendFromPlayer(m), this.renderer.mobs, this.players);
     this.player.creative = meta.mode === 'creative';
-    this.player.onSwing = () => this.renderer.hand.swing();
+    this.player.onSwing = () => {
+      this.swings++;
+      this.renderer.hand.swing();
+    };
     this.player.onLook = (y, p) => this.renderer.hand.look(y, p);
     this.player.onChip = (t) => {
       this.renderer.particles.chip(t.x + t.hx, t.y + t.hy, t.z + t.hz, t.nx, t.ny, t.nz, t.id);
@@ -784,6 +794,7 @@ export class Game {
     r.figures.begin();
     r.mobs.update(dt, this.seconds, this.world, env);
     this.players.update(dt, this.seconds, this.world, env);
+    this.thirdPerson(dt, env);
     r.figures.end();
     r.items.update(dt, this.seconds, this.world, env, cam, this.chest);
     r.objects.update(dt, this.seconds, this.world, env);
@@ -806,7 +817,7 @@ export class Game {
       }
     }
 
-    r.showHand = this.phase === 'playing' && !this.isDead && !this.player.sleeping && !this.options.bench;
+    r.showHand = this.view === 0 && !hudHidden.value && this.phase === 'playing' && !this.isDead && !this.player.sleeping && !this.options.bench;
     if (!r.showHand) return;
     entityLight(this.world, cam.position.x, cam.position.y, cam.position.z, env, this.handLight);
     r.hand.update(dt, {
@@ -819,6 +830,34 @@ export class Game {
       color: 0xf2b544,
       visible: true,
     });
+  }
+
+  /** Aussenansicht: Kamera hinter bzw. vor der eigenen Figur, vor Wänden rückt sie näher. */
+  private thirdPerson(dt: number, env: LightEnv): void {
+    const p = this.player;
+    const b = p.body;
+    if (this.view === 0 || this.phase !== 'playing' || this.isDead) {
+      this.players.drawSelf(null, dt, this.seconds, this.world, env);
+      return;
+    }
+    const cam = this.renderer.camera;
+    const eye = cam.position.clone();
+    const ps = playerState.value;
+    this.players.drawSelf(
+      { id: -1, name: '', color: 0xf2b544, x: eye.x, y: eye.y - b.eyeHeight, z: eye.z, yaw: p.yaw, pitch: p.pitch, held: p.held()?.id ?? 0, armor: ps?.armor.map((s) => s?.id ?? 0), sneak: b.sneaking, sleeping: p.sleeping, act: this.swings },
+      dt,
+      this.seconds,
+      this.world,
+      env,
+    );
+    const front = this.view === 2;
+    const yaw = p.yaw + (front ? Math.PI : 0);
+    const pitch = front ? -p.pitch : p.pitch;
+    const dir = [Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)] as const;
+    let d = 0.2;
+    while (d < 4 && !collides(this.world, AABB.fromFeet(eye.x + dir[0] * (d + 0.1), eye.y + dir[1] * (d + 0.1) - 0.15, eye.z + dir[2] * (d + 0.1), 0.15, 0.3))) d += 0.1;
+    cam.position.set(eye.x + dir[0] * d, eye.y + dir[1] * d, eye.z + dir[2] * d);
+    cam.rotation.set(pitch, yaw, 0);
   }
 
   /** 0–1: wie tief unter der Erde der Spieler ist (für Höhlengeräusche). */
@@ -873,6 +912,10 @@ export class Game {
     const inp = this.input;
     if (inp.wasPressed('debug')) showDebug.value = !showDebug.value;
     const was = this.prevScreen;
+    if (screen.value === 'playing' && was === 'playing') {
+      if (inp.wasPressed('view')) this.view = ((this.view + 1) % 3) as 0 | 1 | 2;
+      if (inp.wasPressed('hud')) hudHidden.value = !hudHidden.value;
+    }
     if (inp.wasPressed('goals') && screen.value === 'playing' && was === 'playing') {
       this.suppressPause = true;
       screen.value = 'goals';

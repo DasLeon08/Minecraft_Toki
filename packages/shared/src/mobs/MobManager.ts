@@ -1,5 +1,5 @@
 /** Verwaltet alle Kreaturen einer Welt: Spawnen, Ticken, Schaden, Zucht, Speichern. */
-import { GRASS, IS_OPAQUE, SNOWY_GRASS } from '../registry/blocks';
+import { FLUID_KIND, GRASS, IS_OPAQUE, SNOWY_GRASS } from '../registry/blocks';
 import { Rune, runeLevel } from '../sim/runes';
 import { EGG, getItem } from '../registry/items';
 import type { PlayerState } from '../sim/PlayerState';
@@ -346,6 +346,12 @@ export class MobManager {
     return n;
   }
 
+  private caveCount(p: PlayerState): number {
+    let n = 0;
+    for (const m of this.list.values()) if (m.fromCave && Math.abs(m.x - p.x) < 96 && Math.abs(m.z - p.z) < 96) n++;
+    return n;
+  }
+
   private farFromPlayers(x: number, y: number, z: number, min: number): boolean {
     for (const p of this.sim.players.values()) if (Math.hypot(p.x - x, p.y - y, p.z - z) < min) return false;
     return true;
@@ -359,9 +365,10 @@ export class MobManager {
     return -1;
   }
 
-  /** Darf hier eine feindliche Kreatur entstehen (dunkel, fester Boden, Platz)? */
+  /** Darf hier eine feindliche Kreatur entstehen (dunkel, trocken, fester Boden, Platz)? */
   darkEnough(x: number, y: number, z: number, height: number): boolean {
     const w = this.sim.world;
+    if (FLUID_KIND[w.getBlock(x, y, z)]) return false; // auch dunkler Meeresgrund ist kein Spawnplatz
     return IS_OPAQUE[w.getBlock(x, y - 1, z)] === 1 && canStand(w, x, y, z, height) && this.sim.lightAt(x, y, z) <= 5;
   }
 
@@ -377,6 +384,8 @@ export class MobManager {
       const top = this.surface(x, z);
       if (top < 0) continue;
       const cave = sim.random() < 0.55;
+      // Höhlen dürfen höchstens die Hälfte belegen – sonst bliebe die Nacht an der Oberfläche leer
+      if (cave && this.caveCount(p) >= this.hostileCap / 2) continue;
       let y = top + 1;
       if (cave) {
         y = Math.max(5, Math.min(top - 4, Math.floor(p.y) + sim.rand(41) - 20));
@@ -389,7 +398,7 @@ export class MobManager {
         const sx = x + (i ? sim.rand(7) - 3 : 0);
         const sz = z + (i ? sim.rand(7) - 3 : 0);
         const cells = Math.ceil(MOBS[t].height);
-        if (this.darkEnough(sx, y, sz, cells) && this.farFromPlayers(sx, y, sz, 24)) this.add(t, sx + 0.5, y, sz + 0.5);
+        if (this.darkEnough(sx, y, sz, cells) && this.farFromPlayers(sx, y, sz, 24)) this.add(t, sx + 0.5, y, sz + 0.5, { fromCave: cave });
       }
     }
   }

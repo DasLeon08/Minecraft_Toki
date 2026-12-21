@@ -60,10 +60,16 @@ function nameTag(name: string): THREE.Sprite {
   return sprite;
 }
 
+function newFigure(p: RemotePlayer, tag: THREE.Sprite): Figure {
+  return { tag, samples: [], walk: 0, swing: 0, attack: 0, lastAct: p.act ?? 0, held: null, heldId: 0, pos: new THREE.Vector3(p.x, p.y, p.z) };
+}
+
 /** Andere Spieler als Figuren mit Rüstung, Item in der Hand und Namensschild. */
 export class PlayerRenderer {
   readonly group = new THREE.Group();
   private readonly figures = new Map<number, Figure>();
+  /** Die eigene Figur (nur in der Aussenansicht). */
+  private self: Figure | null = null;
   private readonly base = new THREE.Matrix4();
   private readonly tmp = new THREE.Matrix4();
   private readonly light: [number, number, number] = [1, 1, 1];
@@ -83,7 +89,7 @@ export class PlayerRenderer {
       seen.add(p.id);
       let f = this.figures.get(p.id);
       if (!f) {
-        f = { tag: nameTag(p.name), samples: [], walk: 0, swing: 0, attack: 0, lastAct: p.act ?? 0, held: null, heldId: 0, pos: new THREE.Vector3(p.x, p.y, p.z) };
+        f = newFigure(p, nameTag(p.name));
         this.group.add(f.tag);
         this.figures.set(p.id, f);
       }
@@ -124,38 +130,57 @@ export class PlayerRenderer {
       const x = a.p.x + (p.x - a.p.x) * k;
       const y = a.p.y + (p.y - a.p.y) * k;
       const z = a.p.z + (p.z - a.p.z) * k;
-      const moved = Math.hypot(x - f.pos.x, z - f.pos.z);
-      f.pos.set(x, y, z);
-      const speed = moved / Math.max(1e-3, dt);
-      f.walk += Math.min(speed, 8) * dt * 2.6;
-      f.swing += (Math.min(1, speed / 4) - f.swing) * Math.min(1, dt * 10);
-      f.attack = Math.max(0, f.attack - dt * 4);
       let dy = p.yaw - a.p.yaw;
       if (dy > Math.PI) dy -= Math.PI * 2;
       if (dy < -Math.PI) dy += Math.PI * 2;
-      const pose: Pose = {
-        walk: f.walk,
-        swing: f.swing,
-        headYaw: 0,
-        headPitch: p.pitch,
-        time: seconds,
-        attack: Math.sin(f.attack * Math.PI),
-        swell: 0,
-        sheared: false,
-        grazing: false,
-        variant: 0,
-        sneaking: !!p.sneak,
-        armor: armorColors(p.armor),
-        color: p.color,
-      };
-      this.base.makeRotationY(a.p.yaw + dy * k);
-      if (p.sleeping) this.base.multiply(this.tmp.makeRotationX(-Math.PI / 2));
-      this.base.setPosition(x, y - (p.sneak ? 0.12 : 0), z);
-      entityLight(world, x, y + 1.2, z, env, this.light);
-      drawModel(this.batch, WANDERER, this.base, pose, this.light, 0);
-      f.tag.position.set(x, y + (p.sleeping ? 0.8 : 2.2), z);
-      this.updateHeld(f, p, pose);
+      this.draw(f, p, x, y, z, a.p.yaw + dy * k, dt, seconds, world, env);
     }
+  }
+
+  /** Zeichnet die eigene Figur in der Aussenansicht; `null` blendet sie aus. */
+  drawSelf(p: RemotePlayer | null, dt: number, seconds: number, world: World, env: LightEnv): void {
+    if (!p) {
+      if (this.self?.held) this.group.remove(this.self.held);
+      this.self = null;
+      return;
+    }
+    const f = (this.self ??= newFigure(p, new THREE.Sprite()));
+    if ((p.act ?? 0) !== f.lastAct) {
+      f.lastAct = p.act ?? 0;
+      f.attack = 1;
+    }
+    this.draw(f, p, p.x, p.y, p.z, p.yaw, dt, seconds, world, env);
+  }
+
+  private draw(f: Figure, p: RemotePlayer, x: number, y: number, z: number, yaw: number, dt: number, seconds: number, world: World, env: LightEnv): void {
+    const moved = Math.hypot(x - f.pos.x, z - f.pos.z);
+    f.pos.set(x, y, z);
+    const speed = moved / Math.max(1e-3, dt);
+    f.walk += Math.min(speed, 8) * dt * 2.6;
+    f.swing += (Math.min(1, speed / 4) - f.swing) * Math.min(1, dt * 10);
+    f.attack = Math.max(0, f.attack - dt * 4);
+    const pose: Pose = {
+      walk: f.walk,
+      swing: f.swing,
+      headYaw: 0,
+      headPitch: p.pitch,
+      time: seconds,
+      attack: Math.sin(f.attack * Math.PI),
+      swell: 0,
+      sheared: false,
+      grazing: false,
+      variant: 0,
+      sneaking: !!p.sneak,
+      armor: armorColors(p.armor),
+      color: p.color,
+    };
+    this.base.makeRotationY(yaw);
+    if (p.sleeping) this.base.multiply(this.tmp.makeRotationX(-Math.PI / 2));
+    this.base.setPosition(x, y - (p.sneak ? 0.12 : 0), z);
+    entityLight(world, x, y + 1.2, z, env, this.light);
+    drawModel(this.batch, WANDERER, this.base, pose, this.light, 0);
+    f.tag.position.set(x, y + (p.sleeping ? 0.8 : 2.2), z);
+    this.updateHeld(f, p, pose);
   }
 
   private updateHeld(f: Figure, p: RemotePlayer, pose: Pose): void {
@@ -198,5 +223,7 @@ export class PlayerRenderer {
 
   dispose(): void {
     for (const [id, f] of [...this.figures]) this.remove(id, f);
+    if (this.self?.held) this.group.remove(this.self.held);
+    this.self = null;
   }
 }

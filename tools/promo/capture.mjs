@@ -4,8 +4,7 @@
  * Titelbild und Banner sind flache Pixel-Art (tools/texturegen/src/pixelart.ts, `pnpm promo:pixel`).
  * Voraussetzung: `pnpm build`. Aufruf: `pnpm promo` → docs/toki/
  *
- * Optional: `pnpm promo -- landschaft mehrspieler` rendert nur ausgewählte Szenen
- * (zusätzlich verfügbar: `nacht`).
+ * Optional: `pnpm promo -- landschaft mehrspieler` rendert nur ausgewählte Szenen.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, statSync } from 'node:fs';
@@ -20,8 +19,7 @@ const BASE = `http://localhost:${PORT}`;
 mkdirSync(OUT, { recursive: true });
 
 const only = process.argv.slice(2);
-const DEFAULT_SCENES = ['landschaft', 'basis', 'werktisch', 'mehrspieler'];
-const want = (name) => (only.length === 0 ? DEFAULT_SCENES.includes(name) : only.includes(name));
+const want = (name) => only.length === 0 || only.includes(name);
 
 const HIDE_ALL = `.hud, .notice, .click-to-play, .debug { display: none !important; }`;
 const HIDE_UI_NOISE = `.notice, .click-to-play, .debug, .held-name { display: none !important; }`;
@@ -48,7 +46,7 @@ async function startServer() {
 async function openWorld(page, { seed, mode = 'creative', name = 'Promo' }) {
   // Grössere Sichtweite für weite Ausblicke
   await page.addInitScript(() => localStorage.setItem('bc.settings.v1', JSON.stringify({ renderDistance: 12 })));
-  await page.goto(`${BASE}/?test=1&nosw=1&pixel=2`);
+  await page.goto(`${BASE}/?test=1&nosw=1&pixel=1`);
   await page.waitForFunction(() => window.__bc?.screen === 'menu', null, { timeout: 30_000 });
   await page.evaluate(({ name, seed, mode }) => window.__bc.create(name, seed, mode), { name, seed, mode });
   await page.waitForFunction(() => window.__bc.ready, null, { timeout: 120_000 });
@@ -84,186 +82,128 @@ async function shot(page, file, css, type = 'jpeg') {
 // ---------------------------------------------------------------------------
 
 const SCENES = {
-  /** Panorama über Wald und Gebirge im warmen Morgenlicht. */
+  /** Panorama: Fluss, Wüstenhang und Gebirge am Vormittag. */
   async landschaft(browser) {
     const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
-    await openWorld(page, { seed: '1111838275' });
+    await openWorld(page, { seed: 'Blockcraft' });
+    await page.keyboard.press('F1');
     await page.evaluate(() => {
-      // Wald im Vordergrund, verschneiter Gipfel in der Bildmitte, Sonne ausserhalb des Bildes
-      window.__bc.teleport(300.5, 112, 0.5, true);
-      window.__bc.look(-Math.PI / 2 - 0.6, -0.22);
-      window.__bc.setTime(2600);
+      window.__bc.teleport(300.5, 88, 780.5, true);
+      window.__bc.look(Math.PI, -0.1);
     });
     await settle(page);
+    await page.evaluate(() => window.__bc.setTime(4200));
     const file = await shot(page, 'screenshot-1-landschaft.jpg', HIDE_ALL);
     await page.close();
     return file;
   },
 
-  /** Survival-Basis mit Werktisch, brennender Schmelze, Truhe und Fackeln. */
-  async basis(browser) {
+  /** Dorf auf der Blumenwiese am späten Nachmittag, mit Tieren und Siedlern. */
+  async dorf(browser) {
     const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
-    await openWorld(page, { seed: 'Abenteuer', mode: 'survival' });
+    await openWorld(page, { seed: 'Blockcraft' });
+    await page.keyboard.press('F1');
     await page.evaluate(() => {
-      const bc = window.__bc;
-      const p = bc.player();
-      const x0 = Math.floor(p.x) - 3;
-      const z0 = Math.floor(p.z) - 9;
-      let g = 120;
-      while (g > 0 && [0, 20, 21, 22, 35].includes(bc.getBlock(x0 + 3, g, z0 + 3))) g--;
-      // Fundament und kleine Hütte aus Brettern und Bruchstein
-      // Freie, ebene Wiese vor der Hütte (für den Blick der Kamera)
-      for (let x = -4; x < 11; x++)
-        for (let z = 6; z < 16; z++) {
-          bc.setBlock(x0 + x, g, z0 + z, 3);
-          for (let y = 1; y < 8; y++) bc.setBlock(x0 + x, g + y, z0 + z, 0);
-          for (let y = 1; y < 4; y++) bc.setBlock(x0 + x, g - y, z0 + z, 2);
-        }
-      for (let x = 0; x < 7; x++)
-        for (let z = 0; z < 6; z++) {
-          bc.setBlock(x0 + x, g, z0 + z, 18);
-          for (let y = 1; y < 6; y++) bc.setBlock(x0 + x, g + y, z0 + z, 0);
-        }
-      for (let x = 0; x < 7; x++)
-        for (let y = 1; y <= 3; y++) {
-          bc.setBlock(x0 + x, g + y, z0, y === 3 ? 8 : 10);
-        }
-      for (let z = 0; z < 6; z++) for (let y = 1; y <= 3; y++) bc.setBlock(x0, g + y, z0 + z, y === 3 ? 8 : 18);
-      for (let x = 0; x < 7; x++) for (let z = 0; z < 4; z++) bc.setBlock(x0 + x, g + 4, z0 + z, 10);
-      bc.setBlock(x0 + 2, g + 2, z0, 17);
-      bc.setBlock(x0 + 4, g + 2, z0, 17);
-      bc.setBlock(x0 + 1, g + 1, z0 + 1, 29);
-      bc.setBlock(x0 + 3, g + 1, z0 + 1, 30);
-      bc.setBlock(x0 + 5, g + 1, z0 + 1, 32);
-      bc.setBlock(x0 + 2, g + 1, z0 + 2, 33);
-      bc.setBlock(x0 + 6, g + 1, z0 + 4, 33);
-      bc.teleport(x0 + 3.5, g + 1, z0 + 1.5, false);
-      window.__promo = { x0, z0, g };
-    });
-    // Schmelze anfeuern
-    await page.evaluate(() => {
-      const bc = window.__bc;
-      const { x0, z0, g } = window.__promo;
-      bc.give(15, 12);
-      bc.give(bc.itemId('kohle'), 6);
-      bc.send({ t: 'useBlock', x: x0 + 3, y: g + 1, z: z0 + 1 });
-      const w = bc.window();
-      bc.send({ t: 'windowClick', slot: w.findIndex((s, k) => k >= 3 && s && s.id === 15), button: 0, shift: true });
-      const w2 = bc.window();
-      bc.send({ t: 'windowClick', slot: w2.findIndex((s, k) => k >= 3 && s && s.id === bc.itemId('kohle')), button: 0, shift: true });
-      bc.send({ t: 'closeWindow' });
-      bc.tick(40);
-    });
-    await page.waitForTimeout(500);
-    await page.evaluate(() => {
-      const bc = window.__bc;
-      const { x0, z0, g } = window.__promo;
-      // Inventar für die Hotbar
-      for (const [k, n] of [['eisen_spitzhacke', 1], ['stein_axt', 1], ['fackel', 24], ['apfel', 5], ['eisenbarren', 7], ['lumit', 2]]) bc.give(bc.itemId(k), n);
-      bc.give(18, 48);
-      bc.give(10, 32);
-      bc.send({ t: 'selectSlot', slot: 0 });
-      bc.setBlock(x0 + 8, g + 1, z0 + 7, 33);
-      bc.setBlock(x0 - 2, g + 1, z0 + 8, 35);
-      bc.teleport(x0 + 4.2, g + 1, z0 + 8.6, false);
-      bc.look(0.18, -0.16);
-      bc.setTime(24000 * 0.2);
-      bc.simulateLock();
+      window.__bc.teleport(-450.5, 74, -214.5, true);
+      window.__bc.look(0.95, -0.14);
     });
     await settle(page);
-    const file = await shot(page, 'screenshot-2-basis.jpg', HIDE_UI_NOISE);
+    await page.evaluate(() => {
+      const bc = window.__bc;
+      bc.setTime(10400);
+      // Tiere und Siedler im Vordergrund
+      const put = (type, x, z, init) => bc.spawnMob(type, x, bc.surface(Math.floor(x), Math.floor(z)) + 1, z, init);
+      put(0, -456.5, -219.5, { yaw: 1.2 });
+      put(0, -458.5, -217.5, { yaw: -0.8, variant: 1 });
+      put(0, -457.5, -216.2, { yaw: 2.2, age: -9000 });
+      put(3, -454.5, -219.5, { yaw: 0.4 });
+      put(9, -460.5, -220.5, { yaw: -2.2, profession: 0 });
+    });
+    await page.waitForTimeout(700);
+    const file = await shot(page, 'screenshot-2-dorf.jpg', HIDE_ALL);
     await page.close();
     return file;
   },
 
-  /** Werktisch-Fenster mit Rezept für die Eisen-Spitzhacke. */
-  async werktisch(browser) {
+  /** Nachts im Dorf: Kreaturen greifen an, Schwert in der Hand. */
+  async nacht(browser) {
     const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
-    await openWorld(page, { seed: 'Abenteuer', mode: 'survival' });
-    const p = await page.evaluate(() => {
+    await openWorld(page, { seed: 'Blockcraft', mode: 'survival' });
+    const spot = await page.evaluate(() => {
       const bc = window.__bc;
+      bc.mobSpawning(false);
+      const [x, z] = [-472, -218];
+      bc.teleport(x + 0.5, 90, z + 0.5, true);
+      return { x, z };
+    });
+    // Erst laden, dann ausrüsten und an den Dorfplatz stellen
+    await settle(page);
+    await page.evaluate(({ x, z }) => {
+      const bc = window.__bc;
+      const y = bc.surface(x, z) + 1;
+      for (const [k, n] of [['lumit_schwert', 1], ['bogen', 1], ['pfeil', 41], ['eisen_spitzhacke', 1], ['fackel', 28], ['grunzel_gebraten', 6], ['wassereimer', 1]]) bc.give(bc.itemId(k), n);
+      bc.give(10, 48);
+      bc.addXp(420);
+      for (const [dx, dz] of [[-3, -3], [3, -4], [-5, -8], [5, -9], [0, -11]]) {
+        const h = bc.surface(x + dx, z + dz) + 1;
+        if (bc.getBlock(x + dx, h, z + dz) === 0) bc.setBlock(x + dx, h, z + dz, 33);
+      }
+      bc.teleport(x + 0.5, y, z + 0.5, false);
+      bc.look(0.05, -0.08);
+      bc.send({ t: 'selectSlot', slot: 0 });
+      bc.setTime(17200);
+      bc.simulateLock();
+    }, spot);
+    await page.waitForTimeout(1500);
+    await page.evaluate(({ x, z }) => {
+      const bc = window.__bc;
+      const put = (type, dx, dz, init) => bc.spawnMob(type, x + dx + 0.5, bc.surface(x + dx, z + dz) + 1, z + dz + 0.5, init);
+      put(4, -1, -4, { yaw: Math.PI });
+      put(4, 2, -6, { yaw: Math.PI });
+      put(5, -3, -8, { yaw: Math.PI });
+      put(7, 3, -7, { yaw: Math.PI });
+      put(6, 0, -9, { yaw: Math.PI });
+    }, spot);
+    await page.waitForTimeout(350);
+    const file = await shot(page, 'screenshot-3-nacht.jpg', `${HIDE_UI_NOISE} .hurt-flash, .low-health { display: none !important; }`);
+    await page.close();
+    return file;
+  },
+
+  /** Werktisch mit Rezeptbuch: Eisenspitzhacke per Klick gelegt. */
+  async werkstatt(browser) {
+    const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+    await openWorld(page, { seed: 'Morgenrot', mode: 'survival' });
+    await page.evaluate(() => {
+      const bc = window.__bc;
+      bc.mobSpawning(false);
       const p = bc.player();
       const q = { x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) };
       bc.setBlock(q.x + 1, q.y, q.z, 29);
-      for (const [k, n] of [['eisenbarren', 9], ['stock', 16], ['holz_spitzhacke', 1], ['stein_schwert', 1], ['fackel', 20], ['apfel', 4], ['kohle', 11]]) bc.give(bc.itemId(k), n);
-      bc.give(18, 40);
-      bc.give(10, 24);
-      bc.give(8, 12);
+      for (const [k, n] of [['eisenbarren', 24], ['stock', 16], ['holz_axt', 1], ['stein_schwert', 1], ['fackel', 20], ['brot', 4], ['kohle', 11], ['leder', 9], ['faden', 6], ['weizengarbe', 12]]) bc.give(bc.itemId(k), n);
+      for (const [id, n] of [[18, 40], [10, 52], [8, 12]]) bc.give(id, n);
+      bc.addXp(150);
+      bc.setTime(5000);
       bc.send({ t: 'useBlock', x: q.x + 1, y: q.y, z: q.z });
-      return q;
     });
     await page.waitForFunction(() => window.__bc.screen === 'inventory');
-    const slotOf = (key) => page.evaluate((key) => window.__bc.window().findIndex((s, k) => k >= 10 && s && s.id === window.__bc.itemId(key)), key);
-    const ingot = await slotOf('eisenbarren');
-    await page.click(`[data-slot="${ingot}"]`);
-    for (const c of [1, 2, 3]) await page.click(`[data-slot="${c}"]`, { button: 'right' });
-    await page.click(`[data-slot="${ingot}"]`);
-    const stick = await slotOf('stock');
-    await page.click(`[data-slot="${stick}"]`);
-    for (const c of [5, 8]) await page.click(`[data-slot="${c}"]`, { button: 'right' });
-    await page.click(`[data-slot="${stick}"]`);
+    await page.locator('.recipes input.search').fill('Eisen');
+    await page.locator('.recipe.ready').first().click();
+    await page.locator('.recipes input.search').fill('');
     await page.hover('[data-slot="0"]');
-    await page.waitForTimeout(300);
-    void p;
-    const file = await shot(page, 'screenshot-3-werktisch.jpg', HIDE_UI_NOISE);
+    await settle(page, 1500);
+    const file = await shot(page, 'screenshot-4-werkstatt.jpg', HIDE_UI_NOISE);
     await page.close();
     return file;
   },
 
-  /** Nachtszene: Sternenhimmel, Fackeln und Leuchtkristalle. */
-  async nacht(browser) {
-    const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
-    await openWorld(page, { seed: 'Abenteuer' });
-    await page.evaluate(() => {
-      const bc = window.__bc;
-      const p = bc.player();
-      const cx = Math.floor(p.x) + 2;
-      const cz = Math.floor(p.z) - 10;
-      let g = 120;
-      while (g > 0 && [0, 20, 21, 22, 35].includes(bc.getBlock(cx, g, cz))) g--;
-      // Kleiner Platz mit Ziegelturm, Leuchtkristallen und Fackeln
-      for (let dx = -5; dx <= 5; dx++)
-        for (let dz = -5; dz <= 5; dz++) {
-          if (dx * dx + dz * dz > 30) continue;
-          bc.setBlock(cx + dx, g, cz + dz, Math.abs(dx) + Math.abs(dz) < 3 ? 19 : 18);
-          for (let y = 1; y < 8; y++) bc.setBlock(cx + dx, g + y, cz + dz, 0);
-        }
-      for (let y = 1; y <= 5; y++)
-        for (const [dx, dz] of [
-          [-1, -1],
-          [1, -1],
-          [-1, 1],
-          [1, 1],
-        ])
-          bc.setBlock(cx + dx, g + y, cz + dz, y === 5 ? 24 : 19);
-      bc.setBlock(cx, g + 6, cz, 24);
-      for (const [dx, dz] of [
-        [-4, 0],
-        [4, 0],
-        [0, -4],
-        [0, 4],
-        [-3, -3],
-        [3, 3],
-        [3, -3],
-        [-3, 3],
-      ])
-        bc.setBlock(cx + dx, g + 1, cz + dz, 33);
-      bc.teleport(cx + 0.5, g + 3.2, cz + 10.5, true);
-      bc.look(0, -0.12);
-      bc.setTime(24000 * 0.82);
-    });
-    await settle(page);
-    const file = await shot(page, 'extra-nacht.jpg', HIDE_ALL);
-    await page.close();
-    return file;
-  },
   /** Mehrspieler: zwei Browser im selben Raum, der Gast baut, beide chatten. */
   async mehrspieler(browser) {
     const open = async () => {
       const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
       const page = await ctx.newPage();
       await page.addInitScript(() => localStorage.setItem('bc.settings.v1', JSON.stringify({ renderDistance: 8 })));
-      await page.goto(`${BASE}/?test=1&nosw=1&pixel=2`);
+      await page.goto(`${BASE}/?test=1&nosw=1&pixel=1`);
       await page.waitForFunction(() => window.__bc?.screen === 'menu', null, { timeout: 30_000 });
       return { ctx, page };
     };
@@ -363,7 +303,7 @@ const SCENES = {
     );
     await host.page.waitForFunction(() => window.__bc.chat().length >= 2, null, { timeout: 20_000 });
     await settle(host.page, 2000);
-    const file = await shot(host.page, 'screenshot-4-mehrspieler.jpg', HIDE_UI_NOISE);
+    const file = await shot(host.page, 'screenshot-5-mehrspieler.jpg', HIDE_UI_NOISE);
     await host.page.evaluate(() => window.__bc.quit());
     await host.page.waitForTimeout(1500);
     await guest.ctx.close();

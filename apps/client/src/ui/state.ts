@@ -100,6 +100,8 @@ export const invitedCode = signal('');
 export const attackCharge = signal(1);
 /** Kreatur oder Mitspieler im Fadenkreuz. */
 export const aiming = signal(false);
+/** F1: Anzeigen und Hand ausgeblendet. */
+export const hudHidden = signal(false);
 /** Schläft gerade: Zahl der Schlafenden / aller Spieler. */
 export const sleepInfo = signal<{ sleeping: number; total: number } | null>(null);
 export const worldRules = signal<WorldRules | null>(null);

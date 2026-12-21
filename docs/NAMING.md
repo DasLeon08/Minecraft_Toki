@@ -40,25 +40,47 @@ String-IDs haben den Namespace `bc:` (z. B. `bc:leuchtkristall`).
 
 Werkzeuge sind bewusst senkrecht gezeichnet (eigene Form), Lumit ist violett.
 
+## Im Spiel (Version 0.2)
+
+### Kreaturen
+
+Alle Kreaturen sind eigene Entwürfe: eigener Körperbau, eigenes Verhalten, eigene Laute.
+
+| ID | Name | Entwurf |
+|---|---|---|
+| `wollbock` | Wollbock | Widder mit gedrehten Hörnern und gestreiftem Fell |
+| `grunzel` | Grunzel | borstiger Waldgrunzer mit Hauer und Moospolster auf dem Rücken |
+| `hornrind` | Hornrind | grau geschecktes Rind mit Höcker und weit ausladenden Hörnern |
+| `pickhuhn` | Pickhuhn | blaugrün gepunktetes Laufhuhn mit rotem Kamm |
+| `moderling` | Moderling | Wesen aus Moos, Erde und Wurzeln; zerbröselt im Sonnenlicht |
+| `dornling` | Dornling | wandelnde Pflanze mit Blütenkopf, schiesst Dornen und hält Abstand |
+| `krabbler` | Höhlenkrabbler | sechsbeiniger Panzer mit leuchtenden Kristallen, klettert Wände hoch |
+| `sporling` | Sporling | Pilzwesen, das sich aufbläht und platzt; hinterlässt eine Sporenwolke |
+| `steinhueter` | Steinhüter | Wächter aus Mauerwerk mit Glutrune, bewacht Wächterkammern |
+| `siedler` | Siedler | Dorfbewohner mit Strohhut (Bauer, Schmied, Gelehrter, Jäger) |
+
+### Blöcke, Items, Systeme
+
+| Name | Rolle |
+|---|---|
+| Runenkunde, Runentisch, Runenkristall | Verbessern von Werkzeug, Waffen, Bogen und Rüstung mit zehn Runen (Flinkheit, Zähigkeit, Glücksgriff, Sanfte Hand, Schärfe, Wucht, Glut, Spannkraft, Schutz, Federfall) |
+| Glutglas | entsteht, wo Wasser auf eine Lavaquelle trifft |
+| Tiefenstein | dunkles Gestein in der Tiefe |
+| Sprengfass | Fass mit Lunte |
+| Brutstein, Wächterstein, Schatztruhe | Verliese und Wächterkammern |
+| Dorfstein, Goldmünze | Dörfer und Handel |
+| Kompost, Moosklumpen, Dorn, Sporenpulver, Faden, Feder | Materialien |
+
 ## Geplant
 
 | Rolle | Name |
 |---|---|
-| Spielfigur | Wanderer |
-| vulkanisches Glas | Glutglas |
 | Logiksystem / Leitstaub | Glimmwerk / Glimmstaub |
-| Kolben | Stösser |
-| explodierender Mob | Zischling |
-| untoter Nahkämpfer | Moderling |
-| Bogenschütze | Knöchler |
-| Spinnen-Mob | Krabbler |
-| teleportierender Mob | Flimmerer |
-| Schaf / Schwein / Kuh / Huhn | Wollbock / Grunzel / Hornrind / Pickhuhn |
-| Feuer-Dimension | Aschelande |
-| Leere-Dimension | Sternenrand |
-| Endboss | Leerwyrm |
-| Verzauberungen | Runenkunde |
-| Dorfbewohner | Siedler |
+| schiebender Block | Stösser |
+| weitere Dimension | Sternenrand |
+
+Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –
+keine Gegenstücke, die nur umbenannt sind.
 
 ## Hinweis zum Spielnamen
 

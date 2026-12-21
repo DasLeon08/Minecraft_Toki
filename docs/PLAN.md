@@ -164,15 +164,12 @@ Generische Begriffe (Stein, Erde, Sand, Holz, Eisen, Gold, Kohle, Wasser) sind n
 | Werkbank / Ofen | Werktisch / Schmelze |
 | Logiksystem + Staub | Glimmwerk / Glimmstaub |
 | Kolben | Stösser |
-| Explodierender Mob | Zischling |
+| Explodierende Kreatur | Sporling (eigenes Pilzwesen) |
 | Untoter Nahkämpfer | Moderling |
-| Bogenschütze | Knöchler |
+| Fernkämpfer | Dornling (eigene Pflanze) |
 | Spinnen-Mob | Krabbler |
-| Teleportierender Mob | Flimmerer |
 | Schaf / Schwein / Kuh / Huhn | Wollbock / Grunzel / Hornrind / Pickhuhn |
-| Feuer-Dimension | Aschelande |
 | Leere-Dimension | Sternenrand |
-| Endboss | Leerwyrm |
 | Verzauberung | Runenkunde |
 | Dorfbewohner | Siedler |
 
@@ -289,9 +286,9 @@ WsTransport, binäres Protokoll, RoomManager mit Raumcodes, Welt-Upload durch de
 **Abnahme**: ☐ Server-Integrationstests grün ☐ falscher Code → klare Meldung ☐ 30 Fehlversuche/min → Sperre ☐ Raum leer → nach Timeout geschlossen + Sync ☐ Test auf dem echten Render-Deploy ☐ Speicher pro Raum < 150 MB
 
 ### Phase 4 – Mobs & Kampf (bis Fr 12.03.2027)
-Entity-System, 4 friedliche Tiere, 4 feindliche Kreaturen (Moderling, Knöchler, Zischling, Krabbler), Spawn-Regeln nach Licht und Zeit, A*-Pathfinding, Nahkampf, Bogen und Pfeile, Rückstoss, Loot, Essen von Fleisch, Bett zum Überspringen der Nacht. Läuft serverseitig, also auch im MP.
+Entity-System, 4 friedliche Tiere, 4 feindliche Kreaturen (Moderling, Dornling, Sporling, Höhlenkrabbler), Spawn-Regeln nach Licht und Zeit, A*-Pathfinding, Nahkampf, Bogen und Pfeile, Rückstoss, Loot, Essen von Fleisch, Bett zum Überspringen der Nacht. Läuft serverseitig, also auch im MP.
 **SMART**: Bis 12.03. spawnen nachts feindliche Kreaturen, die den Spieler über Hindernisse (Stufen, Löcher) bis 32 Blöcke verfolgen. Mit 40 aktiven Mobs bleibt der Benchmark bei ≥ 60 FPS und der Server-Tick unter 25 ms.
-**Abnahme**: ☐ Pathfinding-Unit-Tests (Labyrinth-Testfälle) ☐ Zischling-Explosion zerstört Blöcke korrekt und mit Lichtupdate ☐ Mobs im MP synchron ☐ Checkliste Phase 4
+**Abnahme**: ☐ Pathfinding-Unit-Tests (Labyrinth-Testfälle) ☐ Sporling-Explosion zerstört Blöcke korrekt und mit Lichtupdate ☐ Mobs im MP synchron ☐ Checkliste Phase 4
 
 ### Phase 5 – Glimmwerk (Logiksystem) (bis Fr 16.04.2027)
 Glimmstaub-Leitungen (Stärke 0–15), Hebel, Taster, Druckplatten, Lampen, Türen, Verzögerer, Inverter, Stösser (Kolben-Äquivalent), Tick-genaue Auswertung.
@@ -302,8 +299,8 @@ Dorf-Generierung (Strukturbausteine), Siedler mit Tagesablauf und Handel, XP-Sys
 **SMART**: Bis 21.05. erzeugt jeder Seed in ≤ 1000 Blöcken Umkreis um den Spawn mindestens ein Dorf. Handel mit 3 Berufen und 10 Runen-Effekte sind spielbar und getestet.
 
 ### Phase 7 – Dimensionen & Bosse (bis Fr 02.07.2027)
-Portal-System, Aschelande (eigene Generierung, Mobs, Materialien), Sternenrand mit Endboss Leerwyrm, Abspann.
-**SMART**: Bis 02.07. kann ein Survival-Durchlauf von Spawn bis zum besiegten Leerwyrm komplett ohne Cheats abgeschlossen werden, mit gleichbleibenden FPS-Zielen in allen Dimensionen.
+Zugang zu weiteren Dimensionen mit eigenem Konzept (Arbeitsname Sternenrand), eigener Endgegner, Abspann.
+**SMART**: Bis 02.07. kann ein Survival-Durchlauf von Spawn bis zum besiegten Endgegner komplett ohne Cheats abgeschlossen werden, mit gleichbleibenden FPS-Zielen in allen Dimensionen.
 
 ### Phase 8 (optional) – Mobile & Feinschliff
 Touch-Steuerung (virtueller Stick, Tippen zum Platzieren, Halten zum Abbauen), automatische Grafikstufen, Controller-Support.
@@ -353,3 +350,14 @@ Jede Phase endet mit: CI grün (Lint, Typecheck, Unit, E2E), Benchmark-Werte im 
 - **Texturstil** (12.11.2026): wählbar im Einstellungsmenü – *Fein* (16×16), *Pixelig* (2×2-Pixel, **Standard**), *Sehr pixelig* (4×4-Pixel). Live umschaltbar; `?pixel=1|2|4` überschreibt den Stil für Vergleiche.
 - **Env-Validierung**: eigener, abhängigkeitsfreier Validator in `packages/shared/src/config/env.ts` statt `zod` (kleineres Client-Bundle, gleiche Funktion).
 - **Benchmarks**: Vitest 5 hat keine `bench`-API mehr → Performance-Budgets als normale Tests (`packages/shared/test/perf.test.ts`).
+
+### Version 0.2 (volles Survival-Gameplay)
+
+- Phase 4 (Kreaturen und Kampf) und Phase 6 (Dörfer, Handel, Runenkunde) wurden zusammen umgesetzt, dazu
+  Bauteile, Bauernhof, Wetter, neue Landschaft und Ziele. Offen bleiben Glimmwerk und weitere Dimensionen.
+- Blockzustände (Richtung, offen, Wachstum) sind eigene IDs ab 512. Die Reihenfolge ist Teil des
+  Speicherformats: neue Zustände nur hinten anhängen.
+- Der Weltgenerator ist versioniert (`genVersion` in der Welt): 0.1-Welten nutzen weiter Generator 2
+  (`gen/terrainV2.ts`, eingefroren), neue Welten Generator 3.
+- Kreaturen sind eigene Entwürfe. Früher geplante Gegenstücke zu bekannten Figuren wurden aus der Namensliste gestrichen.
+- Sprinten liegt auf R statt Strg, weil Strg+W im Browser den Tab schliesst.

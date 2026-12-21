@@ -33,6 +33,7 @@ import {
   chatLog,
   deathMessage,
   hurtAt,
+  hudHidden,
   sleepInfo,
   worldRules,
   mpStatus,
@@ -531,6 +532,8 @@ function Hud() {
   const playing = screen.value === 'playing';
   const ps = playerState.value;
   const charge = attackCharge.value;
+  // Ausgeblendet nur beim Spielen; Chat, Meldungen und Fenster bleiben erreichbar
+  if (hudHidden.value && playing && pointerLocked.value) return null;
   return (
     <div class="hud">
       {underwater.value && <div class="underwater" />}

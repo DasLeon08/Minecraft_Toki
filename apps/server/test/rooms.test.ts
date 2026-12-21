@@ -96,10 +96,10 @@ class Client {
   }
 }
 
-async function hostRoom(name = 'Host', uploads: [number, number, Uint8Array][] = []): Promise<{ host: Client; code: string }> {
+async function hostRoom(name = 'Host', uploads: [number, number, Uint8Array][] = [], extra: object = {}): Promise<{ host: Client; code: string }> {
   const host = new Client(name);
   await host.ready;
-  host.send({ t: 'createRoom', seed: 4242, time: 1000, mode: 'creative', worldName: 'Testwelt', spawn: { x: 0.5, y: 80, z: 0.5 } });
+  host.send({ t: 'createRoom', seed: 4242, time: 1000, mode: 'creative', worldName: 'Testwelt', spawn: { x: 0.5, y: 80, z: 0.5 }, ...extra });
   const created = await host.wait('roomCreated');
   for (const [cx, cz, data] of uploads) host.ws.send(encodeFrame(Frame.Upload, cx, cz, data));
   host.send({ t: 'uploadDone' });
@@ -200,6 +200,102 @@ describe('Multiplayer-Räume', () => {
     await host.wait('hostState');
     expect(server.rooms.get(code)?.closed ?? true).toBe(true);
     host.close();
+  });
+
+  it('Kreaturen: beide sehen dieselben, Angriff wirkt, Tiere kommen zum Host zurück', async () => {
+    const col = new ChunkColumn(0, 0);
+    for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) col.setBlock(x, 50, z, STONE);
+    const { host, code } = await hostRoom('Host', [[0, 0, encodeColumn(col)]], {
+      mode: 'survival',
+      spawn: { x: 8.5, y: 51, z: 8.5 },
+      rules: { difficulty: 0 },
+      mobs: [
+        { type: 'hornrind', x: 7.5, y: 51, z: 8.5, yaw: 0, health: 14, age: 0, variant: 0, seed: 5 },
+        { type: 'grunzel', x: 12.5, y: 51, z: 12.5, yaw: 0, health: 10, age: 0, variant: 0, seed: 6 },
+      ],
+      items: [{ item: { id: BRICKS, count: 3 }, x: 2.5, y: 51, z: 2.5, age: 0 }],
+    });
+    const guest = new Client('Gast');
+    await guest.ready;
+    guest.send({ t: 'joinRoom', code });
+    const joined = await guest.wait('joined');
+    expect(joined.rules.difficulty).toBe(0);
+    expect(joined.genVersion).toBe(3);
+    const room = server.rooms.get(code)!;
+    room.sim.mobs.spawning = false;
+    const a = await host.wait('mobs', (e) => e.list.length >= 2);
+    const b = await guest.wait('mobs', (e) => e.list.length >= 2);
+    const ids = (l: typeof a.list) => l.map((m) => m[0]).sort();
+    expect(ids(a.list)).toEqual(ids(b.list));
+    await guest.wait('items', (e) => e.list.some((i) => i.item.id === BRICKS));
+
+    // Der Gast greift das Hornrind an: Schaden und Rückstoss passieren auf dem Server
+    const cow = [...room.sim.mobs.list.values()].find((m) => m.def.key === 'hornrind')!;
+    const p = room.sim.getPlayer(2)!;
+    [cow.x, cow.z] = [p.x + 1.5, p.z];
+    guest.send({ t: 'attack', mob: cow.id });
+    await guest.waitFor(() => cow.health < 14);
+    // Zu weit entfernte Ziele zählen nicht
+    const pig = [...room.sim.mobs.list.values()].find((m) => m.def.key === 'grunzel')!;
+    [pig.x, pig.z] = [p.x + 9, p.z];
+    guest.send({ t: 'attack', mob: pig.id });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(pig.health).toBe(10);
+
+    host.send({ t: 'leave' });
+    const state = await host.wait('hostState');
+    expect(state.mobs?.map((m) => m.type).sort()).toEqual(['grunzel', 'hornrind']);
+    expect(state.items?.some((i) => i.item.id === BRICKS)).toBe(true);
+    expect(state.rules?.difficulty).toBe(0);
+    host.close();
+    guest.close();
+  });
+
+  it('Regeln ändert nur der Host; Unsinn in Nachrichten bringt den Raum nicht aus dem Takt', async () => {
+    const { host, code } = await hostRoom('Host', [], { rules: { difficulty: 99, blastBlocks: 'ja' }, mobs: [{ type: 'quatsch' }, null, 7], items: [null, { item: { id: -4 } }] });
+    const guest = new Client('Gast');
+    await guest.ready;
+    guest.send({ t: 'joinRoom', code });
+    await guest.wait('joined');
+    const room = server.rooms.get(code)!;
+    expect([0, 1, 2, 3]).toContain(room.sim.rules.difficulty);
+    guest.send({ t: 'setRules', rules: { difficulty: 0 } });
+    host.send({ t: 'setRules', rules: { difficulty: 3 } });
+    await guest.wait('rules', (e) => e.rules.difficulty === 3);
+    for (const bad of [
+      { t: 'attack' },
+      { t: 'attack', mob: 'x' },
+      { t: 'useItem' },
+      { t: 'useItem', hit: { x: NaN } },
+      { t: 'placeBlock', x: 1.5, y: null, z: 0, id: 99999, hit: 5 },
+      { t: 'trade', index: -1 },
+      { t: 'runeChoose', index: {} },
+      { t: 'recipe', index: 1e9 },
+      { t: 'windowClick', slot: -5, button: 9 },
+      { t: 'releaseBow' },
+      { t: 'throwItem' },
+      { t: 'playerState', x: 'a' },
+      { t: 'setRules', rules: null },
+    ])
+      guest.send(bad);
+    guest.send({ t: 'chat', text: 'noch da' });
+    await host.wait('chat', (e) => e.text === 'noch da');
+    const before = room.sim.tickCount;
+    await new Promise((r) => setTimeout(r, 300));
+    expect(room.sim.tickCount).toBeGreaterThan(before);
+    expect(Number.isFinite(room.sim.getPlayer(2)!.x)).toBe(true);
+    host.close();
+    guest.close();
+  });
+
+  it('alte Spielversion wird mit verständlicher Meldung abgewiesen', async () => {
+    const c = new Client('Alt');
+    await c.ready;
+    c.send({ t: 'hello', version: PROTOCOL_VERSION - 1, name: 'Alt' });
+    const e = await c.wait('error');
+    expect(e.code).toBe('version');
+    expect(e.message).toContain('neu laden');
+    c.close();
   });
 
   it('maximale Anzahl Räume wird eingehalten', async () => {

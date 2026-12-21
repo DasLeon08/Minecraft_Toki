@@ -43,7 +43,7 @@ export class Input {
       if (e.repeat) return;
       this.down.add(e.code);
       this.pressedOnce.add(e.code);
-      if (this.locked && (e.code === 'F3' || e.ctrlKey)) e.preventDefault();
+      if (this.locked && (/^F[135]$/.test(e.code) || e.ctrlKey)) e.preventDefault();
     });
     on(document, 'keyup', (e) => {
       this.down.delete(e.code);

@@ -13,6 +13,8 @@ export const DEFAULT_KEYBINDINGS = {
   inventory: ['KeyE'],
   drop: ['KeyQ'],
   goals: ['KeyG'],
+  view: ['KeyV', 'F5'],
+  hud: ['F1'],
   debug: ['F3'],
 } satisfies Record<string, string[]>;
 
@@ -30,6 +32,8 @@ export const ACTION_LABELS: Record<Action, string> = {
   inventory: 'Inventar',
   drop: 'Item fallen lassen',
   goals: 'Ziele',
+  view: 'Ansicht wechseln',
+  hud: 'Anzeigen ausblenden',
   debug: 'Debug-Anzeige',
 };
 

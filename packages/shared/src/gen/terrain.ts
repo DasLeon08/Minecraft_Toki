@@ -147,29 +147,29 @@ export class TerrainGenerator implements WorldGenerator {
 
   /** Höhe, Biom und Zusatzwerte an einer Weltposition (rein, ohne Höhlen und Überhänge). */
   sample(x: number, z: number): TerrainSample {
-    const c = this.continental.fbm2(x / 760, z / 760, 4);
-    const e = this.erosion.fbm2(x / 420, z / 420, 3);
+    const c = this.continental.fbm2(x / 1100, z / 1100, 4);
+    const e = this.erosion.fbm2(x / 560, z / 560, 3);
     const d = this.detail.fbm2(x / 110, z / 110, 4);
     const base = spline(HEIGHT_SPLINE, c * 1.6);
-    const r = 1 - Math.abs(this.ridge.fbm2(x / 300, z / 300, 4));
+    const r = 1 - Math.abs(this.ridge.fbm2(x / 330, z / 330, 4));
     const mountain = smoothstep(0.02, 0.32, c) * smoothstep(0.12, -0.3, e);
     // Scharfe Grate: hohe Potenz des Kammrauschens
-    const peaks = mountain * (r * r * 34 + Math.pow(r, 7) * 92);
+    const peaks = mountain * (r * r * 34 + Math.pow(r, 7) * 74);
     const hills = d * (3 + 10 * smoothstep(-0.1, 0.5, c)) * (1 - mountain * 0.4);
     let raw = base + hills + peaks;
 
-    const t = this.temperature.fbm2(x / 950, z / 950, 3);
-    const h = this.humidity.fbm2(x / 760, z / 760, 3);
+    const t = this.temperature.fbm2(x / 1500, z / 1500, 3);
+    const h = this.humidity.fbm2(x / 1250, z / 1250, 3);
 
     // Sumpf: feucht, gemässigt und tief gelegen → flach um den Meeresspiegel
     const swampness = smoothstep(0.3, 0.42, h) * smoothstep(-0.2, -0.08, t) * smoothstep(0.32, 0.2, t) * smoothstep(SEA_LEVEL + 16, SEA_LEVEL + 6, raw);
     if (swampness > 0) raw = lerp(raw, SEA_LEVEL - 0.4 + d * 2.2, swampness);
 
     // Flüsse folgen den Nulllinien eines eigenen Rauschens und schneiden Täler ins Land
-    const rv = Math.abs(this.riverNoise.fbm2(x / 520, z / 520, 2)) + Math.abs(d) * 0.006;
+    const rv = Math.abs(this.riverNoise.fbm2(x / 680, z / 680, 2)) + Math.abs(d) * 0.006;
     const land = smoothstep(-0.17, -0.1, c * 1.6) * (1 - smoothstep(0.35, 0.8, mountain)) * (1 - swampness);
-    const valley = smoothstep(0.12, 0.03, rv) * land;
-    const river = smoothstep(0.034, 0.018, rv) * land;
+    const valley = smoothstep(0.1, 0.024, rv) * land;
+    const river = smoothstep(0.027, 0.014, rv) * land;
     if (valley > 0) raw = lerp(raw, Math.min(raw, SEA_LEVEL + 2 + (raw - SEA_LEVEL) * 0.18), valley);
     if (river > 0) raw = lerp(raw, SEA_LEVEL - 4.5 + d * 1.5, river);
     const height = Math.max(4, Math.min(WORLD_HEIGHT - 24, Math.floor(raw)));
@@ -184,7 +184,7 @@ export class TerrainGenerator implements WorldGenerator {
     else if (t < -0.36) biome = Biome.Snowfields;
     else if (t < -0.15 && h > -0.2) biome = Biome.Taiga;
     else {
-      const v = this.variety.fbm2(x / 340, z / 340, 2);
+      const v = this.variety.fbm2(x / 600, z / 600, 2);
       if (h > 0.04) biome = v > 0.24 ? Biome.BirchGrove : Biome.Forest;
       else biome = v > 0.18 ? Biome.Meadow : Biome.Plains;
     }

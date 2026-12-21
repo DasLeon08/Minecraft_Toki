@@ -8,25 +8,43 @@ echten Spiel (`tools/promo/capture.mjs`).
 |---|---|---|
 | Titelbild («Bild hochladen») | `titelbild.png` (4:3) bzw. `titelbild-quadrat.png` | 1200×900 / 1024×1024 |
 | Banner für die Startseite | `banner.png` | 1600×800 (2:1) |
+| Englische Fassungen | `titelbild-en.png`, `titelbild-quadrat-en.png`, `banner-en.png` | wie oben |
 | Screenshot 1 | `screenshot-1-landschaft.jpg` | 1600×900 |
-| Screenshot 2 | `screenshot-2-basis.jpg` | 1600×900 |
-| Screenshot 3 | `screenshot-3-werktisch.jpg` | 1600×900 |
-| Screenshot 4 | `screenshot-4-mehrspieler.jpg` (zwei Spieler mit Chat) | 1600×900 |
+| Screenshot 2 | `screenshot-2-dorf.jpg` | 1600×900 |
+| Screenshot 3 | `screenshot-3-nacht.jpg` | 1600×900 |
+| Screenshot 4 | `screenshot-4-werkstatt.jpg` (Werktisch mit Rezeptbuch) | 1600×900 |
+| Screenshot 5 | `screenshot-5-mehrspieler.jpg` (zwei Spieler mit Chat) | 1600×900 |
 
 Alle Dateien sind kleiner als 2 MB.
 
 ## Textvorschlag
 
 **Kurzbeschreibung:**
-Baue, grabe und überlebe in einer unendlichen Blockwelt – direkt im Browser.
+Baue, grabe, züchte und kämpfe in einer unendlichen Blockwelt – direkt im Browser.
 
 **Beschreibung:**
-Erkunde Wälder, Gebirge, Wüsten, Taiga und Sümpfe in einer Welt, die bei jedem Seed neu entsteht.
-Fälle Bäume, baue einen Werktisch, stelle Werkzeuge her und grabe dich bis zu seltenem Lumit vor.
-Schmelze Erz, richte dir eine Basis mit Truhen und Fackeln ein und überstehe die Nacht.
-Im Kreativmodus baust du ohne Grenzen. Deine Welten werden automatisch im Browser gespeichert.
-Mit Freunden spielen: Öffne deine Welt als Raum und teile den Code – gemeinsam bauen und chatten.
+Jeder Seed ergibt eine neue Welt mit Flüssen, Bergen, Dschungel, Savanne und tiefen Höhlen.
+Fälle Bäume, baue Werkzeug, richte dir ein Haus mit Türen, Treppen und Bett ein und bestelle deine Felder.
+Züchte Wollböcke und Hornrinder, handle mit Siedlern im Dorf und stelle dich nachts Moderlingen,
+Dornlingen und Sporlingen. Tief unten warten Lumit, Runenkristalle und der Steinhüter.
+25 Ziele zeigen dir den Weg. Im Kreativmodus baust du ohne Grenzen.
+Deine Welten werden automatisch im Browser gespeichert.
+Mit Freunden spielen: Öffne deine Welt als Raum und teile den Code.
 
 **Steuerung:**
-WASD bewegen · Leertaste springen · Shift schleichen · R sprinten · Linksklick abbauen ·
-Rechtsklick platzieren/benutzen · E Inventar · 1–9 Hotbar · T Chat · Tab Spielerliste · Esc Pause
+WASD bewegen · Leertaste springen · Shift schleichen · R sprinten · Linksklick abbauen und angreifen ·
+Rechtsklick platzieren und benutzen (halten: essen, Bogen) · E Inventar · 1–9 Hotbar · G Ziele ·
+V Ansicht · T Chat · Tab Spielerliste · Esc Pause
+
+## Text auf Englisch
+
+**Short description:**
+Build, dig, farm and fight in an endless block world – right in your browser.
+
+**Description:**
+Every seed creates a new world with rivers, mountains, jungle, savanna and deep caves.
+Chop trees, craft tools, build a house with doors, stairs and a bed, and tend your fields.
+Breed animals, trade with villagers and stand your ground against the creatures of the night.
+Rare ores, runes and a stone guardian are waiting deep below. 25 goals show you the way.
+In creative mode you build without limits. Your worlds are saved in your browser.
+Play with friends: open your world as a room and share the code. The game itself is in German.

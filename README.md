@@ -6,14 +6,38 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 > Arbeitstitel. Alle Namen, Texturen, Sounds und der Code sind eigenständig
 > (siehe [docs/LEGAL.md](docs/LEGAL.md) und [docs/NAMING.md](docs/NAMING.md)).
 
-## Stand: Phase 3 (Multiplayer)
+## Stand: Version 0.2
 
-**Neu in Phase 3**
-- Mehrspieler über Raumcodes: eigene Welt als Raum öffnen, Freunde treten mit dem 6-stelligen Code bei
-- Gemeinsame Welt auf dem Render-Server (gleiche Simulation wie im Singleplayer), andere Spieler als Figuren mit Namensschild
+**Kreaturen und Kampf**
+- Vier Tierarten (Wollbock, Grunzel, Hornrind, Pickhuhn): füttern, züchten, scheren, melken
+- Fünf Gegner mit eigenem Verhalten (Moderling, Dornling, Höhlenkrabbler, Sporling, Steinhüter); sie erscheinen im Dunkeln
+- Nahkampf mit Abklingzeit, kritischen Treffern und Rückstoss, Bogen und Pfeile, Rüstung aus vier Materialien
+- Schwierigkeit von Friedlich bis Schwer; Schalter für Explosionsschäden und «Inventar bleibt beim Tod»
+
+**Bauen und Bauernhof**
+- Treppen, Stufen, Türen, Zäune, Tore, Mauern, Leitern, Betten, Laternen, Wandfackeln, Wolle in acht Farben
+- Acker, Weizen, Karotten, Kürbisse, Setzlinge, Kompost; Laub zerfällt, Gras breitet sich aus, Sand fällt
+- Eimer für Wasser, Lava und Milch; Wasser trifft Lava = Glutglas
+- Rezeptbuch mit Suche: ein Klick legt die Zutaten ins Raster (über 100 Rezepte)
+
+**Fortschritt und Erkunden**
+- Erfahrung, Runentisch mit zehn Runen, Amboss
+- Kupfer, Gold, Runenkristalle, Tiefenstein und Lavaseen in der Tiefe
+- Dörfer mit Siedlern, die gegen Goldmünzen handeln; Verliese, Wächterkammern und verlassene Stollen mit Schätzen
+- 25 Ziele als Leitfaden (Taste G)
+
+**Aussehen**
+- Neue Landschaft mit Flüssen, steilen Bergen, grossen Höhlen und vier neuen Biomen (Savanne, Birkenhain, Blumenwiese, Dschungel)
+- Neue Texturen, weiche Gras- und Laubfarben je Biom, Himmel mit Abendrot, Mondphasen und Quaderwolken, Regen, Schnee und Gewitter
+- Sichtbare Hand, Partikel, Aussenansicht (Taste V)
+
+Welten aus Version 0.1 bleiben Block für Block gleich und lassen sich weiterspielen (Kreaturen, Bauteile
+und Rezepte gibt es auch dort; neue Landschaft, Erze und Dörfer nur in neuen Welten).
+
+**Mehrspieler** (seit Phase 3)
+- Eigene Welt als Raum öffnen, Freunde treten mit dem 6-stelligen Code bei – mit denselben Kreaturen für alle
 - Chat (T), Spielerliste (Tab), Raumcode mit Kopier-Knopf im Pausemenü
-- Die Welt bleibt beim Host: Änderungen werden laufend und beim Verlassen in seinen Browser zurückgespeichert
-- Komplett kantiger Pixel-Look mit eigener Pixel-Schrift für Logo, Überschriften und Buttons
+- Die Welt bleibt beim Host: Änderungen und Tiere werden laufend und beim Verlassen in seinen Browser zurückgespeichert
 
 **Aus Phase 2**
 - Überlebensmodus: Leben, Hunger, Sättigung, Luft, Fallschaden, Ertrinken, Verhungern, Tod und Wiederbeleben
@@ -39,12 +63,15 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 | Leertaste | springen · 2× = fliegen (Kreativ) |
 | Shift | schleichen · im Flug: sinken |
 | R oder 2× W | sprinten |
-| Linksklick (halten) | abbauen |
-| Rechtsklick | platzieren · Werktisch/Schmelze/Truhe öffnen · essen (halten) |
+| Linksklick (halten) | abbauen · angreifen |
+| Rechtsklick | platzieren · benutzen (Tür, Truhe, Bett, Tier, Siedler …) · halten: essen, Bogen spannen |
 | Mittelklick | anvisierten Block wählen |
 | 1–9, Mausrad | Hotbar-Platz wählen |
 | E | Inventar (im Kreativmodus mit Katalog) |
 | Q (Shift+Q) | Item (Stapel) fallen lassen |
+| G | Ziele |
+| V | Ansicht wechseln (Ich, von hinten, von vorn) |
+| F1 | Anzeigen ausblenden |
 | T | Chat (im Mehrspieler) · Enter senden |
 | Tab (halten) | Spielerliste (im Mehrspieler) |
 | F3 | Debug-Anzeige |
@@ -110,7 +137,9 @@ Multiplayer identisch auf dem Server (autoritativ, Räume mit Code).
 Den Code (Pausemenü, «Code kopieren») an Freunde schicken; sie geben ihn unter «Beitreten» ein.
 Verlässt der Host den Raum, wird er geschlossen und die Welt ist beim Host gespeichert.
 
-Weitere Server-Einstellungen (Limits, Tick-Rate, Sichtweite, Tageslänge) stehen in `.env.example`.
+Weitere Server-Einstellungen (Limits, Tick-Rate, Sichtweite, Tageslänge, Kreaturen pro Spieler) stehen in `.env.example`.
+Alter Client und neuer Server passen nicht zusammen: Nach einem Update das Spiel auf Toki erneuern, sonst
+meldet der Server «Spielversion passt nicht».
 
 Hinweis Free-Plan: Der Server schläft nach ca. 15 min ohne Verbindungen ein; der erste
 Multiplayer-Beitritt danach dauert bis ca. 1 min («Server startet …»). Mit 0,1 CPU dauert auch das

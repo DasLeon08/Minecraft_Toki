@@ -99,8 +99,9 @@ layout(location = 0) out vec4 outColor;
 
 // Höhlen sind wirklich dunkel; der Helligkeitsregler hebt nur die Tiefen an
 float curve(float l) {
-  float base = 0.035 + 0.965 * pow(l, 1.6);
-  return base + (sqrt(l) * 0.75 + 0.16 - base) * uGamma * 0.55 * (1.0 - l);
+  float r = sqrt(l);
+  float base = 0.035 + 0.965 * l * r;
+  return base + (r * 0.75 + 0.16 - base) * uGamma * 0.55 * (1.0 - l);
 }
 
 void main() {

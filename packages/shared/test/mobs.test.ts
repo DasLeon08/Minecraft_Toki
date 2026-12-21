@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIR, BED, GRASS, OAK_FENCE, STONE, TORCH, BLAST_BARREL } from '../src/registry/blocks';
+import { AIR, BED, GRASS, OAK_FENCE, STONE, TORCH, WATER, BLAST_BARREL } from '../src/registry/blocks';
 import { ARMOR, ARROW, BOW, getItem, SHEARS, TOOLS, WHEAT_ITEM } from '../src/registry/items';
 import { findPath } from '../src/mobs/pathfind';
 import { MOBS, MobType } from '../src/mobs/registry';
@@ -82,6 +82,13 @@ describe('Spawnen', () => {
     });
     expect(hostile).toBeGreaterThan(2);
     expect([...s.mobs.list.values()].filter((m) => m.def.hostile).length).toBeLessThanOrEqual(s.mobs.hostileCap);
+  });
+
+  it('niemals im Wasser, auch nicht am dunklen Meeresgrund', () => {
+    const { s, p } = setup({ time: NIGHT, radius: 4, spawnMobs: true, fill: (_x, y) => (y < 40 ? STONE : y < 60 ? WATER : AIR) });
+    p.y = 61;
+    run(s, 600, () => ([p.health, p.y, s.time] = [20, 61, NIGHT]));
+    expect([...s.mobs.list.values()].filter((m) => m.def.hostile).length).toBe(0);
   });
 
   it('friedlich: keine Gegner; tags draussen auch nicht', () => {

@@ -539,6 +539,10 @@ function exposeTestHooks(): void {
     biomeAt(x: number, z: number) {
       return game?.generator.sample(x, z).biome ?? -1;
     },
+    /** Zugriff auf den Renderer (Messungen). */
+    renderer() {
+      return game?.renderer ?? null;
+    },
     get time() {
       return game?.sim.time ?? 0;
     },

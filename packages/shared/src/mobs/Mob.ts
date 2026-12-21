@@ -49,6 +49,8 @@ export class Mob {
   variant = 0;
   /** Verschwindet nicht von selbst (Tiere, Siedler, Wächter). */
   persistent = false;
+  /** In einer Höhle entstanden (zählt für die Höhlen-Obergrenze). */
+  fromCave = false;
   seed = 0;
   profession = 0;
   home: [number, number, number] | null = null;
