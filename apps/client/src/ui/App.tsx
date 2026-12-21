@@ -796,7 +796,7 @@ function DeathScreen() {
       <div class="panel">
         <Title text="Du bist gestorben" />
         <p>{deathMessage.value}</p>
-        <p class="hint">Deine Items liegen dort, wo du gestorben bist.</p>
+        <p class="hint">{worldRules.value?.keepInventory ? 'Dein Inventar bleibt dir erhalten.' : 'Deine Items liegen dort, wo du gestorben bist (5 Minuten lang).'}</p>
         <div class="stack">
           <Button kind="primary" onClick={() => currentGame()?.respawn()}>
             Wiederbeleben

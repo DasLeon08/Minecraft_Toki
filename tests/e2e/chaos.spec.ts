@@ -71,7 +71,7 @@ test(`Chaos: ${SECONDS} s zufälliges Spielen ohne Fehler`, async ({ page }) => 
     if (screen === 'dead') {
       const btn = page.locator('button', { hasText: 'Wiederbeleben' });
       const clicked = await btn
-        .click({ timeout: 5000 })
+        .click({ timeout: 30_000 }) // sehr langsame Rechner zeichnen nur alle paar Sekunden ein Bild
         .then(() => true)
         .catch(() => false);
       if (!clicked) {
