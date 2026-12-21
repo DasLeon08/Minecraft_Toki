@@ -39,6 +39,15 @@ test('Zwei Spieler: Raum per Code, gemeinsam bauen, Chat, Host speichert', async
     const p = window.__bc.player();
     const b = { x: Math.floor(p.x), z: Math.floor(p.z) };
     window.__bc.setBlock(b.x + 2, 130, b.z, 19); // vor dem Raum gesetzt → muss hochgeladen werden
+    // Ein eingezäunter Wollbock (violett) zieht mit in den Raum um
+    window.__bc.mobSpawning(false);
+    const y = window.__bc.surface(b.x + 6, b.z) + 1;
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dz = -1; dz <= 1; dz++) {
+        window.__bc.setBlock(b.x + 6 + dx, y - 1, b.z + dz, 1);
+        for (let dy = 0; dy < 3; dy++) window.__bc.setBlock(b.x + 6 + dx, y + dy, b.z + dz, dx || dz ? 17 : 0);
+      }
+    window.__bc.spawnMob(0, b.x + 6.5, y, b.z + 0.5, { variant: 7 });
     return b;
   });
   await host.evaluate(() => window.__bc.save());
@@ -66,6 +75,14 @@ test('Zwei Spieler: Raum per Code, gemeinsam bauen, Chat, Host speichert', async
   await host.waitForFunction(() => window.__bc.remotePlayers() === 1, null, { timeout: 30_000 });
   await guest.waitForFunction(() => window.__bc.remotePlayers() === 1, null, { timeout: 30_000 });
 
+  // Beide sehen dieselbe Kreatur an derselben Stelle
+  const ram = (page: Page) =>
+    page.waitForFunction(({ x, z }) => {
+      const m = window.__bc.mobs().find((m: any) => m.type === 0 && Math.abs(m.x - x - 6.5) < 1 && Math.abs(m.z - z - 0.5) < 1);
+      return m ? { id: m.id, y: Math.round(m.y) } : null;
+    }, base, { timeout: 30_000 });
+  expect(await (await ram(host)).jsonValue()).toEqual(await (await ram(guest)).jsonValue());
+
   // Host baut → beim Gast sichtbar; Gast baut ab → beim Host weg
   await host.evaluate(({ x, z }) => window.__bc.setBlock(x + 3, 131, z, 24), base);
   await guest.waitForFunction(({ x, z }) => window.__bc.getBlock(x + 3, 131, z) === 24, base, { timeout: 20_000 });
@@ -91,6 +108,7 @@ test('Zwei Spieler: Raum per Code, gemeinsam bauen, Chat, Host speichert', async
   await ready(host);
   expect(await host.evaluate(({ x, z }) => window.__bc.getBlock(x + 3, 131, z), base)).toBe(24);
   expect(await host.evaluate(({ x, z }) => window.__bc.getBlock(x + 2, 130, z), base)).toBe(0);
+  await ram(host); // der Wollbock ist wieder zu Hause
   expect(errors).toEqual([]);
 });
 

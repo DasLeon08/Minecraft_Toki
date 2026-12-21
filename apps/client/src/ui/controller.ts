@@ -546,10 +546,11 @@ function exposeTestHooks(): void {
     get time() {
       return game?.sim.time ?? 0;
     },
-    /** Leben und Hunger abziehen. */
+    /** Leben und Hunger abziehen (negatives Leben heilt). */
     hurt(health: number, hunger: number) {
       if (!game) return;
-      if (health) game.simPlayer.damage(health, 'generic');
+      if (health > 0) game.simPlayer.damage(health, 'generic');
+      else if (health < 0) game.simPlayer.heal(-health);
       game.simPlayer.hunger = Math.max(0, game.simPlayer.hunger - hunger);
       game.simPlayer.dirty = true;
     },

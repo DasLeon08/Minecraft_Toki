@@ -166,18 +166,16 @@ export class Sky {
 
     // Wolken: flache Quader aus einem kachelbaren Rauschmuster, 2 × 2 Kacheln um die Kamera
     this.cloudMat = new THREE.ShaderMaterial({
-      transparent: true,
       uniforms: { ...u, uColor: { value: new THREE.Color(1, 1, 1) } },
       vertexShader: `attribute float aShade; varying float vShade; varying vec3 vRel;
         void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vShade = aShade; vRel = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `uniform vec3 uColor; varying float vShade; varying vec3 vRel; ${SKY_GLSL}
         void main(){ float d = length(vRel.xz); float f = smoothstep(150.0, 360.0, d); if (f >= 1.0) discard;
-          gl_FragColor = vec4(mix(uColor * vShade, skyAt(normalize(vRel)), f), 0.9); }`,
+          gl_FragColor = vec4(mix(uColor * vShade, skyAt(normalize(vRel)), f), 1.0); }`,
     });
     const cloudGeo = cloudGeometry(seed);
     for (let i = 0; i < 4; i++) {
       const m = new THREE.Mesh(cloudGeo, this.cloudMat);
-      m.renderOrder = 5;
       m.frustumCulled = false;
       this.clouds.add(m);
     }

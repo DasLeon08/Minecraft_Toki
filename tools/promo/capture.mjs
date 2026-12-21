@@ -53,18 +53,21 @@ async function openWorld(page, { seed, mode = 'creative', name = 'Promo' }) {
   await page.evaluate(() => window.__bc.simulateLock());
 }
 
-/** Wartet, bis alle Chunks in Sichtweite geladen und gemesht sind. */
+/** Wartet, bis alle Chunks in Sichtweite geladen und gemesht sind (im kleinen Fenster, das geht viel schneller). */
 async function settle(page, minMs = 2500) {
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 400, height: 225 });
   await page.waitForTimeout(minMs);
   const t0 = Date.now();
   let calm = 0;
   while (Date.now() - t0 < 90_000) {
     const s = await page.evaluate(() => window.__bc.stats());
     calm = s && s.pending === 0 ? calm + 1 : 0;
-    if (calm >= 3) break;
-    await page.waitForTimeout(500);
+    if (calm >= 2) break;
+    await page.waitForTimeout(300);
   }
-  await page.waitForTimeout(800);
+  await page.setViewportSize(size);
+  await page.waitForTimeout(1500);
 }
 
 async function shot(page, file, css, type = 'jpeg') {
@@ -157,8 +160,13 @@ const SCENES = {
     await page.waitForTimeout(1500);
     await page.evaluate(({ x, z }) => {
       const bc = window.__bc;
-      const put = (type, dx, dz, init) => bc.spawnMob(type, x + dx + 0.5, bc.surface(x + dx, z + dz) + 1, z + dz + 0.5, init);
-      put(4, -1, -4, { yaw: Math.PI });
+      bc.hurt(-20, 0);
+      const put = (type, dx, dz, init) => {
+        let y = bc.surface(x + dx, z + dz) + 1;
+        if (bc.getBlock(x + dx, y, z + dz) === 137) y++; // Dorfweg ist kein voller Block
+        bc.spawnMob(type, x + dx + 0.5, y, z + dz + 0.5, init);
+      };
+      put(4, -1, -5, { yaw: Math.PI });
       put(4, 2, -6, { yaw: Math.PI });
       put(5, -3, -8, { yaw: Math.PI });
       put(7, 3, -7, { yaw: Math.PI });
