@@ -3,8 +3,8 @@
  *
  * Vertex-Format (pro Vertex):
  *  - pos   Uint16×4: x, y, z in 1/16-Block (lokal zur Section), w = Normalen-Index (0–5, 6 = Pflanze)
- *  - uvl   Uint16×4: u, v (in 1/16-Block, kachelt), Textur-Layer, frei
- *  - light Uint8×4 : AO (0–3), Sonnenlicht (0–15), Blocklicht (0–15), Einfärbung (Art × 32 + Biom, 0 = keine)
+ *  - uvl   Uint16×4: u, v (in 1/16-Block, kachelt), Textur-Layer, Farbfaktor (5/6/5 Bit, siehe gen/tints.ts; 0 = keiner)
+ *  - light Uint8×4 : AO (0–3), Sonnenlicht (0–15), Blocklicht (0–15), Einfärbung (0 = keine, 1 = Gras, 2 = Laub)
  */
 import {
   CULL_SAME,
@@ -19,6 +19,7 @@ import {
   TINT,
   defs as BLOCKS,
 } from '../registry/blocks';
+import { TINT_STRIDE, type TintMap } from '../gen/tints';
 import { renderBoxes } from '../world/shapes';
 import { PAD, padIndex } from './padded';
 
@@ -37,6 +38,9 @@ export interface SectionMeshData {
   cutout: MeshLayerData | null;
   translucent: MeshLayerData | null;
 }
+
+/** Farbkarte der Section, die gerade gebaut wird. */
+let tintColors: TintMap | undefined;
 
 class LayerBuilder {
   pos = new Uint16Array(4 * 1024);
@@ -75,6 +79,7 @@ class LayerBuilder {
     this.uvl[o] = Math.round(u * 16);
     this.uvl[o + 1] = Math.round(v * 16);
     this.uvl[o + 2] = layer;
+    this.uvl[o + 3] = tint && tintColors ? (tint === 1 ? tintColors.grass : tintColors.leaves)[((z + 8) >> 4) * TINT_STRIDE + ((x + 8) >> 4)] : 0;
     this.light[o] = ao;
     this.light[o + 1] = sky;
     this.light[o + 2] = blk;
@@ -123,7 +128,7 @@ class LayerBuilder {
 const builders = [new LayerBuilder(), new LayerBuilder(), new LayerBuilder()];
 const maskA = new Uint32Array(256);
 const maskB = new Uint32Array(256);
-const maskC = new Uint8Array(256);
+const maskC = new Uint32Array(256);
 
 // Achsen-Vektoren
 const AXES: [number, number, number][] = [
@@ -134,10 +139,19 @@ const AXES: [number, number, number][] = [
 
 // Masken-Layout A: Textur+1 (10 Bit) | AO×4 (8 Bit) | Block-ID (10 Bit) | Absenkung der Oberkante in 1/16 (4 Bit)
 
-/** Erzeugt die Mesh-Daten einer Section aus gepaddeten Daten (18³). `biomes`: Biom je Spalte (16×16) für Gras- und Laubfarben. */
-export function meshSection(blocks: Uint16Array, light: Uint8Array, biomes?: Uint8Array): SectionMeshData {
+/** Erzeugt die Mesh-Daten einer Section aus gepaddeten Daten (18³). `tints`: Farben für Gras und Laub an den Blockecken der Spalte. */
+export function meshSection(blocks: Uint16Array, light: Uint8Array, tints?: TintMap): SectionMeshData {
   for (const b of builders) b.reset();
-  const tintAt = (id: number, x: number, z: number): number => (TINT[id] === 0 || !biomes ? 0 : TINT[id] * 32 + (biomes[z * 16 + x] & 31));
+  tintColors = tints;
+  /** Gleiche Schlüssel dürfen verschmelzen: nur Zellen, deren vier Ecken dieselbe Farbe haben. */
+  const tintKey = (id: number, x: number, z: number, k: number): number => {
+    const kind = TINT[id];
+    if (!kind || !tints) return 0;
+    const map = kind === 1 ? tints.grass : tints.leaves;
+    const o = z * TINT_STRIDE + x;
+    const c = map[o];
+    return c === map[o + 1] && c === map[o + TINT_STRIDE] && c === map[o + TINT_STRIDE + 1] ? c + 1 : 0x10000 + k + 1;
+  };
 
   const corner = [0, 0, 0];
   const ao = [0, 0, 0, 0];
@@ -233,7 +247,7 @@ export function meshSection(blocks: Uint16Array, light: Uint8Array, biomes?: Uin
             bl[0] = bl[1] = bl[2] = bl[3] = 15;
           }
           const tex = BLOCKS[b].faces[d];
-          maskC[k] = tintAt(b, corner[0], corner[2]);
+          maskC[k] = tintKey(b, corner[0], corner[2], k);
           maskA[k] = ((tex + 1) | (ao[0] << 10) | (ao[1] << 12) | (ao[2] << 14) | (ao[3] << 16) | (b << 18) | (drop << 28)) >>> 0;
           maskB[k] =
             (sk[0] | (sk[1] << 4) | (sk[2] << 8) | (sk[3] << 12) | (bl[0] << 16) | (bl[1] << 20) | (bl[2] << 24) | (bl[3] << 28)) >>> 0;
@@ -323,7 +337,7 @@ export function meshSection(blocks: Uint16Array, light: Uint8Array, biomes?: Uin
               aoArr[ci],
               (bm >>> (ci * 4)) & 15,
               (bm >>> (16 + ci * 4)) & 15,
-              tint,
+              TINT[blockId],
             );
           }
           // Diagonale so wählen, dass AO nicht verzerrt
@@ -345,7 +359,7 @@ export function meshSection(blocks: Uint16Array, light: Uint8Array, biomes?: Uin
         const id = blocks[p];
         const shape = SHAPE[id];
         if (shape === Shape.None || shape === Shape.Cube) continue;
-        const tint = tintAt(id, x, z);
+        const tint = TINT[id];
         if (shape === Shape.Cross) meshPlant(id, x, y, z, light[p], tint, CROSS_QUADS);
         else if (shape === Shape.Crop) meshPlant(id, x, y, z, light[p], tint, CROP_QUADS);
         else if (shape === Shape.Torch) meshTorch(id, x, y, z, light[p]);

@@ -51,9 +51,6 @@ export const BIOME_TINT: Record<Biome, { grass: [number, number, number]; leaves
   [Biome.Jungle]: { grass: [0.64, 0.92, 0.58], leaves: [0.85, 1.08, 0.8] },
   [Biome.River]: { grass: [0.95, 1, 0.9], leaves: [1, 1, 1] },
 };
-/** Anzahl Biome (für Shader-Tabellen). */
-export const BIOME_COUNT = 14;
-
 /** Ist es hier kalt genug für Schnee statt Regen? In der Höhe fällt überall Schnee. */
 export function isSnowy(biome: Biome, y: number): boolean {
   return biome === Biome.Snowfields || biome === Biome.Taiga || y > 112;

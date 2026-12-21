@@ -97,8 +97,8 @@ export class HandRenderer {
         this.e.x += 0.4 * k;
       } else if (s.drawing > 0) {
         const k = s.drawing;
-        pos.lerp(new THREE.Vector3(0.3, -0.24, -0.72 + k * 0.1), Math.min(1, k * 2.5));
-        this.e.set(0.05, -1.4, 0.2);
+        pos.lerp(new THREE.Vector3(0.36, -0.2, -0.8 + k * 0.08), Math.min(1, k * 2.5));
+        this.e.set(0.05, -0.75, 0.55);
         if (k >= 1) pos.x += Math.sin(performance.now() / 28) * 0.004;
       } else {
         pos.x -= swRoot * 0.34;

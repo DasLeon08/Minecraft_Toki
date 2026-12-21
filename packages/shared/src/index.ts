@@ -3,6 +3,7 @@ export * from './config/env';
 export * from './util/hash';
 export * from './gen/noise';
 export * from './gen/biomes';
+export * from './gen/tints';
 export * from './gen/terrain';
 export { StructurePlanner } from './gen/structures';
 export * from './gen/trees';

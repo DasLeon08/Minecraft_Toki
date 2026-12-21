@@ -48,7 +48,7 @@ export function RecipeBook({ size, onHover }: { size: 2 | 3; onHover: (s: Slot) 
   return (
     <div class="recipes">
       <PixelText text="Rezepte" px={2} />
-      <input class="search" placeholder="Suchen …" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.stopPropagation()} />
+      <input class="search" placeholder="Suchen …" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()} />
       <label class="check">
         <input type="checkbox" checked={onlyReady} onChange={(e) => setOnlyReady((e.target as HTMLInputElement).checked)} />
         nur herstellbare

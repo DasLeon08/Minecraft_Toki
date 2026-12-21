@@ -539,6 +539,19 @@ function exposeTestHooks(): void {
     biomeAt(x: number, z: number) {
       return game?.generator.sample(x, z).biome ?? -1;
     },
+    get time() {
+      return game?.sim.time ?? 0;
+    },
+    /** Leben und Hunger abziehen. */
+    hurt(health: number, hunger: number) {
+      if (!game) return;
+      if (health) game.simPlayer.damage(health, 'generic');
+      game.simPlayer.hunger = Math.max(0, game.simPlayer.hunger - hunger);
+      game.simPlayer.dirty = true;
+    },
+    trades() {
+      return windowState.value?.trades ?? null;
+    },
     surface(x: number, z: number) {
       return game?.sim.mobs.surface(x, z) ?? -1;
     },

@@ -323,6 +323,12 @@ export class Game {
       if (locked) {
         this.sound.resume();
         if (screen.value === 'paused') screen.value = 'playing';
+        // Die Maus wurde verspätet eingefangen, inzwischen ist aber ein Fenster offen: wieder freigeben
+        else if (screen.value !== 'playing') {
+          this.suppressPause = true;
+          this.input.unlock();
+          return;
+        }
       } else if (screen.value === 'playing' && !this.suppressPause && this.phase === 'playing') {
         screen.value = 'paused';
       }

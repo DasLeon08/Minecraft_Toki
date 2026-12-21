@@ -36,8 +36,6 @@ in vec4 aPos;
 in vec4 aUvl;
 in vec4 aLight;
 
-uniform vec3 uGrassTint[14];
-uniform vec3 uLeafTint[14];
 uniform float uTime;
 
 out vec2 vUv;
@@ -46,7 +44,7 @@ out float vShade;
 out float vSky;
 out float vBlock;
 out vec3 vRel;
-flat out vec3 vTint;
+out vec3 vTint;
 flat out float vOnlyGreen;
 
 void main() {
@@ -60,12 +58,10 @@ void main() {
   vBlock = aLight.z / 15.0;
   vUv = aUvl.xy / 16.0;
   vLayer = aUvl.z;
-  // Einfärbung nach Biom: Art × 32 + Biom
-  int t = int(aLight.w + 0.5);
-  int kind = t / 32;
-  int biome = min(t - kind * 32, 13);
-  vTint = kind == 1 ? uGrassTint[biome] : kind == 2 ? uLeafTint[biome] : vec3(1.0);
-  vOnlyGreen = kind == 1 ? 1.0 : 0.0;
+  // Farbfaktor nach Biom (5/6/5 Bit); beim Gras nur auf grüne Pixel
+  float c = aUvl.w;
+  vTint = c > 0.5 ? vec3(floor(c / 2048.0) / 16.0, floor(mod(c, 2048.0) / 32.0) / 32.0, mod(c, 32.0) / 16.0) : vec3(1.0);
+  vOnlyGreen = aLight.w > 0.5 && aLight.w < 1.5 ? 1.0 : 0.0;
   vec4 world = modelMatrix * vec4(p, 1.0);
   // Gras, Blumen und Feldfrüchte wiegen sich leicht im Wind (nur die Spitzen)
   if (n == 6 && aUvl.y < 8.0) {
@@ -96,7 +92,7 @@ in float vShade;
 in float vSky;
 in float vBlock;
 in vec3 vRel;
-flat in vec3 vTint;
+in vec3 vTint;
 flat in float vOnlyGreen;
 
 layout(location = 0) out vec4 outColor;

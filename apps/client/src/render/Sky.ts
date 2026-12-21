@@ -17,7 +17,7 @@ const NIGHT_LOW = new THREE.Color(0x1b2850);
 const STORM = new THREE.Color(0x5a6370);
 const DAY_TINT = new THREE.Color(1, 1, 1);
 const DUSK_TINT = new THREE.Color(1, 0.84, 0.7);
-const NIGHT_TINT = new THREE.Color(0.55, 0.66, 1.0);
+const NIGHT_TINT = new THREE.Color(0.74, 0.84, 1.08);
 
 /** Wolken: Zellen zu 12 Blöcken, 4 Blöcke dick, 64 × 64 Zellen je Kachel. */
 const CLOUD_CELL = 12;
@@ -194,7 +194,7 @@ export class Sky {
     const sunY = Math.sin(angle);
     const wet = this.rain;
     this.flash = Math.max(0, this.flash - 0.06);
-    this.state.daylight = Math.max(THREE.MathUtils.clamp(sunY * 2.2 + 0.45, 0.36, 1) * (1 - wet * 0.32), this.flash);
+    this.state.daylight = Math.max(THREE.MathUtils.clamp(sunY * 2.2 + 0.45, 0.42, 1) * (1 - wet * 0.32), this.flash);
 
     // Nacht → Dämmerung → Tag
     const dusk = Math.max(0, 1 - Math.abs(sunY + 0.02) * 3.1);

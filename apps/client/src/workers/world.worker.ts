@@ -3,32 +3,24 @@
  * Welt-Worker: Generierung, Spaltenlicht und Meshing. Hält keinen Weltzustand,
  * bekommt Eingaben als Transferables und gibt Ergebnisse als Transferables zurück.
  */
-import { columnKeyX, columnKeyZ, computeColumnLight, createGenerator, hashInts, meshSection, sectionKeyColumn, type WorldGenerator } from '@blockcraft/shared';
+import { columnKeyX, columnKeyZ, computeColumnLight, createGenerator, meshSection, sectionKeyColumn, tintMap, type TintMap, type WorldGenerator } from '@blockcraft/shared';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 
 declare const self: DedicatedWorkerGlobalScope;
 
 let gen: WorldGenerator | null = null;
-/** Biom je Säule (für Gras- und Laubfarben), nach Spalte zwischengespeichert. */
-const biomeCache = new Map<number, Uint8Array>();
+/** Gras- und Laubfarben je Spalte, zwischengespeichert. */
+const tintCache = new Map<number, TintMap>();
 
-function biomes(ck: number): Uint8Array | undefined {
+function tints(ck: number): TintMap | undefined {
   if (!gen) return undefined;
-  let b = biomeCache.get(ck);
-  if (!b) {
-    b = new Uint8Array(256);
-    const x0 = columnKeyX(ck) * 16;
-    const z0 = columnKeyZ(ck) * 16;
-    for (let z = 0; z < 16; z++)
-      for (let x = 0; x < 16; x++) {
-        // Leicht verwürfelt abtasten: Biomgrenzen fransen in Pixeln aus statt hart zu wechseln
-        const h = hashInts(x0 + x, z0 + z, 77);
-        b[z * 16 + x] = gen.sample(x0 + x + (h % 9) - 4, z0 + z + ((h >>> 8) % 9) - 4).biome;
-      }
-    if (biomeCache.size > 1500) biomeCache.delete(biomeCache.keys().next().value!);
-    biomeCache.set(ck, b);
+  let t = tintCache.get(ck);
+  if (!t) {
+    t = tintMap(gen, columnKeyX(ck), columnKeyZ(ck));
+    if (tintCache.size > 1500) tintCache.delete(tintCache.keys().next().value!);
+    tintCache.set(ck, t);
   }
-  return b;
+  return t;
 }
 
 function post(msg: WorkerResponse, transfer: Transferable[]): void {
@@ -41,7 +33,7 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
   switch (msg.op) {
     case 'init':
       gen = createGenerator(msg.seed, msg.genVersion);
-      biomeCache.clear();
+      tintCache.clear();
       post({ op: 'init' }, []);
       break;
     case 'gen': {
@@ -60,7 +52,7 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
       break;
     }
     case 'mesh': {
-      const data = meshSection(msg.blocks, msg.light, biomes(sectionKeyColumn(msg.key)));
+      const data = meshSection(msg.blocks, msg.light, tints(sectionKeyColumn(msg.key)));
       const transfer: Transferable[] = [msg.blocks.buffer, msg.light.buffer];
       for (const l of [data.opaque, data.cutout, data.translucent]) {
         if (l) transfer.push(l.pos.buffer, l.uvl.buffer, l.light.buffer, l.index.buffer);

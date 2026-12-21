@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BIOME_COUNT, BIOME_TINT, type Biome, sectionKeyColumn, sectionKeyY, columnKeyX, columnKeyZ, type MeshLayerData, type SectionMeshData } from '@blockcraft/shared';
+import { sectionKeyColumn, sectionKeyY, columnKeyX, columnKeyZ, type MeshLayerData, type SectionMeshData } from '@blockcraft/shared';
 import { chunkFragment, chunkVertex } from './shaders';
 
 export interface ChunkUniforms {
@@ -22,10 +22,6 @@ export interface ChunkUniforms {
   uTime: { value: number };
 }
 
-const tints = (kind: 'grass' | 'leaves'): { value: THREE.Vector3[] } => ({
-  value: Array.from({ length: BIOME_COUNT }, (_, i) => new THREE.Vector3(...BIOME_TINT[i as Biome][kind])),
-});
-
 const SPHERE = new THREE.Sphere(new THREE.Vector3(8, 8, 8), 13.86);
 const BOX = new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(16, 16, 16));
 
@@ -42,7 +38,7 @@ export class ChunkMeshStore {
         glslVersion: THREE.GLSL3,
         vertexShader: chunkVertex,
         fragmentShader: chunkFragment,
-        uniforms: { ...uniforms, uGrassTint: tints('grass'), uLeafTint: tints('leaves'), uAlphaTest: { value: alphaTest }, uOpacity: { value: opacity } },
+        uniforms: { ...uniforms, uAlphaTest: { value: alphaTest }, uOpacity: { value: opacity } },
         transparent,
         depthWrite: !transparent,
         side: THREE.FrontSide,

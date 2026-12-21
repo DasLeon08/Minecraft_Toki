@@ -54,13 +54,15 @@ test(`Chaos: ${SECONDS} s zufälliges Spielen ohne Fehler`, async ({ page }) => 
   await page.waitForFunction(() => window.__bc.ready, null, { timeout: 120_000 });
   await page.evaluate(() => {
     window.__bc.simulateLock();
-    for (const k of ['holz_spitzhacke', 'stein_axt', 'apfel', 'fackel', 'kohle', 'stock']) window.__bc.give(window.__bc.itemId(k), 8);
-    for (const id of [10, 18, 29, 30, 32, 4, 13]) window.__bc.give(id, 16);
+    for (const k of ['holz_spitzhacke', 'eisen_schwert', 'bogen', 'pfeil', 'eichentuer', 'wassereimer', 'lavaeimer', 'bett', 'eimer']) window.__bc.give(window.__bc.itemId(k), 16);
+    for (const k of ['apfel', 'fackel', 'kohle', 'weizengarbe', 'eisen_hacke', 'weizensamen', 'kompost', 'feuerstahl', 'sprengfass', 'schere', 'runentisch', 'amboss', 'eichenzaun', 'eichentreppe', 'eichenstufe', 'runenkristall', 'leiter']) window.__bc.give(window.__bc.itemId(k), 16);
+    for (const id of [10, 18, 29, 30, 32, 4]) window.__bc.give(id, 16);
+    window.__bc.addXp(400);
   });
 
   const r = rng(Number(process.env.CHAOS_SEED ?? 12345));
   const pick = <T,>(a: T[]): T => a[Math.floor(r() * a.length)];
-  const keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ControlLeft'];
+  const keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'KeyR'];
   const end = Date.now() + SECONDS * 1000;
   let steps = 0;
   while (Date.now() < end) {
@@ -118,7 +120,11 @@ test(`Chaos: ${SECONDS} s zufälliges Spielen ohne Fehler`, async ({ page }) => 
         const sel = `[data-slot="${s}"]`;
         if ((await page.locator(sel).count()) === 0) break;
         const roll = r();
-        if (roll < 0.15) await page.keyboard.press(`Digit${1 + Math.floor(r() * 9)}`);
+        if (roll < 0.1) {
+          const extra = page.locator('.recipe, .rune-offer:not(:disabled), .trade:not(:disabled)');
+          const n = await extra.count();
+          if (n) await extra.nth(Math.floor(r() * Math.min(n, 30))).click({ timeout: 2000 }).catch(() => {});
+        } else if (roll < 0.15) await page.keyboard.press(`Digit${1 + Math.floor(r() * 9)}`);
         else {
           // Das Fenster kann sich jederzeit schliessen (z. B. Tod) – dann abbrechen
           const ok = await page
@@ -131,6 +137,11 @@ test(`Chaos: ${SECONDS} s zufälliges Spielen ohne Fehler`, async ({ page }) => 
       if ((await page.evaluate(() => window.__bc.screen)) !== 'inventory') continue;
       await page.keyboard.press('Escape');
       await page.waitForTimeout(100);
+      await page.evaluate(() => window.__bc.simulateLock());
+      continue;
+    }
+    if (screen === 'goals') {
+      await page.locator('button', { hasText: 'Weiterspielen' }).click();
       await page.evaluate(() => window.__bc.simulateLock());
       continue;
     }
@@ -168,8 +179,17 @@ test(`Chaos: ${SECONDS} s zufälliges Spielen ohne Fehler`, async ({ page }) => 
       await page.keyboard.press('Escape');
     } else if (roll < 0.91) {
       await page.keyboard.press('F3');
+    } else if (roll < 0.92) {
+      await page.keyboard.press('KeyG');
     } else if (roll < 0.94) {
       await page.evaluate((t) => window.__bc.setTime(t), Math.floor(r() * 24000));
+      await page.evaluate((k) => window.__bc.weather(k), Math.floor(r() * 3));
+    } else if (roll < 0.96) {
+      // Kreaturen in die Nähe setzen – auch Gegner, Sporlinge und Siedler
+      await page.evaluate(({ t, dx, dz }) => {
+        const p = window.__bc.player();
+        window.__bc.spawnMob(t, p.x + dx, p.y + 1, p.z + dz);
+      }, { t: Math.floor(r() * 10), dx: r() * 6 - 3, dz: r() * 6 - 3 });
     } else if (roll < 0.97) {
       await page.evaluate(({ dx, dz }) => {
         const p = window.__bc.player();

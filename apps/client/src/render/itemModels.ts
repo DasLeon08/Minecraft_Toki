@@ -1,6 +1,6 @@
 /** 3D-Formen für Items: Blöcke als Würfel bzw. Quader, alles andere als dickes Pixelbild. */
 import * as THREE from 'three';
-import { defs, getItem, meshSection, PAD_VOLUME, padIndex, paintTexture, Shape, TEXTURE_NAMES, TEXTURE_SIZE, type MeshLayerData, type TextureName } from '@blockcraft/shared';
+import { defs, getItem, meshSection, PAD_VOLUME, padIndex, paintTexture, Shape, stateOf, TEXTURE_NAMES, TEXTURE_SIZE, type MeshLayerData, type TextureName } from '@blockcraft/shared';
 import type { ChunkUniforms } from './ChunkMeshStore';
 
 const S = TEXTURE_SIZE;
@@ -11,7 +11,7 @@ export interface ItemModel {
   flat: boolean;
 }
 
-function toGeometry(pos: Int16Array | Uint16Array, uvl: Uint16Array, light: Uint8Array, index: Uint32Array | number[]): THREE.BufferGeometry {
+function toGeometry(pos: Int16Array | Float32Array, uvl: Uint16Array, light: Uint8Array, index: Uint32Array | number[]): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute('aPos', new THREE.BufferAttribute(pos, 4, false));
   g.setAttribute('aUvl', new THREE.BufferAttribute(uvl, 4, false));
@@ -50,18 +50,32 @@ function blockGeometry(id: number): THREE.BufferGeometry {
   return toGeometry(pos, uvl, li, index);
 }
 
+interface Raw {
+  pos: number[];
+  uvl: number[];
+  li: number[];
+  index: number[];
+}
+
+/** Flaches Item: eine Textur, bei Türen obere und untere Hälfte übereinander. */
+function flatGeometry(icon: number, upper?: number): THREE.BufferGeometry {
+  const raw: Raw = { pos: [], uvl: [], li: [], index: [] };
+  if (upper === undefined) extrude(raw, icon, 1, 0);
+  else {
+    extrude(raw, upper, 0.5, 4);
+    extrude(raw, icon, 0.5, -4);
+  }
+  return toGeometry(new Float32Array(raw.pos), new Uint16Array(raw.uvl), new Uint8Array(raw.li), raw.index);
+}
+
 /** Extrudiert die sichtbaren Pixel einer Textur um einen Texel. */
-function spriteGeometry(layer: number): THREE.BufferGeometry {
+function extrude({ pos, uvl, li, index }: Raw, layer: number, scale: number, lift: number): void {
   const px = paintTexture(TEXTURE_NAMES[layer] as TextureName);
   const solid = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < S && y < S && px[(y * S + x) * 4 + 3] > 100;
-  const pos: number[] = [];
-  const uvl: number[] = [];
-  const li: number[] = [];
-  const index: number[] = [];
   const quad = (n: number, pts: [number, number, number, number, number][]): void => {
     const b = pos.length / 4;
     for (const [x, y, z, u, v] of pts) {
-      pos.push(x, y, z, n);
+      pos.push(x * scale, y * scale + lift, z, n);
       uvl.push(u, v, layer, 0);
       li.push(3, 15, 0, 0);
     }
@@ -82,7 +96,6 @@ function spriteGeometry(layer: number): THREE.BufferGeometry {
       if (!solid(x, y - 1)) quad(2, [[x0, y1, 1, x, y + 1], [x1, y1, 1, x + 1, y + 1], [x1, y1, 0, x + 1, y], [x0, y1, 0, x, y]]);
       if (!solid(x, y + 1)) quad(3, [[x0, y0, 0, x, y + 1], [x1, y0, 0, x + 1, y + 1], [x1, y0, 1, x + 1, y], [x0, y0, 1, x, y]]);
     }
-  return toGeometry(new Int16Array(pos), new Uint16Array(uvl), new Uint8Array(li), index);
 }
 
 /** Zustände, die flach statt als Quader gezeigt werden. */
@@ -125,7 +138,7 @@ export class ItemModels {
       const def = getItem(itemId);
       const block = def?.block !== undefined ? defs[def.block] : undefined;
       const solid = block && itemId < 256 && (block.shape === Shape.Cube || block.shape === Shape.Box) && !FLAT_KINDS.has(block.kind);
-      m = solid ? { geometry: blockGeometry(block.id), flat: false } : { geometry: spriteGeometry(def?.icon ?? 0), flat: true };
+      m = solid ? { geometry: blockGeometry(block.id), flat: false } : { geometry: flatGeometry(def?.icon ?? 0, block?.kind === 'door' ? defs[stateOf(block.id, 8)].faces[0] : undefined), flat: true };
       this.cache.set(itemId, m);
     }
     return m;

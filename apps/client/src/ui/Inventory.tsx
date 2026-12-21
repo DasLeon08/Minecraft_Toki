@@ -253,7 +253,7 @@ function CreativeCatalog({ onHover }: { onHover: (stack: Slot) => void }) {
   const items = CATALOG_ITEMS.filter((id) => !q || (getItem(id)?.name.toLowerCase().includes(q) ?? false));
   return (
     <div class="catalog-wrap">
-      <input class="search" placeholder="Suchen …" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.stopPropagation()} />
+      <input class="search" placeholder="Suchen …" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()} />
       <div class="catalog">
         {items.map((id) => (
           <div
