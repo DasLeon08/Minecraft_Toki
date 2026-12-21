@@ -1,3 +1,4 @@
+import './color';
 import * as THREE from 'three';
 import { BreakOverlay } from './BreakOverlay';
 import { ChunkMeshStore } from './ChunkMeshStore';
@@ -10,11 +11,8 @@ import { ObjectRenderer } from './ObjectRenderer';
 import { Particles } from './Particles';
 import { Weather } from './Weather';
 import type { LightEnv } from './entityLight';
-import { Sky } from './Sky';
+import { createSkyUniforms, Sky } from './Sky';
 import { createBlockTextureArray } from './textures';
-
-// Farben werden 1:1 so ausgegeben, wie sie in der Pixel-Art definiert sind.
-THREE.ColorManagement.enabled = false;
 
 const UNDERWATER_FOG = new THREE.Color(0x163c7a);
 
@@ -41,6 +39,11 @@ export class Renderer {
   /** Kamera-Neigung bei Treffern (Bogenmass). */
   roll = 0;
   inLava = false;
+  /** So weit ist die Landschaft rundum gezeichnet (Blöcke); der Nebel folgt weich. */
+  visibleDistance = 64;
+  private fogRange = 48;
+  /** 0–1: tief unter der Erde ohne Tageslicht – der Himmel wird schwarz. */
+  cave = 0;
   private readonly resizeObserver: ResizeObserver;
   private atlas: THREE.DataArrayTexture;
   renderDistance = 8;
@@ -81,6 +84,7 @@ export class Renderer {
       uFogFar: { value: 120 },
       uGamma: { value: 0 },
       uTime: { value: 0 },
+      ...createSkyUniforms(),
     });
     const u = this.chunks.uniforms;
     this.models = new ItemModels(u);
@@ -89,7 +93,7 @@ export class Renderer {
     this.mobs = new MobRenderer(this.figures);
     this.objects = new ObjectRenderer(this.models);
     this.hand = new HandRenderer(this.models, u);
-    this.sky = new Sky(seed);
+    this.sky = new Sky(seed, u);
     this.scene.add(this.sky.group, this.chunks.group);
 
     const box = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
@@ -159,6 +163,7 @@ export class Renderer {
   render(dayFraction: number, seconds: number, day = 0): void {
     if (this.contextLost) return;
     this.sky.rain = this.weather.strength;
+    this.sky.cave = this.cave;
     this.sky.update(dayFraction, this.camera, seconds, day);
     const u = this.chunks.uniforms;
     const st = this.sky.state;
@@ -166,7 +171,11 @@ export class Renderer {
     u.uGamma.value = this.gamma;
     u.uTime.value = seconds;
     u.uSkyTint.value.copy(st.tint);
-    const far = this.renderDistance * 16;
+    const full = this.renderDistance * 16;
+    const goal = Math.min(full, Math.max(40, this.visibleDistance));
+    this.fogRange += Math.max(-1.2, Math.min(0.6, goal - this.fogRange));
+    const far = this.fogRange;
+    u.uFogSky.value = this.inLava || this.underwater ? 0 : 1;
     if (this.inLava) {
       u.uFogColor.value.set(0xd8541a);
       u.uFogNear.value = 0;
@@ -185,7 +194,7 @@ export class Renderer {
       this.scene.background = st.skyColor;
     }
     this.sky.group.visible = !this.underwater && !this.inLava;
-    this.camera.far = Math.max(500, far + 64);
+    this.camera.far = Math.max(500, full + 64);
     this.camera.updateProjectionMatrix();
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);

@@ -277,7 +277,7 @@ function CreateWorld() {
           Seed (leer = zufällig)
           <input value={seed} maxLength={64} placeholder="z. B. Abenteuer" onInput={(e) => setSeed((e.target as HTMLInputElement).value)} />
         </label>
-        <fieldset class="modes">
+        <fieldset class="modes inline">
           <legend>Spielmodus</legend>
           <label class="radio">
             <input type="radio" name="mode" checked={mode === 'survival'} onChange={() => setMode('survival')} /> Überleben
@@ -286,7 +286,7 @@ function CreateWorld() {
             <input type="radio" name="mode" checked={mode === 'creative'} onChange={() => setMode('creative')} /> Kreativ
           </label>
         </fieldset>
-        <fieldset class="modes">
+        <fieldset class="modes inline">
           <legend>Schwierigkeit</legend>
           {DIFFICULTY_NAMES.map((n, i) => (
             <label class="radio" key={n}>
@@ -368,7 +368,7 @@ function SettingsScreen() {
         <Slider label="Lautstärke gesamt" value={s.volumeMaster} min={0} max={100} step={5} format={(v) => `${v} %`} onChange={(v) => updateSettings({ volumeMaster: v })} />
         <Slider label="Effekte" value={s.volumeEffects} min={0} max={100} step={5} format={(v) => `${v} %`} onChange={(v) => updateSettings({ volumeEffects: v })} />
         <Slider label="Musik" value={s.volumeMusic} min={0} max={100} step={5} format={(v) => `${v} %`} onChange={(v) => updateSettings({ volumeMusic: v })} />
-        <fieldset class="modes">
+        <fieldset class="modes inline">
           <legend>Texturstil</legend>
           {(
             [
@@ -597,10 +597,10 @@ function RulesPanel() {
   const next = ((r.difficulty + 1) % 4) as Difficulty;
   return (
     <>
-      <Button onClick={() => set({ difficulty: next })}>{`Schwierigkeit: ${DIFFICULTY_NAMES[r.difficulty]}`}</Button>
-      <Button onClick={() => set({ blastBlocks: !r.blastBlocks })}>{`Explosionsschäden: ${r.blastBlocks ? 'an' : 'aus'}`}</Button>
-      <Button onClick={() => set({ keepInventory: !r.keepInventory })}>{`Inventar bei Tod: ${r.keepInventory ? 'bleibt' : 'fällt'}`}</Button>
-      {roomInfo.value && <Button onClick={() => set({ pvp: !r.pvp })}>{`Spieler gegen Spieler: ${r.pvp ? 'an' : 'aus'}`}</Button>}
+      <Button onClick={() => set({ difficulty: next })}>{`Stufe: ${DIFFICULTY_NAMES[r.difficulty]}`}</Button>
+      <Button onClick={() => set({ blastBlocks: !r.blastBlocks })}>{`Sprengschäden: ${r.blastBlocks ? 'an' : 'aus'}`}</Button>
+      <Button onClick={() => set({ keepInventory: !r.keepInventory })}>{`Beim Tod: ${r.keepInventory ? 'Inventar bleibt' : 'Items fallen'}`}</Button>
+      {roomInfo.value && <Button onClick={() => set({ pvp: !r.pvp })}>{`Duelle: ${r.pvp ? 'an' : 'aus'}`}</Button>}
     </>
   );
 }
@@ -610,13 +610,16 @@ function PauseMenu() {
   const canSwitchMode = !r || r.host;
   return (
     <div class="screen overlay">
-      <div class="panel">
+      <div class="panel pause">
         <Title text="Pause" />
         <RoomPanel />
-        <div class="stack">
-          <Button kind="primary" onClick={() => currentGame()?.resume()}>
-            Weiterspielen
-          </Button>
+        <div class="pause-grid">
+          <div class="span">
+            <Button kind="primary" onClick={() => currentGame()?.resume()}>
+              Weiterspielen
+            </Button>
+          </div>
+          <Button onClick={() => (screen.value = 'goals')}>{`Ziele (${playerState.value?.goals.length ?? 0})`}</Button>
           <Button
             onClick={() => {
               settingsReturn.value = 'paused';
@@ -626,8 +629,6 @@ function PauseMenu() {
             Einstellungen
           </Button>
           <FullscreenButton />
-          <Button onClick={() => (screen.value = 'goals')}>{`Ziele (${playerState.value?.goals.length ?? 0})`}</Button>
-          {canSwitchMode && worldRules.value && <RulesPanel />}
           {canSwitchMode && (
             <Button
               onClick={() => {
@@ -635,10 +636,13 @@ function PauseMenu() {
                 if (g) g.setMode(g.mode === 'creative' ? 'survival' : 'creative');
               }}
             >
-              {`Spielmodus: ${playerState.value?.mode === 'creative' ? 'Kreativ' : 'Überleben'}`}
+              {`Modus: ${playerState.value?.mode === 'creative' ? 'Kreativ' : 'Überleben'}`}
             </Button>
           )}
-          <Button onClick={() => void quitGame(true)}>{r ? (r.host ? 'Raum schliessen & speichern' : 'Raum verlassen') : 'Speichern & zum Menü'}</Button>
+          {canSwitchMode && worldRules.value && <RulesPanel />}
+          <div class="span">
+            <Button onClick={() => void quitGame(true)}>{r ? (r.host ? 'Raum schliessen & speichern' : 'Raum verlassen') : 'Speichern & zum Menü'}</Button>
+          </div>
         </div>
       </div>
     </div>

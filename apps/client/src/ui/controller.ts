@@ -471,6 +471,7 @@ function exposeTestHooks(): void {
     simulateLock() {
       if (!game) return;
       game.input.locked = true;
+      game.input.onLockChange?.(true);
       screen.value = 'playing';
     },
     light(x: number, y: number, z: number) {

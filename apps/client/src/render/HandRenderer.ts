@@ -80,10 +80,15 @@ export class HandRenderer {
     const L = s.light;
     this.arm.begin();
     if (this.mesh) {
-      const pos = new THREE.Vector3(0.62 + bx - this.lagX, -0.5 + by + this.lagY, -0.95);
-      if (this.flat) this.e.set(0.12, -1.25, 0.16);
+      // Werkzeuge schräg nach vorn geneigt, übriges flaches kleiner und tiefer
+      const tool = this.flat && getItem(s.itemId)?.kind === 'tool';
+      const pos = tool ? new THREE.Vector3(0.72, -0.27, -0.95) : this.flat ? new THREE.Vector3(0.64, -0.36, -0.95) : new THREE.Vector3(0.62, -0.5, -0.95);
+      pos.x += bx - this.lagX;
+      pos.y += by + this.lagY;
+      if (tool) this.e.set(0, -1.05, 0.5);
+      else if (this.flat) this.e.set(0, -1.05, 0.28);
       else this.e.set(0.1, 0.72, 0);
-      let scale = this.flat ? 0.62 : 0.4;
+      let scale = tool ? 0.5 : this.flat ? 0.38 : 0.35;
       if (s.eating > 0) {
         // Zum Mund führen und kauen
         const k = Math.min(1, s.eating * 5);
@@ -93,7 +98,7 @@ export class HandRenderer {
       } else if (s.drawing > 0) {
         const k = s.drawing;
         pos.lerp(new THREE.Vector3(0.3, -0.24, -0.72 + k * 0.1), Math.min(1, k * 2.5));
-        this.e.set(0.05, -1.45, 0.12);
+        this.e.set(0.05, -1.4, 0.2);
         if (k >= 1) pos.x += Math.sin(performance.now() / 28) * 0.004;
       } else {
         pos.x -= swRoot * 0.34;

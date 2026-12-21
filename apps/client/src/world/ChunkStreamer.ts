@@ -51,6 +51,8 @@ export class ChunkStreamer {
   /** Block-Entities gespeicherter Spalten, bis der Worker das Licht berechnet hat. */
   private readonly pendingEntities = new Map<number, BlockEntityData[]>();
   private disposed = false;
+  /** Spalten, die schon einmal vollständig gezeichnet wurden. */
+  private readonly shown = new Set<number>();
   /** Statistik */
   generated = 0;
   meshedTotal = 0;
@@ -120,7 +122,10 @@ export class ChunkStreamer {
       const dx = col.cx - cx;
       const dz = col.cz - cz;
       if (dx * dx + dz * dz > ur * ur) this.unload(key, col);
-      else if (rdChanged && !this.inMeshRadius(dx, dz)) this.meshes.removeColumn(key);
+      else if (!this.inMeshRadius(dx, dz)) {
+        this.shown.delete(key);
+        if (rdChanged) this.meshes.removeColumn(key);
+      }
     }
     if (rdChanged) {
       // Neu sichtbar gewordene Spalten meshen
@@ -138,6 +143,7 @@ export class ChunkStreamer {
     this.world.removeColumn(col.cx, col.cz);
     this.light.invalidateCache();
     this.meshable.delete(key);
+    this.shown.delete(key);
     for (let dz = -1; dz <= 1; dz++)
       for (let dx = -1; dx <= 1; dx++) this.meshable.delete(columnKey(col.cx + dx, col.cz + dz));
     for (let sy = 0; sy < 16; sy++) this.dirty.delete(key * 16 + sy);
@@ -307,6 +313,24 @@ export class ChunkStreamer {
       }
       if (performance.now() - t0 > budgetMs) break;
     }
+  }
+
+  /**
+   * Abstand (in Blöcken), bis zu dem rundum alles gezeichnet ist. Der Nebel reicht
+   * nur so weit – neue Landschaft taucht dadurch weich aus dem Dunst auf.
+   */
+  visibleDistance(): number {
+    for (const key of this.wanted) {
+      if (this.shown.has(key)) continue;
+      const dx = columnKeyX(key) - this.centerX;
+      const dz = columnKeyZ(key) - this.centerZ;
+      if (!this.inMeshRadius(dx, dz)) continue;
+      let open = !this.meshable.has(key) || this.results.some((r) => sectionKeyColumn(r.key) === key);
+      for (let sy = 0; sy < 16 && !open; sy++) open = this.dirty.has(key * 16 + sy) || this.meshing.has(key * 16 + sy);
+      if (open) return Math.max(0, Math.hypot(dx, dz) - 1) * 16;
+      this.shown.add(key);
+    }
+    return this.renderDistance * 16;
   }
 
   /** Sind alle Spalten im Radius `r` geladen und fertig gemesht? */

@@ -625,6 +625,7 @@ export class Sim {
     p.y = y + 0.6;
     p.z = fz + 0.5;
     p.dirty = true;
+    this.emit({ t: 'teleport', x: p.x, y: p.y, z: p.z }, p.id);
   }
 
   private wake(p: PlayerState): void {

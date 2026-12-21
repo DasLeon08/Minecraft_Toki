@@ -38,17 +38,17 @@ export const BIOME_NAMES: Record<Biome, string> = {
 export const BIOME_TINT: Record<Biome, { grass: [number, number, number]; leaves: [number, number, number] }> = {
   [Biome.Ocean]: { grass: [1, 1, 1], leaves: [1, 1, 1] },
   [Biome.Beach]: { grass: [1.05, 1, 0.9], leaves: [1, 1, 1] },
-  [Biome.Plains]: { grass: [1.06, 1.02, 0.82], leaves: [1, 1, 0.95] },
+  [Biome.Plains]: { grass: [1.04, 0.95, 0.8], leaves: [1, 1, 0.95] },
   [Biome.Forest]: { grass: [0.86, 0.94, 0.88], leaves: [0.92, 0.95, 0.95] },
   [Biome.Desert]: { grass: [1.5, 1.08, 0.7], leaves: [1.3, 1.05, 0.75] },
   [Biome.Mountains]: { grass: [0.9, 0.96, 1.05], leaves: [0.9, 0.96, 1] },
   [Biome.Snowfields]: { grass: [0.86, 0.95, 1.2], leaves: [0.85, 0.95, 1.15] },
   [Biome.Taiga]: { grass: [0.78, 0.88, 1], leaves: [0.9, 0.95, 1.02] },
   [Biome.Swamp]: { grass: [0.88, 0.78, 0.62], leaves: [0.95, 0.9, 0.8] },
-  [Biome.Savanna]: { grass: [1.62, 1.08, 0.66], leaves: [1.18, 1.02, 0.8] },
-  [Biome.BirchGrove]: { grass: [1, 1.04, 0.9], leaves: [1.12, 1.05, 0.8] },
-  [Biome.Meadow]: { grass: [0.92, 1.08, 0.95], leaves: [0.95, 1.02, 1] },
-  [Biome.Jungle]: { grass: [0.62, 1.04, 0.6], leaves: [0.85, 1.08, 0.8] },
+  [Biome.Savanna]: { grass: [1.5, 0.93, 0.68], leaves: [1.18, 1.02, 0.8] },
+  [Biome.BirchGrove]: { grass: [1, 0.98, 0.86], leaves: [1.12, 1.05, 0.8] },
+  [Biome.Meadow]: { grass: [0.92, 0.99, 0.92], leaves: [0.95, 1.02, 1] },
+  [Biome.Jungle]: { grass: [0.64, 0.92, 0.58], leaves: [0.85, 1.08, 0.8] },
   [Biome.River]: { grass: [0.95, 1, 0.9], leaves: [1, 1, 1] },
 };
 /** Anzahl Biome (für Shader-Tabellen). */

@@ -1483,3 +1483,41 @@ body,
     max-height: 90px;
   }
 }
+
+/* Auswahlreihen nebeneinander, Pausemenü zweispaltig */
+.modes.inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+}
+
+.panel .modes.inline .radio {
+  margin-bottom: 6px;
+}
+
+.panel.pause {
+  width: min(680px, calc(100% - 16px));
+}
+
+.pause-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+.pause-grid > .span {
+  grid-column: 1 / -1;
+  display: grid;
+}
+
+@media (max-width: 560px) {
+  .pause-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Der Hinweis unter einem Fenster richtet sich nach dessen Breite, nicht umgekehrt */
+.window > .hint {
+  width: 0;
+  min-width: 100%;
+}

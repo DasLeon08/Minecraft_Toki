@@ -734,12 +734,15 @@ export class Game {
     }
 
     streamer.update(body.x, body.y, body.z, 4);
+    this.renderer.visibleDistance = streamer.visibleDistance();
     this.updateScene(paused ? 0 : dt);
     this.renderer.underwater = body.eyesInWater;
     underwater.value = body.eyesInWater;
     const cam = this.renderer.camera.position;
     this.sound.setListener(cam.x, cam.y, cam.z, this.player.yaw);
-    this.sound.update(dt, this.renderer.sky.state.daylight, this.renderer.weather.strength, this.caveDepth());
+    const cave = this.caveDepth();
+    this.renderer.cave += (cave - this.renderer.cave) * Math.min(1, dt * 1.5);
+    this.sound.update(dt, this.renderer.sky.state.daylight, this.renderer.weather.strength, cave);
     this.renderer.render(this.dayFraction(alpha), this.seconds, Math.floor(this.time / this.dayLengthTicks));
 
     if (this.options.bench) this.benchFrame(dt);

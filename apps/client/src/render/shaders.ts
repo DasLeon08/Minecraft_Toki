@@ -1,5 +1,36 @@
 /** GLSL-3-Shader für Chunk-Meshes (gepacktes Vertex-Format, Texture Array). */
 
+/** Himmelsfarbe in Blickrichtung `d` – für Kuppel, Wolken und Nebel dieselbe Formel. */
+export const SKY_GLSL = /* glsl */ `
+uniform vec3 uSkyTop;
+uniform vec3 uSkyLow;
+uniform vec3 uSkyGlow;
+uniform vec3 uSkyGlowDir;
+uniform float uSkyGlowAmount;
+vec3 skyAt(vec3 d) {
+  float h = floor(clamp(d.y * 1.5, 0.0, 1.0) * 40.0) / 40.0;
+  vec3 c = mix(uSkyLow, uSkyTop, pow(h, 0.65));
+  float side = clamp(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-4), uSkyGlowDir) * 0.5 + 0.5, 0.0, 1.0);
+  float g = uSkyGlowAmount * pow(side, 2.5) * pow(1.0 - clamp(abs(d.y) * 2.2, 0.0, 1.0), 1.6);
+  return mix(c, uSkyGlow, floor(g * 24.0) / 24.0);
+}
+`;
+
+/** Nebel: verschmilzt mit dem Himmel dahinter (oder mit einer festen Farbe unter Wasser). */
+export const FOG_GLSL = /* glsl */ `
+${SKY_GLSL}
+uniform vec3 uFogColor;
+uniform float uFogNear;
+uniform float uFogFar;
+uniform float uFogSky;
+vec3 applyFog(vec3 color, vec3 rel) {
+  float dist = length(rel);
+  float fog = smoothstep(uFogNear, uFogFar, dist);
+  if (fog <= 0.0) return color;
+  return mix(color, uFogSky > 0.5 ? skyAt(rel / dist) : uFogColor, fog);
+}
+`;
+
 export const chunkVertex = /* glsl */ `
 in vec4 aPos;
 in vec4 aUvl;
@@ -14,7 +45,7 @@ flat out float vLayer;
 out float vShade;
 out float vSky;
 out float vBlock;
-out float vFogDepth;
+out vec3 vRel;
 flat out vec3 vTint;
 flat out float vOnlyGreen;
 
@@ -42,9 +73,8 @@ void main() {
     world.x += w;
     world.z += w * 0.6;
   }
-  vec4 mv = viewMatrix * world;
-  vFogDepth = length(mv.xyz);
-  gl_Position = projectionMatrix * mv;
+  vRel = world.xyz - cameraPosition;
+  gl_Position = projectionMatrix * viewMatrix * world;
 }
 `;
 
@@ -55,9 +85,7 @@ precision highp sampler2DArray;
 uniform sampler2DArray uAtlas;
 uniform float uDaylight;
 uniform vec3 uSkyTint;
-uniform vec3 uFogColor;
-uniform float uFogNear;
-uniform float uFogFar;
+${FOG_GLSL}
 uniform float uAlphaTest;
 uniform float uOpacity;
 uniform float uGamma;
@@ -67,7 +95,7 @@ flat in float vLayer;
 in float vShade;
 in float vSky;
 in float vBlock;
-in float vFogDepth;
+in vec3 vRel;
 flat in vec3 vTint;
 flat in float vOnlyGreen;
 
@@ -75,8 +103,8 @@ layout(location = 0) out vec4 outColor;
 
 // Höhlen sind wirklich dunkel; der Helligkeitsregler hebt nur die Tiefen an
 float curve(float l) {
-  float base = 0.02 + 0.98 * pow(l, 1.6);
-  return base + (sqrt(l) * 0.75 + 0.09 - base) * uGamma * 0.55 * (1.0 - l);
+  float base = 0.035 + 0.965 * pow(l, 1.6);
+  return base + (sqrt(l) * 0.75 + 0.16 - base) * uGamma * 0.55 * (1.0 - l);
 }
 
 void main() {
@@ -88,8 +116,6 @@ void main() {
   vec3 blockLight = vec3(1.0, 0.86, 0.66) * curve(vBlock) * step(0.01, vBlock);
   vec3 light = max(skyLight, blockLight);
   vec3 color = tex.rgb * light * vShade;
-  float fog = smoothstep(uFogNear, uFogFar, vFogDepth);
-  color = mix(color, uFogColor, fog);
-  outColor = vec4(color, tex.a * uOpacity);
+  outColor = vec4(applyFog(color, vRel), tex.a * uOpacity);
 }
 `;

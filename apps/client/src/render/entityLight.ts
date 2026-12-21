@@ -10,8 +10,8 @@ export interface LightEnv {
 }
 
 export function lightCurve(l: number, gamma: number): number {
-  const base = 0.02 + 0.98 * Math.pow(l, 1.6);
-  return base + (Math.sqrt(l) * 0.75 + 0.09 - base) * gamma * 0.55 * (1 - l);
+  const base = 0.035 + 0.965 * Math.pow(l, 1.6);
+  return base + (Math.sqrt(l) * 0.75 + 0.16 - base) * gamma * 0.55 * (1 - l);
 }
 
 /** RGB-Helligkeit an einer Position. */

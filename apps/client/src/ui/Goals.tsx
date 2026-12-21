@@ -31,8 +31,8 @@ export function GoalsScreen() {
               <div key={g.id} class={`goal ${reached ? 'done' : open ? 'open' : 'locked'}`}>
                 <img src={itemIcon(getItemByKey(g.icon)?.id ?? 0)} alt="" />
                 <div>
-                  <b>{open ? g.name : '???'}</b>
-                  <small>{open ? g.info : 'Erreiche zuerst ein anderes Ziel.'}</small>
+                  <b>{g.name}</b>
+                  <small>{open ? g.info : `Zuerst: ${GOALS.find((x) => x.id === g.needs)?.name ?? ''}`}</small>
                 </div>
               </div>
             );

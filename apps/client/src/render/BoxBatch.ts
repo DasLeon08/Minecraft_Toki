@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FOG_GLSL } from './shaders';
 import { MOB_SKINS, paintMobSkins } from '@blockcraft/shared';
 import type { ChunkUniforms } from './ChunkMeshStore';
 
@@ -54,10 +55,10 @@ export class BoxBatch {
 
     this.material = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
-      uniforms: { uSkins: { value: this.atlas }, uFogColor: uniforms.uFogColor, uFogNear: uniforms.uFogNear, uFogFar: uniforms.uFogFar },
+      uniforms: { ...uniforms, uSkins: { value: this.atlas } },
       vertexShader: /* glsl */ `
         in float aFace; in vec4 aM0; in vec4 aM1; in vec4 aM2; in vec4 aM3; in vec3 aSize; in vec3 aTile; in vec4 aLight;
-        out vec2 vUv; flat out float vLayer; out vec3 vLight; out float vFlash; out float vFogDepth;
+        out vec2 vUv; flat out float vLayer; out vec3 vLight; out float vFlash; out vec3 vRel;
         void main() {
           mat4 m = mat4(aM0, aM1, aM2, aM3);
           int f = int(aFace + 0.5);
@@ -68,20 +69,21 @@ export class BoxBatch {
           float shade = n.x * n.x * 0.8 + n.z * n.z * 0.68 + n.y * n.y * (n.y > 0.0 ? 1.0 : 0.55);
           vLight = aLight.rgb * shade;
           vFlash = aLight.a;
-          vec4 mv = viewMatrix * m * vec4(position, 1.0);
-          vFogDepth = length(mv.xyz);
-          gl_Position = projectionMatrix * mv;
+          vec4 world = m * vec4(position, 1.0);
+          vRel = world.xyz - cameraPosition;
+          gl_Position = projectionMatrix * viewMatrix * world;
         }`,
       fragmentShader: /* glsl */ `
         precision highp float; precision highp sampler2DArray;
-        uniform sampler2DArray uSkins; uniform vec3 uFogColor; uniform float uFogNear; uniform float uFogFar;
-        in vec2 vUv; flat in float vLayer; in vec3 vLight; in float vFlash; in float vFogDepth;
+        uniform sampler2DArray uSkins;
+        ${FOG_GLSL}
+        in vec2 vUv; flat in float vLayer; in vec3 vLight; in float vFlash; in vec3 vRel;
         layout(location = 0) out vec4 outColor;
         void main() {
           vec3 c = texture(uSkins, vec3(vUv, vLayer)).rgb * vLight;
           // vFlash > 0: getroffen (rot), < 0: kurz vor dem Platzen (weiss)
           c = mix(c, vFlash > 0.0 ? vec3(0.95, 0.22, 0.16) : vec3(1.0), abs(vFlash));
-          outColor = vec4(mix(c, uFogColor, smoothstep(uFogNear, uFogFar, vFogDepth)), 1.0);
+          outColor = vec4(applyFog(c, vRel), 1.0);
         }`,
     });
     this.mesh = new THREE.Mesh(this.geo, this.material);

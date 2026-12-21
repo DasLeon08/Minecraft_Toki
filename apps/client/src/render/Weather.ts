@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { World } from '@blockcraft/shared';
 
-const DROPS = 700;
+const DROPS = 1500;
 const FLAKES = 700;
 const R = 15;
 
@@ -57,6 +57,7 @@ export class Weather {
       // Feste Weltpositionen: Die Tropfen wandern nicht mit der Kamera mit
       const x = wrap(d.x - camera.x) + camera.x;
       const z = wrap(d.z - camera.z) + camera.z;
+      if (Math.abs(x - camera.x) + Math.abs(z - camera.z) < 1.5) continue; // nicht direkt vor der Nase
       const y = camera.y + d.y;
       if (world.getLight(Math.floor(x), Math.floor(y), Math.floor(z)) >> 4 < 15) continue;
       target[o++] = x;
@@ -64,7 +65,7 @@ export class Weather {
       target[o++] = z;
       if (!snowing) {
         target[o++] = x;
-        target[o++] = y + 0.55;
+        target[o++] = y + 0.75;
         target[o++] = z;
       }
     }

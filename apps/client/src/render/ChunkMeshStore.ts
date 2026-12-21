@@ -6,6 +6,14 @@ export interface ChunkUniforms {
   uAtlas: { value: THREE.Texture };
   uDaylight: { value: number };
   uSkyTint: { value: THREE.Color };
+  /** Himmelsfarben: Der Nebel nimmt die Farbe des Himmels in Blickrichtung an. */
+  uSkyTop: { value: THREE.Color };
+  uSkyLow: { value: THREE.Color };
+  uSkyGlow: { value: THREE.Color };
+  uSkyGlowDir: { value: THREE.Vector3 };
+  uSkyGlowAmount: { value: number };
+  /** 1 = Nebel in Himmelsfarbe, 0 = feste Farbe (unter Wasser, in Lava). */
+  uFogSky: { value: number };
   uFogColor: { value: THREE.Color };
   uFogNear: { value: number };
   uFogFar: { value: number };
