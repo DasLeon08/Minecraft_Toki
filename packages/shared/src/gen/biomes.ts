@@ -1,4 +1,4 @@
-/** Biome der Oberwelt (Phase 1). */
+/** Biome der Oberwelt. */
 export enum Biome {
   Ocean = 0,
   Beach = 1,
@@ -9,6 +9,12 @@ export enum Biome {
   Snowfields = 6,
   Taiga = 7,
   Swamp = 8,
+  // Ab Generator 3
+  Savanna = 9,
+  BirchGrove = 10,
+  Meadow = 11,
+  Jungle = 12,
+  River = 13,
 }
 
 export const BIOME_NAMES: Record<Biome, string> = {
@@ -21,7 +27,41 @@ export const BIOME_NAMES: Record<Biome, string> = {
   [Biome.Snowfields]: 'Schneefelder',
   [Biome.Taiga]: 'Taiga',
   [Biome.Swamp]: 'Sumpf',
+  [Biome.Savanna]: 'Savanne',
+  [Biome.BirchGrove]: 'Birkenhain',
+  [Biome.Meadow]: 'Blumenwiese',
+  [Biome.Jungle]: 'Dschungel',
+  [Biome.River]: 'Fluss',
 };
 
-/** Version der Weltgenerierung (wird in den Weltdaten gespeichert). */
-export const GENERATOR_VERSION = 2;
+/** Farbfaktoren für Gras und Laub je Biom (werden mit der Textur multipliziert). */
+export const BIOME_TINT: Record<Biome, { grass: [number, number, number]; leaves: [number, number, number] }> = {
+  [Biome.Ocean]: { grass: [1, 1, 1], leaves: [1, 1, 1] },
+  [Biome.Beach]: { grass: [1.05, 1, 0.9], leaves: [1, 1, 1] },
+  [Biome.Plains]: { grass: [1.06, 1.02, 0.82], leaves: [1, 1, 0.95] },
+  [Biome.Forest]: { grass: [0.86, 0.94, 0.88], leaves: [0.92, 0.95, 0.95] },
+  [Biome.Desert]: { grass: [1.5, 1.08, 0.7], leaves: [1.3, 1.05, 0.75] },
+  [Biome.Mountains]: { grass: [0.9, 0.96, 1.05], leaves: [0.9, 0.96, 1] },
+  [Biome.Snowfields]: { grass: [0.86, 0.95, 1.2], leaves: [0.85, 0.95, 1.15] },
+  [Biome.Taiga]: { grass: [0.78, 0.88, 1], leaves: [0.9, 0.95, 1.02] },
+  [Biome.Swamp]: { grass: [0.88, 0.78, 0.62], leaves: [0.95, 0.9, 0.8] },
+  [Biome.Savanna]: { grass: [1.62, 1.08, 0.66], leaves: [1.18, 1.02, 0.8] },
+  [Biome.BirchGrove]: { grass: [1, 1.04, 0.9], leaves: [1.12, 1.05, 0.8] },
+  [Biome.Meadow]: { grass: [0.92, 1.08, 0.95], leaves: [0.95, 1.02, 1] },
+  [Biome.Jungle]: { grass: [0.62, 1.04, 0.6], leaves: [0.85, 1.08, 0.8] },
+  [Biome.River]: { grass: [0.95, 1, 0.9], leaves: [1, 1, 1] },
+};
+/** Anzahl Biome (für Shader-Tabellen). */
+export const BIOME_COUNT = 14;
+
+/** Ist es hier kalt genug für Schnee statt Regen? In der Höhe fällt überall Schnee. */
+export function isSnowy(biome: Biome, y: number): boolean {
+  return biome === Biome.Snowfields || biome === Biome.Taiga || y > 112;
+}
+/** In der Wüste und Savanne regnet es nicht. */
+export function isDry(biome: Biome): boolean {
+  return biome === Biome.Desert || biome === Biome.Savanna;
+}
+
+/** Version der Weltgenerierung für neue Welten (wird in den Weltdaten gespeichert). */
+export const GENERATOR_VERSION = 3;

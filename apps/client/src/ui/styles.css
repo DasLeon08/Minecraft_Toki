@@ -1118,3 +1118,368 @@ body,
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------------- Version 0.2 ---------------- */
+.crosshair.aim::before,
+.crosshair.aim::after {
+  background: #ff9a8a;
+}
+
+.charge {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 18px);
+  transform: translateX(-50%);
+  width: 34px;
+  height: 6px;
+  padding: 1px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.charge div {
+  height: 100%;
+  background: #fff;
+}
+
+.xp {
+  position: absolute;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 494px;
+  max-width: calc(100% - 32px);
+}
+
+.xp-bar {
+  height: 8px;
+  padding: 2px;
+  background: #0b1220;
+}
+
+.xp-bar div {
+  height: 100%;
+  background: repeating-linear-gradient(90deg, #9ad83c 0 22px, #7ab82c 22px 26px);
+}
+
+.xp-level {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  color: #c8f078;
+  filter: drop-shadow(2px 2px 0 #1c2a08) drop-shadow(-2px 0 0 #1c2a08) drop-shadow(0 -2px 0 #1c2a08);
+}
+
+.stats {
+  bottom: 96px;
+}
+
+.hurt-flash {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 20px rgba(214, 40, 30, 0.45);
+}
+
+.burning {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 26%;
+  background: repeating-linear-gradient(90deg, rgba(240, 120, 30, 0.42) 0 24px, rgba(255, 190, 60, 0.3) 24px 48px);
+  clip-path: polygon(0 60%, 6% 30%, 12% 62%, 20% 22%, 28% 58%, 36% 34%, 44% 66%, 52% 26%, 60% 60%, 68% 30%, 76% 64%, 84% 24%, 92% 56%, 100% 36%, 100% 100%, 0 100%);
+  animation: pulse 0.5s steps(2) infinite;
+}
+
+.sleep {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  padding-bottom: 130px;
+  background: rgba(4, 7, 18, 0.72);
+  color: #dfe8fa;
+  font-size: 20px;
+  pointer-events: auto;
+  animation: fall-asleep 2.4s steps(8);
+}
+
+@keyframes fall-asleep {
+  from {
+    background: rgba(4, 7, 18, 0);
+  }
+}
+
+.goal-toast {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  background: #1a2538;
+  box-shadow:
+    0 0 0 var(--px) #0b1220,
+    inset 0 0 0 3px var(--accent);
+  animation: toast 5s steps(12) both;
+}
+
+.goal-toast img,
+.goal img {
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+
+.goal-toast small {
+  display: block;
+  color: var(--accent-light);
+}
+
+@keyframes toast {
+  0%,
+  100% {
+    transform: translateX(120%);
+  }
+  8%,
+  92% {
+    transform: none;
+  }
+}
+
+.goals {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+  max-height: min(56vh, 520px);
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.goal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: rgba(0, 0, 0, 0.2);
+  box-shadow: inset 0 0 0 3px var(--panel-light);
+}
+
+.goal small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.goal.done {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.goal.locked {
+  opacity: 0.45;
+}
+
+.goal.locked img,
+.goal.open img {
+  filter: grayscale(0.8) brightness(0.75);
+}
+
+.runed {
+  filter: drop-shadow(0 0 0 #7af0e0) drop-shadow(2px 0 0 rgba(80, 230, 210, 0.75)) drop-shadow(-2px 0 0 rgba(80, 230, 210, 0.75));
+}
+
+.tooltip {
+  white-space: pre-line;
+}
+
+.win-cols {
+  display: flex;
+  gap: 22px;
+  align-items: flex-start;
+}
+
+.recipes {
+  width: 236px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 18px;
+  box-shadow: -3px 0 0 var(--panel-light);
+}
+
+.recipes .search {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.recipes .check {
+  margin: 0;
+  font-size: 14px;
+}
+
+.recipe-list {
+  display: grid;
+  grid-template-columns: repeat(5, 40px);
+  gap: 3px;
+  max-height: 218px;
+  overflow-y: auto;
+}
+
+.recipe-list .slot {
+  width: 40px;
+  height: 40px;
+}
+
+.recipe-list .slot img,
+.recipe-parts img {
+  width: 30px;
+  height: 30px;
+  image-rendering: pixelated;
+}
+
+.recipe-list .slot:not(.ready) img {
+  opacity: 0.32;
+}
+
+.recipe-list .slot.ready {
+  background: #22402a;
+}
+
+.recipe-list .slot.open {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.recipe-detail {
+  min-height: 62px;
+  font-size: 14px;
+}
+
+.recipe-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.recipe-parts .missing {
+  opacity: 0.35;
+}
+
+.rune-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rune-offers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 340px;
+  margin-left: 20px;
+}
+
+.rune-offer,
+.trade {
+  font: inherit;
+  text-align: left;
+  color: var(--muted);
+  border: 0;
+  padding: 8px 12px;
+  background: #101827;
+  box-shadow:
+    inset 3px 3px 0 #2a3850,
+    inset -3px -3px 0 #05080f;
+}
+
+.rune-offer.ready,
+.trade.ready {
+  color: var(--text);
+  background: #1d3644;
+  cursor: pointer;
+}
+
+.rune-offer.ready:hover,
+.trade.ready:hover {
+  background: #27506a;
+}
+
+.rune-name {
+  color: #8af0e0;
+  font-weight: 700;
+  margin-right: 8px;
+}
+
+.rune-info {
+  font-size: 14px;
+}
+
+.rune-cost {
+  display: block;
+  font-size: 13px;
+  color: #c8f078;
+}
+
+.trades {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 14px;
+}
+
+.trade {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 10px;
+}
+
+.trade .slot {
+  width: 42px;
+  height: 42px;
+}
+
+.trade .slot img {
+  width: 32px;
+  height: 32px;
+}
+
+.trade:not(.ready) img {
+  opacity: 0.5;
+}
+
+.trade-arrow {
+  color: var(--accent);
+  font-size: 22px;
+}
+
+.trade-text small {
+  display: block;
+  color: var(--muted);
+}
+
+.hint.center {
+  text-align: center;
+}
+
+.hint.warn {
+  color: #ff9a8a;
+}
+
+@media (max-width: 980px) {
+  .win-cols {
+    flex-direction: column;
+  }
+  .recipes {
+    width: 100%;
+    padding: 12px 0 0;
+    box-shadow: 0 -3px 0 var(--panel-light);
+  }
+  .recipe-list {
+    grid-template-columns: repeat(auto-fill, 40px);
+    max-height: 90px;
+  }
+}

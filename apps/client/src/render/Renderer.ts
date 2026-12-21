@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 import { BreakOverlay } from './BreakOverlay';
 import { ChunkMeshStore } from './ChunkMeshStore';
+import { BoxBatch } from './BoxBatch';
+import { HandRenderer } from './HandRenderer';
+import { ItemModels } from './itemModels';
 import { ItemRenderer } from './ItemRenderer';
+import { MobRenderer } from './MobRenderer';
+import { ObjectRenderer } from './ObjectRenderer';
+import { Particles } from './Particles';
+import { Weather } from './Weather';
+import type { LightEnv } from './entityLight';
 import { Sky } from './Sky';
 import { createBlockTextureArray } from './textures';
 
@@ -19,7 +27,20 @@ export class Renderer {
   readonly sky: Sky;
   private readonly highlight: THREE.LineSegments;
   readonly breakOverlay: BreakOverlay;
-  readonly items = new ItemRenderer();
+  readonly models: ItemModels;
+  /** Alle Figuren (Kreaturen und Spieler) in einem Draw Call. */
+  readonly figures: BoxBatch;
+  readonly items: ItemRenderer;
+  readonly mobs: MobRenderer;
+  readonly objects: ObjectRenderer;
+  readonly particles = new Particles();
+  readonly weather = new Weather();
+  readonly hand: HandRenderer;
+  showHand = false;
+  gamma = 0;
+  /** Kamera-Neigung bei Treffern (Bogenmass). */
+  roll = 0;
+  inLava = false;
   private readonly resizeObserver: ResizeObserver;
   private atlas: THREE.DataArrayTexture;
   renderDistance = 8;
@@ -34,6 +55,8 @@ export class Renderer {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // Hand und Welt sind zwei Durchgänge – die Statistik soll beide zählen
+    this.renderer.info.autoReset = false;
     this.renderer.domElement.className = 'game-canvas';
     this.renderer.domElement.tabIndex = 0;
     container.appendChild(this.renderer.domElement);
@@ -56,11 +79,20 @@ export class Renderer {
       uFogColor: { value: new THREE.Color() },
       uFogNear: { value: 80 },
       uFogFar: { value: 120 },
+      uGamma: { value: 0 },
+      uTime: { value: 0 },
     });
+    const u = this.chunks.uniforms;
+    this.models = new ItemModels(u);
+    this.figures = new BoxBatch(u);
+    this.items = new ItemRenderer(this.models);
+    this.mobs = new MobRenderer(this.figures);
+    this.objects = new ObjectRenderer(this.models);
+    this.hand = new HandRenderer(this.models, u);
     this.sky = new Sky(seed);
     this.scene.add(this.sky.group, this.chunks.group);
 
-    const box = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004));
+    const box = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
     this.highlight = new THREE.LineSegments(
       box,
       new THREE.LineBasicMaterial({ color: 0x101010, transparent: true, opacity: 0.55, depthWrite: false }),
@@ -69,7 +101,7 @@ export class Renderer {
     this.highlight.renderOrder = 4;
     this.scene.add(this.highlight);
     this.breakOverlay = new BreakOverlay(this.chunks.uniforms.uAtlas);
-    this.scene.add(this.breakOverlay.mesh, this.items.group);
+    this.scene.add(this.breakOverlay.mesh, this.items.group, this.objects.group, this.figures.mesh, this.particles.points, this.weather.group);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -82,7 +114,10 @@ export class Renderer {
     this.atlas = createBlockTextureArray();
     this.chunks.uniforms.uAtlas.value = this.atlas;
     old.dispose();
+    this.models.clear();
     this.items.clearTextures();
+    this.hand.clearTextures();
+    this.particles.clearPalettes();
   }
 
   get canvas(): HTMLCanvasElement {
@@ -105,38 +140,56 @@ export class Renderer {
     }
   }
 
-  setHighlight(pos: { x: number; y: number; z: number } | null): void {
+  /** Lichtumgebung für Figuren, Items und Partikel. */
+  get lightEnv(): LightEnv {
+    return { daylight: this.sky.state.daylight, tint: this.sky.state.tint, gamma: this.gamma };
+  }
+
+  /** Umriss des anvisierten Blocks; `box` in 1/16-Block. */
+  setHighlight(pos: { x: number; y: number; z: number } | null, box: readonly number[] = [0, 0, 0, 16, 16, 16]): void {
     if (!pos) {
       this.highlight.visible = false;
       return;
     }
     this.highlight.visible = true;
-    this.highlight.position.set(pos.x + 0.5, pos.y + 0.5, pos.z + 0.5);
+    this.highlight.position.set(pos.x + (box[0] + box[3]) / 32, pos.y + (box[1] + box[4]) / 32, pos.z + (box[2] + box[5]) / 32);
+    this.highlight.scale.set((box[3] - box[0]) / 16 + 0.002, (box[4] - box[1]) / 16 + 0.002, (box[5] - box[2]) / 16 + 0.002);
   }
 
-  render(dayFraction: number, seconds: number): void {
+  render(dayFraction: number, seconds: number, day = 0): void {
     if (this.contextLost) return;
-    this.sky.update(dayFraction, this.camera, seconds);
+    this.sky.rain = this.weather.strength;
+    this.sky.update(dayFraction, this.camera, seconds, day);
     const u = this.chunks.uniforms;
     const st = this.sky.state;
     u.uDaylight.value = st.daylight;
+    u.uGamma.value = this.gamma;
+    u.uTime.value = seconds;
     u.uSkyTint.value.copy(st.tint);
     const far = this.renderDistance * 16;
-    if (this.underwater) {
+    if (this.inLava) {
+      u.uFogColor.value.set(0xd8541a);
+      u.uFogNear.value = 0;
+      u.uFogFar.value = 2.2;
+      this.scene.background = u.uFogColor.value;
+    } else if (this.underwater) {
       u.uFogColor.value.copy(UNDERWATER_FOG).multiplyScalar(0.35 + 0.65 * st.daylight);
       u.uFogNear.value = 2;
       u.uFogFar.value = 28;
       this.scene.background = u.uFogColor.value;
     } else {
       u.uFogColor.value.copy(st.fogColor);
-      u.uFogNear.value = far * 0.62;
-      u.uFogFar.value = far - 4;
+      const dim = 1 - this.weather.strength * 0.3;
+      u.uFogNear.value = far * 0.62 * dim;
+      u.uFogFar.value = (far - 4) * dim;
       this.scene.background = st.skyColor;
     }
-    this.sky.group.visible = !this.underwater;
+    this.sky.group.visible = !this.underwater && !this.inLava;
     this.camera.far = Math.max(500, far + 64);
     this.camera.updateProjectionMatrix();
+    this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);
+    if (this.showHand) this.hand.render(this.renderer, this.camera.aspect);
   }
 
   get stats(): { calls: number; triangles: number } {
@@ -149,6 +202,12 @@ export class Renderer {
     this.chunks.dispose();
     this.breakOverlay.dispose();
     this.items.dispose();
+    this.objects.dispose();
+    this.figures.dispose();
+    this.particles.dispose();
+    this.weather.dispose();
+    this.hand.dispose();
+    this.models.dispose();
     this.sky.dispose();
     this.atlas.dispose();
     this.highlight.geometry.dispose();

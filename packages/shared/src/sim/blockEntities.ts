@@ -1,5 +1,5 @@
 /** Block-Entities: Blöcke mit eigenem Inhalt (Truhe, Schmelze). */
-import { CHEST, FURNACE, FURNACE_LIT } from '../registry/blocks';
+import { CHEST, defs, FURNACE, FURNACE_LIT, FURNACES, LOOT_CHEST } from '../registry/blocks';
 import { Container, type Slot } from './inventory';
 
 export interface ChestEntity {
@@ -17,6 +17,8 @@ export interface FurnaceEntity {
   burnMax: number;
   /** Fortschritt des aktuellen Schmelzvorgangs (Ticks). */
   cook: number;
+  /** Angesammelte Erfahrung aus dem Schmelzen. */
+  xp: number;
 }
 
 export type BlockEntity = ChestEntity | FurnaceEntity;
@@ -29,18 +31,27 @@ export interface BlockEntityData {
   burn?: number;
   burnMax?: number;
   cook?: number;
+  xp?: number;
 }
 
 export function blockEntityTypeFor(blockId: number): BlockEntity['type'] | null {
-  if (blockId === CHEST) return 'chest';
+  if (blockId === CHEST || blockId === LOOT_CHEST) return 'chest';
   if (blockId === FURNACE || blockId === FURNACE_LIT) return 'furnace';
-  return null;
+  const kind = defs[blockId]?.kind;
+  return kind === 'chest' || kind === 'furnace' ? kind : null;
+}
+
+/** Block-ID derselben Schmelze im brennenden bzw. kalten Zustand. */
+export function furnaceLit(id: number, lit: boolean): number {
+  if (id === FURNACE || id === FURNACE_LIT) return lit ? FURNACE_LIT : FURNACE;
+  const i = FURNACES.indexOf(id);
+  return i < 0 ? id : FURNACES[(i & 3) + (lit ? 4 : 0)];
 }
 
 export function createBlockEntity(type: BlockEntity['type']): BlockEntity {
   return type === 'chest'
     ? { type: 'chest', container: new Container(27) }
-    : { type: 'furnace', container: new Container(3), burn: 0, burnMax: 0, cook: 0 };
+    : { type: 'furnace', container: new Container(3), burn: 0, burnMax: 0, cook: 0, xp: 0 };
 }
 
 export function serializeBlockEntity(i: number, be: BlockEntity): BlockEntityData {
@@ -49,6 +60,7 @@ export function serializeBlockEntity(i: number, be: BlockEntity): BlockEntityDat
     d.burn = be.burn;
     d.burnMax = be.burnMax;
     d.cook = be.cook;
+    if (be.xp) d.xp = be.xp;
   }
   return d;
 }
@@ -60,6 +72,7 @@ export function deserializeBlockEntity(d: BlockEntityData): BlockEntity {
     be.burn = d.burn ?? 0;
     be.burnMax = d.burnMax ?? 0;
     be.cook = d.cook ?? 0;
+    be.xp = d.xp ?? 0;
   }
   return be;
 }

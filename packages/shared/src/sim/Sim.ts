@@ -1,37 +1,56 @@
 /**
- * Autoritative Simulation. Läuft im Singleplayer im Browser und ab Phase 3
- * identisch auf dem Render-Server. Alle Spielregeln liegen hier.
+ * Autoritative Simulation. Läuft im Singleplayer im Browser und im Multiplayer
+ * identisch auf dem Server. Hier liegen Spieler, Tick-Reihenfolge und Blockänderungen;
+ * die einzelnen Bereiche stehen in eigenen Dateien (Fenster, Items, Kreaturen, Flüssigkeiten …).
  */
-import { REACH_CREATIVE, REACH_SURVIVAL, TICKS_PER_SECOND, WORLD_HEIGHT } from '../constants';
-import { ItemEntity, ITEM_DESPAWN_TICKS, type ItemEntitySnapshot } from '../entity/ItemEntity';
+import { TICKS_PER_SECOND, WORLD_HEIGHT } from '../constants';
+import type { ItemEntity, ItemEntitySnapshot } from '../entity/ItemEntity';
 import type { LightEngine } from '../light/light';
+import { MobManager } from '../mobs/MobManager';
+import { MobType } from '../mobs/registry';
+import type { Mob } from '../mobs/Mob';
+import { AABB } from '../physics/aabb';
 import {
   AIR,
-  BLOCK_COUNT,
-  CHEST,
-  CRAFTING_TABLE,
-  DIRT,
-  FURNACE,
-  FURNACE_LIT,
-  getBlock,
-  GRASS,
-  IS_SOLID,
+  CACTUS,
+  COBBLESTONE,
+  defs,
+  EMBER_GLASS,
+  FARMLAND,
+
+  GRAVITY,
+  GUARD_STONE,
+  isLava,
   isWater,
-  SAND,
-  Shape,
-  SNOWY_GRASS,
+  LAVA_LEVEL,
+  LOOT_CHEST,
+  SPAWNER,
+  STONE,
+  VILLAGE_STONE,
+  WOOL,
 } from '../registry/blocks';
-import { getItem, isValidItem, maxStack } from '../registry/items';
-import { blockDrops, breakTicks } from '../registry/mining';
-import { Rng } from '../util/hash';
+import { ARROW, getItem, isValidItem, maxStack, MILK_BUCKET, SHEARS, XP_ORB } from '../registry/items';
+import { blockDrops } from '../registry/mining';
+import { hashInts, Rng } from '../util/hash';
 import { columnIndex } from '../world/coords';
+import type { ChunkColumn } from '../world/ChunkColumn';
 import type { World } from '../world/World';
-import { blockEntityTypeFor, createBlockEntity, type BlockEntity, type FurnaceEntity } from './blockEntities';
-import { clickWindow, Container, swapWithHotbar, Window, addToSlots, type ItemStack, type Slot } from './inventory';
+import { BlockActions } from './blockActions';
+import { blockEntityTypeFor, createBlockEntity, type BlockEntity } from './blockEntities';
+import { explode } from './explosion';
+import { FluidSim, keyPos, LAVA_TYPE, posKey, WATER_TYPE } from './fluids';
+import { tickFurnaces } from './furnaces';
+import { addToSlots, type ItemStack } from './inventory';
+import { ItemManager, type SavedItemEntity } from './items';
+import { fillLoot } from './loot';
+import { ObjectManager } from './objects';
+import { canStay, needsSupport, stateOf } from './placement';
 import { PlayerState, type DamageCause, type GameMode } from './PlayerState';
-import type { ClientMessage, ServerEvent, SoundName, WindowSnapshot } from './protocol';
-import { fuelTicks, matchRecipe, smeltResult, SMELT_TICKS } from './recipes';
-import { WaterSim } from './water';
+import type { ClientMessage, ParticleKind, ServerEvent, SoundName, WeatherKind } from './protocol';
+import { tickRandom } from './randomTicks';
+import { cleanRules, DEFAULT_RULES, type WorldRules } from './rules';
+import { Rune, runeLevel } from './runes';
+import { WindowManager } from './windows';
 
 export interface SimOptions {
   world: World;
@@ -41,6 +60,11 @@ export interface SimOptions {
   dayLengthTicks: number;
   mode: GameMode;
   seed?: number;
+  rules?: Partial<WorldRules>;
+  /** Natürliches Spawnen von Kreaturen (Standard: an). */
+  spawnMobs?: boolean;
+  /** Obergrenze feindlicher Kreaturen pro Spieler. */
+  maxMobs?: number;
 }
 
 /** Setzt einen Block inkl. Licht-Update und Dirty-Markierung. */
@@ -60,28 +84,67 @@ const DEATH_MESSAGES: Record<DamageCause, string> = {
   starve: 'Du bist verhungert.',
   void: 'Du bist ins Leere gestürzt.',
   generic: 'Du bist gestorben.',
+  mob: 'Du wurdest von {k} besiegt.',
+  arrow: 'Du wurdest von {k} getroffen.',
+  explosion: 'Du bist bei der Explosion von {k} gestorben.',
+  fire: 'Du bist verbrannt.',
+  lava: 'Du bist in der Lava verglüht.',
+  cactus: 'Du bist dem Kaktus zu nahe gekommen.',
+  spores: 'Die Sporen waren zu stark.',
 };
 
+export interface PushInfo {
+  /** Position der Quelle (für Richtung und Kamera-Wackeln). */
+  x: number;
+  z: number;
+  strength: number;
+  killer?: string;
+}
+
 type Listener = (ev: ServerEvent, playerId: number | null) => void;
+
+const NEIGHBORS = [
+  [1, 0, 0],
+  [-1, 0, 0],
+  [0, 1, 0],
+  [0, -1, 0],
+  [0, 0, 1],
+  [0, 0, -1],
+] as const;
 
 export class Sim {
   readonly world: World;
   private readonly light: LightEngine;
   time: number;
   readonly dayLengthTicks: number;
+  readonly seed: number;
   /** Standard-Spielmodus der Welt (für neue Spieler). */
   mode: GameMode;
+  rules: WorldRules;
+  weather: WeatherKind = 0;
+  /** Ticks bis zum nächsten Wetterwechsel. */
+  weatherTimer: number;
   readonly players = new Map<number, PlayerState>();
-  readonly items = new Map<number, ItemEntity>();
-  readonly water: WaterSim;
+  readonly water: FluidSim;
+  readonly lava: FluidSim;
+  readonly mobs: MobManager;
+  readonly objects: ObjectManager;
+  readonly windows: WindowManager;
+  readonly actions: BlockActions;
+  readonly itemManager: ItemManager;
   /** Weltspawn (wird vom Spiel gesetzt). */
   spawn = { x: 0.5, y: 80, z: 0.5 };
+  tickCount = 0;
+  /** Mehrere Zellen werden gerade gemeinsam gesetzt (Tür, Bett): Halt erst danach prüfen. */
+  placing = false;
+  private noDrops = false;
   private readonly listeners: Listener[] = [];
   private readonly rng: Rng;
   private nextEntityId = 1;
-  private nextWindowId = 1;
-  private itemsDirty = false;
-  private tickCount = 0;
+  private readonly spawners = new Set<number>();
+  private readonly guards = new Set<number>();
+  private readonly villages = new Set<number>();
+  private sleepShown = '';
 
   constructor(opts: SimOptions) {
     this.world = opts.world;
@@ -89,13 +152,47 @@ export class Sim {
     this.time = opts.time;
     this.dayLengthTicks = opts.dayLengthTicks;
     this.mode = opts.mode;
-    this.rng = new Rng((opts.seed ?? 1) ^ 0x51ed);
-    this.water = new WaterSim(this.world, (x, y, z, id) => this.setBlock(x, y, z, id));
+    this.seed = opts.seed ?? 1;
+    this.rules = cleanRules(opts.rules, DEFAULT_RULES);
+    this.rng = new Rng((this.seed ^ 0x51ed ^ Math.imul(this.time | 0, 2654435761)) >>> 0);
+    this.weatherTimer = 12000 + this.rand(60000);
+    const set = (x: number, y: number, z: number, id: number): void => this.setBlock(x, y, z, id);
+    this.water = new FluidSim(this.world, set, WATER_TYPE);
+    this.lava = new FluidSim(this.world, set, LAVA_TYPE);
+    this.itemManager = new ItemManager(this);
+    this.mobs = new MobManager(this);
+    this.objects = new ObjectManager(this);
+    this.windows = new WindowManager(this);
+    this.actions = new BlockActions(this);
+    if (opts.spawnMobs === false) this.mobs.spawning = false;
+    if (opts.maxMobs !== undefined) {
+      this.mobs.hostileCap = opts.maxMobs;
+      this.mobs.animalCap = Math.min(10, opts.maxMobs);
+    }
+    this.world.onColumnAdded = (col) => this.scanColumn(col);
+    for (const col of this.world.columns.values()) this.scanColumn(col);
   }
 
   // -------------------------------------------------------------------------
-  // Ereignisse
+  // Zufall, IDs, Ereignisse
   // -------------------------------------------------------------------------
+
+  random(): number {
+    return this.rng.next();
+  }
+
+  /** Ganzzahl in [0, n). */
+  rand(n: number): number {
+    return Math.floor(this.rng.next() * n);
+  }
+
+  newId(): number {
+    return this.nextEntityId++;
+  }
+
+  get items(): Map<number, ItemEntity> {
+    return this.itemManager.list;
+  }
 
   onEvent(listener: Listener): () => void {
     this.listeners.push(listener);
@@ -106,12 +203,81 @@ export class Sim {
   }
 
   /** `to` = Spieler-ID oder null für alle. */
-  private emit(ev: ServerEvent, to: number | null = null): void {
+  emit(ev: ServerEvent, to: number | null = null): void {
     for (const l of this.listeners) l(ev, to);
   }
 
-  private sound(name: SoundName, x: number, y: number, z: number, block?: number): void {
+  sound(name: SoundName, x: number, y: number, z: number, block?: number): void {
     this.emit({ t: 'sound', name, x, y, z, block });
+  }
+
+  mobSound(name: SoundName, m: Mob): void {
+    this.emit({ t: 'sound', name, x: m.x, y: m.y + m.height * 0.7, z: m.z, mob: m.def.type });
+  }
+
+  particles(kind: ParticleKind, x: number, y: number, z: number, count: number, block?: number): void {
+    this.emit({ t: 'particles', kind, x, y, z, count, block });
+  }
+
+  notice(p: PlayerState, text: string): void {
+    this.emit({ t: 'notice', text }, p.id);
+  }
+
+  goal(p: PlayerState, id: string): void {
+    if (p.goals.has(id) || p.mode === 'creative') return;
+    p.goals.add(id);
+    p.dirty = true;
+    this.emit({ t: 'goal', id }, p.id);
+  }
+
+  checkArmorGoals(p: PlayerState): void {
+    const slots = p.inventory.armor.slots;
+    if (slots.some((s) => !s)) return;
+    this.goal(p, 'ruestung');
+    if (slots.every((s) => getItem(s!.id)?.key.startsWith('bc:lumit_'))) this.goal(p, 'lumitruestung');
+  }
+
+  // -------------------------------------------------------------------------
+  // Tageszeit, Licht, Wetter
+  // -------------------------------------------------------------------------
+
+  /** 0 = Sonnenaufgang, 0,25 = Mittag, 0,5 = Sonnenuntergang, 0,75 = Mitternacht. */
+  dayFraction(): number {
+    const l = this.dayLengthTicks;
+    return (((this.time % l) + l) % l) / l;
+  }
+
+  /** Wie stark das Sonnenlicht gerade gedämpft ist (0 = Tag, 11 = tiefe Nacht). */
+  darkness(): number {
+    const sun = Math.sin(this.dayFraction() * Math.PI * 2);
+    const night = Math.max(0, Math.min(11, Math.round((0.18 - sun) * 22)));
+    return Math.max(night, this.weather === 2 ? 6 : this.weather === 1 ? 3 : 0);
+  }
+
+  isNight(): boolean {
+    return Math.sin(this.dayFraction() * Math.PI * 2) < -0.08;
+  }
+
+  /** Wirksame Helligkeit (0–15) aus Blocklicht und gedämpftem Sonnenlicht. */
+  lightAt(x: number, y: number, z: number): number {
+    const l = this.world.getLight(Math.floor(x), Math.floor(y), Math.floor(z));
+    return Math.max(l & 15, (l >> 4) - this.darkness());
+  }
+
+  isRainingAt(x: number, y: number, z: number): boolean {
+    return this.weather > 0 && this.world.getLight(Math.floor(x), Math.floor(y), Math.floor(z)) >> 4 === 15;
+  }
+
+  setWeather(kind: WeatherKind, ticks?: number): void {
+    this.weather = kind;
+    this.weatherTimer = ticks ?? (kind === 0 ? 14000 + this.rand(80000) : 6000 + this.rand(9000));
+    this.emit({ t: 'weather', kind });
+  }
+
+  private tickWeather(): void {
+    if (--this.weatherTimer > 0) return;
+    if (this.weather === 0) this.setWeather(this.random() < 0.3 ? 2 : 1);
+    else this.setWeather(0);
   }
 
   // -------------------------------------------------------------------------
@@ -120,13 +286,14 @@ export class Sim {
 
   addPlayer(id: number, mode: GameMode = this.mode): PlayerState {
     const p = new PlayerState(id, mode);
+    p.peaceful = this.rules.difficulty === 0;
     this.players.set(id, p);
     return p;
   }
 
   removePlayer(id: number): void {
     const p = this.players.get(id);
-    if (p) this.closeWindow(p);
+    if (p) this.windows.close(p);
     this.players.delete(id);
   }
 
@@ -134,46 +301,59 @@ export class Sim {
     return this.players.get(id);
   }
 
+  setRules(patch: Partial<WorldRules>): void {
+    this.rules = cleanRules({ ...this.rules, ...patch }, this.rules);
+    for (const p of this.players.values()) p.peaceful = this.rules.difficulty === 0;
+    this.emit({ t: 'rules', rules: this.rules });
+  }
+
   handle(msg: ClientMessage, playerId = 1): void {
     const p = this.players.get(playerId);
     if (!p) return;
     if (p.dead && msg.t !== 'respawn' && msg.t !== 'playerState') return;
+    if (p.sleeping && msg.t !== 'playerState' && msg.t !== 'wake' && msg.t !== 'setRules') return;
     switch (msg.t) {
-      case 'setBlock': {
-        const reason = p.mode === 'creative' ? this.validateSetBlock(msg.x, msg.y, msg.z, msg.id) : 'Nur im Kreativmodus';
-        if (reason) return this.reject(p, msg.seq, reason, msg.x, msg.y, msg.z);
-        this.setBlock(msg.x, msg.y, msg.z, msg.id);
+      case 'setBlock':
+        this.actions.set(p, msg.seq, msg.x, msg.y, msg.z, msg.id);
         break;
-      }
       case 'startBreak':
         p.breakStart = { x: msg.x, y: msg.y, z: msg.z, tick: this.time };
         break;
       case 'breakBlock':
-        this.breakBlock(p, msg.seq, msg.x, msg.y, msg.z);
+        this.actions.break(p, msg.seq, msg.x, msg.y, msg.z);
         break;
       case 'placeBlock':
-        this.placeBlock(p, msg.seq, msg.x, msg.y, msg.z, msg.id);
+        this.actions.place(p, msg.seq, msg);
         break;
       case 'useBlock':
-        this.useBlock(p, msg.x, msg.y, msg.z);
+        this.actions.use(p, msg.x, msg.y, msg.z);
+        break;
+      case 'useItem':
+        this.actions.useItem(p, msg.hit);
         break;
       case 'openInventory':
-        this.openInventory(p);
+        this.windows.openInventory(p);
         break;
       case 'closeWindow':
-        this.closeWindow(p);
+        this.windows.close(p);
         break;
       case 'windowClick':
-        if (p.window && Number.isInteger(msg.slot)) {
-          clickWindow(p.window.win, p, msg.slot, msg.button === 1 ? 1 : 0, !!msg.shift);
-          this.afterWindowChange(p);
-        }
+        this.windows.click(p, msg.slot, msg.button === 1 ? 1 : 0, !!msg.shift);
         break;
       case 'windowSwap':
-        if (p.window && Number.isInteger(msg.slot) && msg.hotbar >= 0 && msg.hotbar < 9) {
-          swapWithHotbar(p.window.win, msg.slot, msg.hotbar);
-          this.afterWindowChange(p);
-        }
+        this.windows.swap(p, msg.slot, msg.hotbar);
+        break;
+      case 'windowCollect':
+        this.windows.collect(p);
+        break;
+      case 'recipe':
+        this.windows.placeRecipe(p, msg.index, !!msg.all);
+        break;
+      case 'runeChoose':
+        this.windows.chooseRune(p, msg.index);
+        break;
+      case 'trade':
+        this.windows.trade(p, msg.index);
         break;
       case 'creativePick':
         if (p.mode !== 'creative') break;
@@ -186,6 +366,8 @@ export class Sim {
       case 'selectSlot':
         if (Number.isInteger(msg.slot) && msg.slot >= 0 && msg.slot < 9) {
           p.selected = msg.slot;
+          p.drawStart = -1;
+          p.lastAttack = this.tickCount;
           p.dirty = true;
         }
         break;
@@ -195,15 +377,34 @@ export class Sim {
       case 'drop':
         this.dropHeld(p, msg.all);
         break;
-      case 'respawn':
-        if (p.dead) {
-          p.respawn();
-          const s = p.spawn ?? this.spawn;
-          p.x = s.x;
-          p.y = s.y;
-          p.z = s.z;
-          this.emit({ t: 'teleport', x: s.x, y: s.y, z: s.z }, p.id);
+      case 'attack':
+        this.attackMob(p, msg.mob);
+        break;
+      case 'attackPlayer':
+        this.attackPlayer(p, msg.player);
+        break;
+      case 'useMob':
+        this.useMob(p, msg.mob);
+        break;
+      case 'drawBow':
+        if (getItem(p.heldId() ?? 0)?.bow && (p.mode === 'creative' || p.inventory.count(ARROW) > 0)) p.drawStart = this.tickCount;
+        break;
+      case 'releaseBow':
+        this.releaseBow(p, !!msg.cancel);
+        break;
+      case 'throwItem':
+        if (getItem(p.heldId() ?? 0)?.throwable && this.tickCount - p.lastThrow >= 4) {
+          p.lastThrow = this.tickCount;
+          this.objects.throwEgg(p);
+          p.consumeHeld();
+          this.sound('bow', p.x, p.y + 1.4, p.z);
         }
+        break;
+      case 'wake':
+        this.wake(p);
+        break;
+      case 'respawn':
+        this.respawn(p);
         break;
       case 'setMode':
         if (msg.mode === 'creative' || msg.mode === 'survival') {
@@ -213,119 +414,271 @@ export class Sim {
           p.dirty = true;
         }
         break;
+      case 'setRules':
+        this.setRules(msg.rules);
+        break;
       case 'playerState':
         this.onPlayerState(p, msg);
         break;
     }
   }
 
-  private reject(p: PlayerState, seq: number, reason: string, x: number, y: number, z: number): void {
-    this.emit({ t: 'rejected', seq, reason }, p.id);
-    // Vorhersage des Clients zurücksetzen
-    this.emit({ t: 'blockChanged', x, y, z, id: this.world.getBlock(x, y, z) }, p.id);
-  }
-
   private onPlayerState(p: PlayerState, m: Extract<ClientMessage, { t: 'playerState' }>): void {
-    if (![m.x, m.y, m.z].every(Number.isFinite)) return;
+    if (![m.x, m.y, m.z, m.yaw, m.pitch].every(Number.isFinite)) return;
+    if (p.sleeping) return;
     const dist = Math.hypot(m.x - p.x, m.z - p.z);
+    p.fallSpeed = m.y - p.y;
     p.x = m.x;
     p.y = m.y;
     p.z = m.z;
     p.yaw = m.yaw;
-    p.pitch = m.pitch;
-    p.inWater = m.inWater;
-    p.eyesInWater = m.eyesInWater;
+    p.pitch = Math.max(-1.6, Math.min(1.6, m.pitch));
+    p.inWater = !!m.inWater;
+    p.eyesInWater = !!m.eyesInWater;
+    p.onGround = m.onGround ?? true;
+    p.sneaking = !!m.sneaking;
+    p.sprinting = !!m.sprinting;
+    p.inLava = !!m.inLava;
+    p.onLadder = !!m.onLadder;
     if (p.dead) return;
     if (m.sprinting && dist < 2) p.addExhaustion(0.1 * dist);
     if (m.jumped) p.addExhaustion(m.sprinting ? 0.2 : 0.05);
     if (m.landedFrom > 3 && !m.inWater) {
-      const dmg = Math.ceil(m.landedFrom - 3);
-      if (p.damage(dmg, 'fall')) this.onDeath(p);
-      else this.sound('hurt', p.x, p.y, p.z);
+      // Heuballen federn den Sturz ab
+      const below = this.world.getBlock(Math.floor(p.x), Math.floor(p.y - 0.3), Math.floor(p.z));
+      const soft = defs[below]?.key === 'bc:strohballen' ? 0.2 : defs[below]?.kind === 'bed' ? 0.5 : 1;
+      if (this.hurtPlayer(p, Math.ceil((m.landedFrom - 3) * soft), 'fall')) this.particles('land', p.x, p.y + 0.05, p.z, 10, below);
+    }
+    // Hohe Sprünge zertrampeln Ackerboden
+    if (m.landedFrom > 1.1) {
+      const [x, y, z] = [Math.floor(p.x), Math.floor(p.y - 0.1), Math.floor(p.z)];
+      if (FARMLAND.includes(this.world.getBlock(x, y, z)) && this.random() < m.landedFrom - 0.6) this.setBlock(x, y, z, 2);
     }
   }
 
-  private inReach(p: PlayerState, x: number, y: number, z: number): boolean {
-    const reach = (p.mode === 'creative' ? REACH_CREATIVE : REACH_SURVIVAL) + 1.5;
-    return Math.hypot(x + 0.5 - p.x, y + 0.5 - (p.y + 1.6), z + 0.5 - p.z) <= reach + 1;
+  /** Verletzt einen Spieler. Gibt true zurück, wenn der Treffer zählte. */
+  hurtPlayer(p: PlayerState, amount: number, cause: DamageCause, push?: PushInfo): boolean {
+    if (p.dead || amount <= 0) return false;
+    if (push?.killer) p.lastKiller = push.killer;
+    const before = p.health;
+    const died = p.damage(amount, cause);
+    if (!died && p.health === before) return false;
+    this.sound('hurt', p.x, p.y + 1, p.z);
+    const yaw = push ? Math.atan2(-(push.x - p.x), -(push.z - p.z)) : p.yaw;
+    this.emit({ t: 'hurt', yaw }, p.id);
+    if (push && push.strength > 0) {
+      const dx = p.x - push.x;
+      const dz = p.z - push.z;
+      const l = Math.hypot(dx, dz) || 1;
+      this.emit({ t: 'push', vx: (dx / l) * push.strength, vy: Math.min(0.4, 0.22 + push.strength * 0.3), vz: (dz / l) * push.strength }, p.id);
+    }
+    if (died) this.onDeath(p);
+    return true;
   }
 
-  private validateSetBlock(x: number, y: number, z: number, id: number): string | null {
-    if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(z)) return 'Ungültige Position';
-    if (y < 0 || y >= WORLD_HEIGHT) return 'Ausserhalb der Welt';
-    if (!Number.isInteger(id) || id < 0 || id >= BLOCK_COUNT) return 'Unbekannter Block';
-    if (!this.world.hasColumn(x >> 4, z >> 4)) return 'Chunk nicht geladen';
-    if (id !== AIR) {
-      const current = this.world.getBlock(x, y, z);
-      if (!getBlock(current).replaceable) return 'Platz belegt';
-      const def = getBlock(id);
-      if (def.shape === Shape.Cross) {
-        const below = this.world.getBlock(x, y - 1, z);
-        if (below !== GRASS && below !== DIRT && below !== SNOWY_GRASS && below !== SAND) return 'Braucht Boden';
-      }
-      if (def.shape === Shape.Torch && !IS_SOLID[this.world.getBlock(x, y - 1, z)]) return 'Braucht festen Boden';
-    }
-    return null;
-  }
+  // -------------------------------------------------------------------------
+  // Kampf
+  // -------------------------------------------------------------------------
 
-  private breakBlock(p: PlayerState, seq: number, x: number, y: number, z: number): void {
-    if (!this.world.hasColumn(x >> 4, z >> 4) || y < 0 || y >= WORLD_HEIGHT) return this.reject(p, seq, 'Ungültig', x, y, z);
-    const id = this.world.getBlock(x, y, z);
-    if (id === AIR || isWater(id)) return;
-    if (!this.inReach(p, x, y, z)) return this.reject(p, seq, 'Zu weit entfernt', x, y, z);
-    const creative = p.mode === 'creative';
-    if (!creative) {
-      const need = breakTicks(id, p.heldId());
-      if (!Number.isFinite(need)) return this.reject(p, seq, 'Unzerstörbar', x, y, z);
-      const bs = p.breakStart;
-      const elapsed = bs && bs.x === x && bs.y === y && bs.z === z ? this.time - bs.tick : 0;
-      if (need > 1 && elapsed < need * 0.7 - 2) return this.reject(p, seq, 'Zu schnell abgebaut', x, y, z);
-    }
-    p.breakStart = null;
-    const tool = p.heldId();
-    const def = getBlock(id);
-    // Inhalt von Truhe/Schmelze fällt heraus
-    const be = this.getBlockEntity(x, y, z);
-    if (be) for (const s of be.container.slots) if (s) this.spawnItem(s, x + 0.5, y + 0.5, z + 0.5);
-    this.setBlock(x, y, z, AIR);
-    this.sound('break', x + 0.5, y + 0.5, z + 0.5, id);
-    if (!creative) {
-      for (const drop of blockDrops(id, tool, () => this.rng.next())) this.spawnItem(drop, x + 0.5, y + 0.3, z + 0.5);
-      p.addExhaustion(0.005);
-      if (def.hardness > 0 && p.damageHeldTool()) this.sound('toolBreak', p.x, p.y, p.z);
-    }
-  }
-
-  private placeBlock(p: PlayerState, seq: number, x: number, y: number, z: number, id: number): void {
+  /** Schaden eines Nahkampfschlags; je kürzer die Pause seit dem letzten Schlag, desto schwächer. */
+  meleeDamage(p: PlayerState): { damage: number; crit: boolean; charge: number } {
     const held = p.held();
-    const blockId = held ? getItem(held.id)?.block : undefined;
-    if (p.mode !== 'creative' && (blockId === undefined || blockId !== id)) return this.reject(p, seq, 'Block nicht in der Hand', x, y, z);
-    if (p.mode === 'creative' && !(id > 0 && id < BLOCK_COUNT)) return this.reject(p, seq, 'Unbekannter Block', x, y, z);
-    if (!this.inReach(p, x, y, z)) return this.reject(p, seq, 'Zu weit entfernt', x, y, z);
-    const reason = this.validateSetBlock(x, y, z, id);
-    if (reason) return this.reject(p, seq, reason, x, y, z);
-    this.setBlock(x, y, z, id);
-    p.consumeHeld();
-    this.sound('place', x + 0.5, y + 0.5, z + 0.5, id);
+    const tool = getItem(held?.id ?? 0)?.tool;
+    const cooldown = TICKS_PER_SECOND / (tool?.attackSpeed ?? 4);
+    const charge = Math.min(1, (this.tickCount - p.lastAttack + 0.5) / cooldown);
+    p.lastAttack = this.tickCount;
+    let damage = (tool?.attack ?? 1) * (0.2 + 0.8 * charge * charge);
+    const sharp = runeLevel(held, Rune.Schaerfe);
+    if (sharp) damage += (0.5 * sharp + 0.5) * charge;
+    const crit = charge > 0.85 && !p.onGround && p.fallSpeed < 0 && !p.inWater && !p.onLadder && !p.sprinting;
+    if (crit) damage *= 1.5;
+    return { damage, crit, charge };
   }
 
-  private pickBlock(p: PlayerState, id: number): void {
-    if (p.mode !== 'creative' || !isValidItem(id) || !getItem(id)?.inCatalog) {
-      // Survival: nur auswählen, falls in der Hotbar vorhanden
-      const idx = p.inventory.main.slots.findIndex((s, i) => i < 9 && s?.id === id);
-      if (idx >= 0) {
-        p.selected = idx;
-        p.dirty = true;
-      }
+  private attackMob(p: PlayerState, id: number): void {
+    const m = this.mobs.list.get(id);
+    if (!m || m.dying > 0) return;
+    const reach = (p.mode === 'creative' ? 5 : 3.2) + m.halfWidth + 1;
+    if (Math.hypot(m.x - p.x, m.y + m.height / 2 - (p.y + 1.4), m.z - p.z) > reach + m.height / 2) return;
+    this.mobs.attack(p, m);
+  }
+
+  private attackPlayer(p: PlayerState, id: number): void {
+    const o = this.players.get(id);
+    if (!o || o === p || !this.rules.pvp || Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z) > 4.6) return;
+    const hit = this.meleeDamage(p);
+    const strength = 0.35 + (p.sprinting ? 0.3 : 0) + runeLevel(p.held(), Rune.Wucht) * 0.3;
+    if (!this.hurtPlayer(o, hit.damage, 'mob', { x: p.x, z: p.z, strength, killer: 'einem anderen Spieler' })) return;
+    this.sound('hit', o.x, o.y + 1, o.z);
+    this.particles(hit.crit ? 'crit' : 'hit', o.x, o.y + 1.1, o.z, 5);
+    p.damageHeldTool();
+  }
+
+  private releaseBow(p: PlayerState, cancel: boolean): void {
+    const start = p.drawStart;
+    p.drawStart = -1;
+    if (cancel || start < 0 || !getItem(p.heldId() ?? 0)?.bow) return;
+    const t = (this.tickCount - start) / TICKS_PER_SECOND;
+    const power = Math.min(1, (t * t + t * 2) / 3);
+    if (power < 0.1) return;
+    const creative = p.mode === 'creative';
+    if (!creative && p.inventory.take(ARROW, 1) === 0) return;
+    this.objects.shootBow(p, power, !creative);
+    this.sound('bow', p.x, p.y + 1.4, p.z);
+    p.dirty = true;
+    if (p.damageHeldTool()) this.sound('toolBreak', p.x, p.y, p.z);
+  }
+
+  private useMob(p: PlayerState, id: number): void {
+    const m = this.mobs.list.get(id);
+    if (!m || m.dying > 0 || Math.hypot(m.x - p.x, m.y + m.height / 2 - (p.y + 1.4), m.z - p.z) > 6) return;
+    const held = p.heldId();
+    if (m.def.type === MobType.Siedler) {
+      if (!m.baby) this.windows.openTrade(p, m);
       return;
     }
+    if (held === SHEARS && m.def.type === MobType.Wollbock && !m.sheared && !m.baby) {
+      m.sheared = true;
+      this.spawnItem({ id: WOOL[m.variant] ?? WOOL[0], count: 1 + this.rand(3) }, m.x, m.y + 0.8, m.z);
+      this.sound('shear', m.x, m.y + 0.8, m.z);
+      p.damageHeldTool();
+      this.goal(p, 'schur');
+      return;
+    }
+    if (getItem(held ?? 0)?.bucket === 'leer' && m.def.type === MobType.Hornrind && !m.baby) {
+      if (p.mode === 'creative') p.inventory.add({ id: MILK_BUCKET, count: 1 });
+      else this.actions.swapBucket(p, MILK_BUCKET);
+      p.dirty = true;
+      this.sound('bucket', m.x, m.y + 0.8, m.z, 13);
+      this.goal(p, 'melken');
+      return;
+    }
+    this.mobs.feed(p, m);
+  }
+
+  // -------------------------------------------------------------------------
+  // Tod und Wiedereinstieg, Schlafen
+  // -------------------------------------------------------------------------
+
+  private respawn(p: PlayerState): void {
+    if (!p.dead) return;
+    p.respawn();
+    let s = this.spawn;
+    if (p.spawn) {
+      const bx = Math.floor(p.spawn.x);
+      const by = Math.floor(p.spawn.y);
+      const bz = Math.floor(p.spawn.z);
+      // Nur prüfen, wenn die Gegend geladen ist; sonst dem Spielstand vertrauen
+      if (!this.world.hasColumn(bx >> 4, bz >> 4) || defs[this.world.getBlock(bx, by, bz)].kind === 'bed') s = p.spawn;
+      else {
+        p.spawn = null;
+        this.notice(p, 'Dein Bett ist weg – du startest wieder am Weltanfang.');
+      }
+    }
+    p.x = s.x;
+    p.y = s.y;
+    p.z = s.z;
+    this.emit({ t: 'teleport', x: s.x, y: s.y, z: s.z }, p.id);
+  }
+
+  private onDeath(p: PlayerState): void {
+    if (p.deathHandled) return;
+    p.deathHandled = true;
+    this.windows.close(p);
+    if (!this.rules.keepInventory) {
+      // Inventar und ein Teil der Erfahrung fallen heraus
+      for (const c of [p.inventory.main, p.inventory.armor])
+        for (let i = 0; i < c.size; i++) {
+          const s = c.slots[i];
+          if (s) this.spawnItem(s, p.x, p.y + 1, p.z);
+          c.slots[i] = null;
+        }
+      if (p.level > 0) this.dropXp(Math.min(100, p.level * 7), p.x, p.y + 0.5, p.z);
+      p.level = 0;
+      p.xpPoints = 0;
+    }
+    p.dirty = true;
+    this.sound('death', p.x, p.y, p.z);
+    this.emit({ t: 'death', message: DEATH_MESSAGES[p.lastDeath ?? 'generic'].replace('{k}', p.lastKiller || 'einem Unbekannten') }, p.id);
+  }
+
+  sleep(p: PlayerState, x: number, y: number, z: number): void {
+    const d = defs[this.world.getBlock(x, y, z)];
+    if (d.kind !== 'bed') return;
+    // Immer am Fussteil ausrichten
+    const f = d.state & 3;
+    const fx = d.state >= 4 ? x - [0, 1, 0, -1][f] : x;
+    const fz = d.state >= 4 ? z - [-1, 0, 1, 0][f] : z;
+    const had = p.spawn;
+    p.spawn = { x: fx + 0.5, y: y + 0.6, z: fz + 0.5 };
+    if (!this.isNight() && this.weather !== 2) {
+      this.notice(p, had && Math.hypot(had.x - p.spawn.x, had.z - p.spawn.z) < 1 ? 'Schlafen geht nur nachts oder bei Gewitter.' : 'Wiedereinstieg gesetzt. Schlafen geht nur nachts oder bei Gewitter.');
+      return;
+    }
+    if (this.mobs.find({ x: p.x, y: p.y, z: p.z }, 9, (m) => m.def.hostile)) {
+      this.notice(p, 'Hier ist es zu gefährlich zum Schlafen – Gegner sind in der Nähe.');
+      return;
+    }
+    p.sleeping = { x: fx, y, z: fz };
+    p.sleepTicks = 0;
+    p.x = fx + 0.5;
+    p.y = y + 0.6;
+    p.z = fz + 0.5;
+    p.dirty = true;
+  }
+
+  private wake(p: PlayerState): void {
+    if (!p.sleeping) return;
+    p.sleeping = null;
+    p.sleepTicks = 0;
+    p.dirty = true;
+  }
+
+  private tickSleep(): void {
+    let sleeping = 0;
+    let awake = 0;
+    let rested = true;
+    for (const p of this.players.values()) {
+      if (p.sleeping) {
+        sleeping++;
+        if (++p.sleepTicks < 70) rested = false;
+        if (defs[this.world.getBlock(p.sleeping.x, p.sleeping.y, p.sleeping.z)]?.kind !== 'bed') this.wake(p);
+      } else if (!p.dead) awake++;
+    }
+    const shown = sleeping ? `${sleeping}/${sleeping + awake}` : '';
+    if (shown !== this.sleepShown) {
+      this.sleepShown = shown;
+      this.emit({ t: 'sleep', sleeping, total: sleeping + awake });
+    }
+    if (!sleeping || awake > 0 || !rested) return;
+    // Alle schlafen: weiter zum nächsten Morgen
+    if (this.isNight()) this.time = (Math.floor(this.time / this.dayLengthTicks) + 1) * this.dayLengthTicks + Math.floor(this.dayLengthTicks * 0.01);
+    if (this.weather) this.setWeather(0);
+    this.emit({ t: 'time', ticks: this.time });
+    for (const p of this.players.values()) {
+      if (!p.sleeping) continue;
+      this.wake(p);
+      this.goal(p, 'bett');
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Items
+  // -------------------------------------------------------------------------
+
+  private pickBlock(p: PlayerState, id: number): void {
     const slots = p.inventory.main.slots;
     const idx = slots.findIndex((s, i) => i < 9 && s?.id === id);
     if (idx >= 0) p.selected = idx;
-    else {
+    else if (p.mode === 'creative' && getItem(id)?.inCatalog) {
       const empty = slots.findIndex((s, i) => i < 9 && !s);
       if (empty >= 0) p.selected = empty;
       slots[p.selected] = { id, count: maxStack(id) };
+    } else {
+      // Überleben: aus dem Inventar in die Hand holen
+      const inv = slots.findIndex((s) => s?.id === id);
+      if (inv < 0) return;
+      [slots[p.selected], slots[inv]] = [slots[inv], slots[p.selected]];
     }
     p.dirty = true;
   }
@@ -341,7 +694,7 @@ export class Sim {
     this.throwItem(p, stack);
   }
 
-  private throwItem(p: PlayerState, stack: ItemStack): void {
+  throwItem(p: PlayerState, stack: ItemStack): void {
     const e = this.spawnItem(stack, p.x, p.y + 1.3, p.z, false);
     const cp = Math.cos(p.pitch);
     e.vx = -Math.sin(p.yaw) * cp * 0.3;
@@ -350,114 +703,38 @@ export class Sim {
     e.pickupDelay = 40;
   }
 
-  // -------------------------------------------------------------------------
-  // Fenster
-  // -------------------------------------------------------------------------
-
-  private openInventory(p: PlayerState): void {
-    this.closeWindow(p);
-    const win = new Window('inventory', this.nextWindowId++);
-    const grid = new Container(4);
-    const output = new Container(1);
-    win.add(output, 0, 'output', 'other');
-    for (let i = 0; i < 4; i++) win.add(grid, i, 'normal', 'other');
-    for (let i = 0; i < 4; i++) win.add(p.inventory.armor, i, 'armor', 'other', i as 0 | 1 | 2 | 3);
-    win.addPlayer(p.inventory);
-    this.setupCrafting(win, grid, output, 2);
-    p.window = { win, grid, output };
-    this.sendWindow(p);
+  spawnItem(stack: ItemStack, x: number, y: number, z: number, scatter = true): ItemEntity {
+    return this.itemManager.spawn(stack, x, y, z, scatter);
   }
 
-  private setupCrafting(win: Window, grid: Container, output: Container, size: number): void {
-    const recompute = (): void => {
-      output.slots[0] = matchRecipe(grid.slots, size, size);
-    };
-    win.onChange = recompute;
-    win.onTakeOutput = () => {
-      for (let i = 0; i < grid.size; i++) {
-        const s = grid.slots[i];
-        if (s) {
-          s.count--;
-          if (s.count <= 0) grid.slots[i] = null;
-        }
-      }
-      recompute();
-    };
-    recompute();
-  }
-
-  private useBlock(p: PlayerState, x: number, y: number, z: number): void {
-    if (!this.inReach(p, x, y, z)) return;
-    const id = this.world.getBlock(x, y, z);
-    this.closeWindow(p);
-    if (id === CRAFTING_TABLE) {
-      const win = new Window('crafting', this.nextWindowId++);
-      const grid = new Container(9);
-      const output = new Container(1);
-      win.add(output, 0, 'output', 'other');
-      for (let i = 0; i < 9; i++) win.add(grid, i, 'normal', 'other');
-      win.addPlayer(p.inventory);
-      this.setupCrafting(win, grid, output, 3);
-      p.window = { win, grid, output, pos: { x, y, z } };
-    } else if (id === FURNACE || id === FURNACE_LIT || id === CHEST) {
-      const be = this.getBlockEntity(x, y, z) ?? this.ensureBlockEntity(x, y, z, id);
-      if (!be) return;
-      const win = new Window(be.type === 'chest' ? 'chest' : 'furnace', this.nextWindowId++);
-      if (be.type === 'chest') for (let i = 0; i < 27; i++) win.add(be.container, i, 'normal', 'other');
-      else {
-        win.add(be.container, 0, 'input', 'other');
-        win.add(be.container, 1, 'fuel', 'other');
-        win.add(be.container, 2, 'output', 'other');
-      }
-      win.addPlayer(p.inventory);
-      p.window = { win, pos: { x, y, z } };
-      this.sound('open', x + 0.5, y + 0.5, z + 0.5, id);
-    } else return;
-    this.sendWindow(p);
-  }
-
-  private closeWindow(p: PlayerState): void {
-    const w = p.window;
-    if (!w && !p.cursor) return;
-    const giveBack = (s: Slot): void => {
-      if (!s) return;
-      const rest = p.inventory.add(s);
-      if (rest) this.throwItem(p, rest);
-    };
-    if (w?.grid) for (let i = 0; i < w.grid.size; i++) {
-      giveBack(w.grid.slots[i]);
-      w.grid.slots[i] = null;
+  /** Lässt Erfahrungskugeln fallen (auf höchstens acht Kugeln verteilt). */
+  dropXp(points: number, x: number, y: number, z: number): void {
+    let left = Math.floor(points);
+    for (let i = 0; i < 8 && left > 0; i++) {
+      const n = i === 7 ? left : Math.min(left, Math.max(1, Math.ceil(left / 3)));
+      left -= n;
+      this.spawnItem({ id: XP_ORB, count: n }, x, y, z).pickupDelay = 12;
     }
-    giveBack(p.cursor);
-    p.cursor = null;
-    p.window = null;
+  }
+
+  itemSnapshots(): ItemEntitySnapshot[] {
+    return this.itemManager.snapshots();
+  }
+
+  serializeItems(): SavedItemEntity[] {
+    return this.itemManager.serialize();
+  }
+
+  loadItems(list: SavedItemEntity[] | undefined): void {
+    this.itemManager.load(list);
+  }
+
+  /** Items direkt ins Inventar legen (Tests, Befehle). */
+  give(playerId: number, stack: ItemStack): ItemStack | null {
+    const p = this.players.get(playerId);
+    if (!p) return stack;
     p.dirty = true;
-    if (w) this.emit({ t: 'window', window: null }, p.id);
-  }
-
-  private afterWindowChange(p: PlayerState): void {
-    const w = p.window;
-    if (w?.pos) {
-      const col = this.world.getColumn(w.pos.x >> 4, w.pos.z >> 4);
-      if (col) col.modified = true;
-    }
-    p.dirty = true;
-    this.sendWindow(p);
-  }
-
-  private sendWindow(p: PlayerState): void {
-    const w = p.window;
-    if (!w) return;
-    const snap: WindowSnapshot = { id: w.win.id, kind: w.win.kind, slots: w.win.snapshot() };
-    if (w.win.kind === 'furnace' && w.pos) {
-      const be = this.getBlockEntity(w.pos.x, w.pos.y, w.pos.z);
-      if (be?.type === 'furnace') {
-        snap.burn = be.burn;
-        snap.burnMax = be.burnMax;
-        snap.cook = be.cook;
-      }
-    }
-    this.emit({ t: 'window', window: snap }, p.id);
+    return addToSlots(p.inventory.main.slots, stack);
   }
 
   // -------------------------------------------------------------------------
@@ -469,7 +746,7 @@ export class Sim {
     return col?.blockEntities.get(columnIndex(x & 15, y, z & 15));
   }
 
-  private ensureBlockEntity(x: number, y: number, z: number, blockId: number): BlockEntity | undefined {
+  ensureBlockEntity(x: number, y: number, z: number, blockId: number): BlockEntity | undefined {
     const type = blockEntityTypeFor(blockId);
     const col = this.world.getColumn(x >> 4, z >> 4);
     if (!type || !col) return undefined;
@@ -477,124 +754,248 @@ export class Sim {
     let be = col.blockEntities.get(key);
     if (!be || be.type !== type) {
       be = createBlockEntity(type);
+      if (blockId === LOOT_CHEST) fillLoot(be.container, this.seed, x, y, z);
       col.blockEntities.set(key, be);
       col.modified = true;
     }
     return be;
   }
 
-  /** Setzt einen Block autoritativ und benachrichtigt alle Clients. */
+  /** Setzt einen Block autoritativ, benachrichtigt alle Clients und aktualisiert die Umgebung. */
   setBlock(x: number, y: number, z: number, id: number): void {
     const old = this.world.getBlock(x, y, z);
     if (!applyBlockChange(this.world, this.light, x, y, z, id)) return;
-    // Block-Entities pflegen (Schmelze an/aus behält ihren Inhalt)
     const col = this.world.getColumn(x >> 4, z >> 4);
     if (col) {
+      // Block-Entities pflegen (Schmelze an/aus behält ihren Inhalt)
       const key = columnIndex(x & 15, y, z & 15);
       const type = blockEntityTypeFor(id);
       if (!type) col.blockEntities.delete(key);
       else if (blockEntityTypeFor(old) !== type) this.ensureBlockEntity(x, y, z, id);
+      const k = posKey(x, y, z);
+      if (id === SPAWNER) this.spawners.add(k);
+      else if (old === SPAWNER) this.spawners.delete(k);
     }
     this.emit({ t: 'blockChanged', x, y, z, id });
-    this.water.onBlockChanged(x, y, z, this.time);
     // Fenster schliessen, wenn ihr Block verschwindet
     for (const p of this.players.values()) {
       const pos = p.window?.pos;
-      if (pos && pos.x === x && pos.y === y && pos.z === z && blockEntityTypeFor(id) !== blockEntityTypeFor(old)) this.closeWindow(p);
-      else if (pos && pos.x === x && pos.y === y && pos.z === z && id === AIR) this.closeWindow(p);
+      if (pos && pos.x === x && pos.y === y && pos.z === z && (id === AIR || blockEntityTypeFor(id) !== blockEntityTypeFor(old))) this.windows.close(p);
     }
-    // Pflanzen und Fackeln ohne Boden fallen weg
-    if (y + 1 < WORLD_HEIGHT && !getBlock(id).solid) {
-      const above = this.world.getBlock(x, y + 1, z);
-      const shape = getBlock(above).shape;
-      if (above !== AIR && (shape === Shape.Cross || shape === Shape.Torch)) {
-        for (const d of blockDrops(above, null, () => this.rng.next())) this.spawnItem(d, x + 0.5, y + 1.3, z + 0.5);
-        this.setBlock(x, y + 1, z, AIR);
+    if (!this.placing) this.afterChange(x, y, z);
+  }
+
+  /** Führt `fn` aus, ohne dass mitgerissene Blöcke Items fallen lassen (Kreativ). */
+  withoutDrops(on: boolean, fn: () => void): void {
+    const before = this.noDrops;
+    this.noDrops = on || before;
+    fn();
+    this.noDrops = before;
+  }
+
+  /** Folgen einer Änderung: Flüssigkeiten, Halt der Nachbarn, Schwerkraft. */
+  afterChange(x: number, y: number, z: number): void {
+    this.water.onBlockChanged(x, y, z, this.time);
+    this.lava.onBlockChanged(x, y, z, this.time);
+    this.fluidContact(x, y, z);
+    this.checkSupport(x, y, z);
+    this.checkGravity(x, y, z);
+    for (const [dx, dy, dz] of NEIGHBORS) {
+      this.checkSupport(x + dx, y + dy, z + dz);
+      if (dy === 1) this.checkGravity(x, y + 1, z);
+    }
+  }
+
+  private readonly get = (x: number, y: number, z: number): number => (y < 0 || y >= WORLD_HEIGHT ? AIR : this.world.getBlockOrUnloaded(x, y, z));
+
+  private checkSupport(x: number, y: number, z: number): void {
+    const id = this.get(x, y, z);
+    if (id <= 0 || !needsSupport(id) || canStay(this.get, x, y, z, id)) return;
+    this.breakNaturally(x, y, z, id);
+  }
+
+  /** Entfernt einen Block mit seinen üblichen Drops (ohne Werkzeug). */
+  breakNaturally(x: number, y: number, z: number, id: number): void {
+    if (!this.noDrops) for (const d of blockDrops(id, null, () => this.random())) this.spawnItem(d, x + 0.5, y + 0.3, z + 0.5);
+    this.setBlock(x, y, z, AIR);
+  }
+
+  private checkGravity(x: number, y: number, z: number): void {
+    const id = this.get(x, y, z);
+    if (id <= 0 || !GRAVITY[id] || y <= 0) return;
+    const below = this.get(x, y - 1, z);
+    if (below < 0 || !defs[below].replaceable) return;
+    this.setBlock(x, y, z, AIR);
+    this.objects.falling(x, y, z, id);
+  }
+
+  /** Wasser und Lava erstarren, wo sie sich berühren. */
+  private fluidContact(x: number, y: number, z: number): void {
+    const id = this.get(x, y, z);
+    const harden = (lx: number, ly: number, lz: number): void => {
+      const l = this.get(lx, ly, lz);
+      if (l < 0 || !isLava(l)) return;
+      for (const [dx, dy, dz] of NEIGHBORS) {
+        if (dy === -1) continue;
+        const n = this.get(lx + dx, ly + dy, lz + dz);
+        if (n < 0 || !isWater(n)) continue;
+        this.setBlock(lx, ly, lz, LAVA_LEVEL[l] === 0 ? EMBER_GLASS : COBBLESTONE);
+        this.sound('fizz', lx + 0.5, ly + 0.5, lz + 0.5);
+        this.particles('smoke', lx + 0.5, ly + 1, lz + 0.5, 8);
+        return;
+      }
+    };
+    if (id > 0 && isLava(id)) {
+      // Lava fällt auf Wasser: das Wasser wird zu Stein
+      const below = this.get(x, y - 1, z);
+      if (below > 0 && isWater(below)) {
+        this.setBlock(x, y - 1, z, STONE);
+        this.sound('fizz', x + 0.5, y, z + 0.5);
+      }
+      harden(x, y, z);
+    } else if (id > 0 && isWater(id)) for (const [dx, dy, dz] of NEIGHBORS) harden(x + dx, y + dy, z + dz);
+  }
+
+  /** Öffnet bzw. schliesst eine Tür (beide Hälften). */
+  toggleDoor(x: number, y: number, z: number): void {
+    const d = defs[this.world.getBlock(x, y, z)];
+    if (d.kind !== 'door') return;
+    const y0 = d.state >= 8 ? y - 1 : y;
+    const lower = defs[this.world.getBlock(x, y0, z)];
+    const upper = defs[this.world.getBlock(x, y0 + 1, z)];
+    if (lower.base !== d.base || upper.base !== d.base) return;
+    const open = (lower.state & 4) === 0;
+    this.placing = true;
+    this.setBlock(x, y0, z, stateOf(d.base, (lower.state & 3) + (open ? 4 : 0)));
+    this.setBlock(x, y0 + 1, z, stateOf(d.base, (lower.state & 3) + (open ? 4 : 0) + 8));
+    this.placing = false;
+    this.sound('door', x + 0.5, y0 + 1, z + 0.5, d.id);
+  }
+
+  explode(x: number, y: number, z: number, power: number, killer: string): void {
+    explode(this, x, y, z, power, killer);
+  }
+
+  /** Berührt die Box einen Kaktus? */
+  touchesCactus(b: AABB): boolean {
+    const e = 0.08;
+    for (let y = Math.floor(b.minY); y <= Math.floor(b.maxY); y++)
+      for (let z = Math.floor(b.minZ - e); z <= Math.floor(b.maxZ + e); z++)
+        for (let x = Math.floor(b.minX - e); x <= Math.floor(b.maxX + e); x++) if (this.world.getBlock(x, y, z) === CACTUS) return true;
+    return this.world.getBlock(Math.floor((b.minX + b.maxX) / 2), Math.floor(b.minY - 0.05), Math.floor((b.minZ + b.maxZ) / 2)) === CACTUS;
+  }
+
+  // -------------------------------------------------------------------------
+  // Bauwerke: Brutsteine, Wächter, Dörfer
+  // -------------------------------------------------------------------------
+
+  private scanColumn(col: ChunkColumn): void {
+    for (let sy = 0; sy < 16; sy++) {
+      const s = col.blocks[sy];
+      if (!s) continue;
+      for (const [id, set] of [
+        [SPAWNER, this.spawners],
+        [GUARD_STONE[0], this.guards],
+        [VILLAGE_STONE[0], this.villages],
+        [VILLAGE_STONE[1], this.villages],
+      ] as const) {
+        for (let i = s.indexOf(id); i >= 0; i = s.indexOf(id, i + 1)) set.add(posKey(col.cx * 16 + (i & 15), sy * 16 + (i >> 8), col.cz * 16 + ((i >> 4) & 15)));
       }
     }
   }
 
-  // -------------------------------------------------------------------------
-  // Items
-  // -------------------------------------------------------------------------
-
-  spawnItem(stack: ItemStack, x: number, y: number, z: number, scatter = true): ItemEntity {
-    const e = new ItemEntity(this.nextEntityId++, { ...stack }, x, y, z);
-    if (scatter) {
-      e.vx = (this.rng.next() - 0.5) * 0.15;
-      e.vy = 0.15 + this.rng.next() * 0.05;
-      e.vz = (this.rng.next() - 0.5) * 0.15;
-    }
-    this.items.set(e.id, e);
-    this.itemsDirty = true;
-    return e;
-  }
-
-  private tickItems(): void {
-    const list = [...this.items.values()];
-    for (const e of list) {
-      if (!this.world.hasColumn(Math.floor(e.x) >> 4, Math.floor(e.z) >> 4)) continue; // ruht
-      if (e.tick(this.world)) this.itemsDirty = true;
-      if (e.age > ITEM_DESPAWN_TICKS || e.y < -64) {
-        this.items.delete(e.id);
-        this.itemsDirty = true;
+  private tickStructures(): void {
+    if (this.tickCount % 20 !== 0) return;
+    const near = (x: number, y: number, z: number, r: number): PlayerState | null => {
+      for (const p of this.players.values()) if (!p.dead && Math.hypot(p.x - x, p.y - y, p.z - z) < r) return p;
+      return null;
+    };
+    for (const k of this.spawners) {
+      const [x, y, z] = keyPos(k);
+      const id = this.world.getBlockOrUnloaded(x, y, z);
+      if (id !== SPAWNER) {
+        this.spawners.delete(k);
         continue;
       }
-      if (e.pickupDelay > 0) continue;
-      for (const p of this.players.values()) {
-        if (p.dead) continue;
-        // Aufsammel-Box: Spieler-Hitbox, seitlich um 1 Block und vertikal um 0,5 erweitert
-        if (Math.abs(e.x - p.x) > 1.425 || Math.abs(e.z - p.z) > 1.425 || e.y < p.y - 0.75 || e.y > p.y + 2.3) continue;
-        const rest = p.inventory.add(e.item);
-        if (!rest || rest.count !== e.item.count) {
-          p.dirty = true;
-          this.sound('pickup', e.x, e.y, e.z);
-          if (!rest) {
-            this.items.delete(e.id);
-            this.itemsDirty = true;
-            break;
-          }
-          e.item = rest;
-          this.itemsDirty = true;
+      const p = near(x + 0.5, y, z + 0.5, 16);
+      if (!p || this.rules.difficulty === 0) continue;
+      this.particles('flame', x + 0.5, y + 0.5, z + 0.5, 3);
+      if (this.rand(14) !== 0) continue;
+      let count = 0;
+      for (const m of this.mobs.list.values()) if (m.def.hostile && Math.hypot(m.x - x, m.y - y, m.z - z) < 10) count++;
+      if (count >= 5) continue;
+      const type = [MobType.Moderling, MobType.Krabbler, MobType.Dornling][hashInts(this.seed, x, y, z) % 3];
+      for (let i = 0; i < 6 && count < 5; i++) {
+        const sx = x + this.rand(9) - 4;
+        const sz = z + this.rand(9) - 4;
+        for (let dy = 1; dy >= -2; dy--) {
+          if (this.world.getBlock(sx, y + dy, sz) !== AIR || !this.standable(sx, y + dy, sz)) continue;
+          this.mobs.add(type, sx + 0.5, y + dy, sz + 0.5);
+          this.particles('smoke', sx + 0.5, y + dy + 0.8, sz + 0.5, 6);
+          count++;
+          break;
         }
+        if (this.random() < 0.5) break;
       }
     }
-    // Gleiche Items in der Nähe zusammenführen
-    if (this.tickCount % 20 === 0) {
-      const arr = [...this.items.values()];
-      for (let i = 0; i < arr.length; i++) {
-        const a = arr[i];
-        if (!this.items.has(a.id)) continue;
-        for (let j = i + 1; j < arr.length; j++) {
-          const b = arr[j];
-          if (!this.items.has(b.id) || a.item.id !== b.item.id || (a.item.damage ?? 0) !== (b.item.damage ?? 0)) continue;
-          if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 0.8) continue;
-          if (a.item.count + b.item.count > maxStack(a.item.id)) continue;
-          a.item.count += b.item.count;
-          a.age = Math.min(a.age, b.age);
-          this.items.delete(b.id);
-          this.itemsDirty = true;
-        }
+    for (const k of this.guards) {
+      const [x, y, z] = keyPos(k);
+      if (this.world.getBlockOrUnloaded(x, y, z) !== GUARD_STONE[0]) {
+        this.guards.delete(k);
+        continue;
       }
+      const p = near(x + 0.5, y, z + 0.5, 9);
+      if (!p || p.mode === 'creative' || this.rules.difficulty === 0) continue;
+      this.setBlock(x, y, z, GUARD_STONE[1]);
+      this.mobs.add(MobType.Steinhueter, x + 0.5, y + 1, z + 0.5, { persistent: true, home: [x, y + 1, z], target: p.id });
+      this.sound('stomp', x + 0.5, y + 1, z + 0.5);
+      this.particles('land', x + 0.5, y + 1, z + 0.5, 40, GUARD_STONE[0]);
+    }
+    for (const k of this.villages) {
+      const [x, y, z] = keyPos(k);
+      const id = this.world.getBlockOrUnloaded(x, y, z);
+      if (id < 0) continue;
+      if (id !== VILLAGE_STONE[0] && id !== VILLAGE_STONE[1]) {
+        this.villages.delete(k);
+        continue;
+      }
+      for (const p of this.players.values()) if (Math.hypot(p.x - x, p.z - z) < 28) this.goal(p, 'dorf');
+      if (id === VILLAGE_STONE[0]) this.populateVillage(x, y, z);
     }
   }
 
-  itemSnapshots(): ItemEntitySnapshot[] {
-    return [...this.items.values()].map((e) => e.snapshot());
+  private standable(x: number, y: number, z: number): boolean {
+    return defs[this.world.getBlock(x, y - 1, z)].solid && !defs[this.world.getBlock(x, y + 1, z)].solid && !defs[this.world.getBlock(x, y, z)].solid;
   }
 
-  /** Für die Speicherung: alle Items (auch ruhende). */
-  serializeItems(): { item: ItemStack; x: number; y: number; z: number; age: number }[] {
-    return [...this.items.values()].map((e) => ({ item: { ...e.item }, x: e.x, y: e.y, z: e.z, age: e.age }));
-  }
-
-  loadItems(list: { item: ItemStack; x: number; y: number; z: number; age: number }[] | undefined): void {
-    for (const d of list ?? []) {
-      if (!d?.item || !isValidItem(d.item.id) || !(d.item.count > 0)) continue;
-      const e = this.spawnItem(d.item, d.x, d.y, d.z, false);
-      e.age = d.age ?? 0;
-      e.pickupDelay = 0;
-    }
+  /** Besiedelt ein neu entdecktes Dorf, sobald die Umgebung geladen ist. */
+  private populateVillage(x: number, y: number, z: number): void {
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (!this.world.hasColumn((x >> 4) + dx, (z >> 4) + dz)) return;
+    // Jedes Bett ist das Zuhause eines Siedlers
+    const beds: [number, number, number][] = [];
+    for (let bz = z - 30; bz <= z + 30; bz++)
+      for (let bx = x - 30; bx <= x + 30; bx++)
+        for (let by = y - 10; by <= y + 12; by++) {
+          const d = defs[this.world.getBlock(bx, by, bz)];
+          if (d.kind === 'bed' && d.state < 4) beds.push([bx, by, bz]);
+        }
+    this.setBlock(x, y, z, VILLAGE_STONE[1]);
+    beds.slice(0, 8).forEach((b, i) => {
+      let spot: [number, number, number] | null = null;
+      for (const [dx, dz] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+        [1, 1],
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+      ])
+        if (!spot && this.standable(b[0] + dx, b[1], b[2] + dz)) spot = [b[0] + dx, b[1], b[2] + dz];
+      const s = spot ?? [b[0], b[1] + 1, b[2]];
+      this.mobs.add(MobType.Siedler, s[0] + 0.5, s[1], s[2] + 0.5, { home: s, profession: i % 4, seed: hashInts(this.seed, b[0], b[1], b[2]) >>> 1 });
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -605,101 +1006,47 @@ export class Sim {
     this.time++;
     this.tickCount++;
     if (this.tickCount % TICKS_PER_SECOND === 0) this.emit({ t: 'time', ticks: this.time });
+    this.tickWeather();
     this.water.tick(this.time);
-    this.tickFurnaces();
-    this.tickItems();
-    for (const p of this.players.values()) {
-      p.tickSurvival();
-      // Jeder Tod wird genau einmal behandelt, egal woher der Schaden kam
-      if (p.dead && !p.deathHandled) this.onDeath(p);
-      if (p.window?.win.kind === 'furnace') this.sendWindow(p);
-      if (p.dirty) {
-        p.dirty = false;
-        this.emit({ t: 'player', state: p.snapshot() }, p.id);
-      }
-    }
-    if (this.itemsDirty) {
-      this.itemsDirty = false;
+    this.lava.tick(this.time);
+    tickRandom(this);
+    tickFurnaces(this);
+    this.itemManager.tick();
+    this.objects.tick();
+    this.mobs.tick();
+    this.tickStructures();
+    this.tickSleep();
+    for (const p of this.players.values()) this.tickPlayer(p);
+    if (this.itemManager.dirty) {
+      this.itemManager.dirty = false;
       this.emit({ t: 'items', list: this.itemSnapshots() });
     }
   }
 
-  private onDeath(p: PlayerState): void {
-    if (p.deathHandled) return;
-    p.deathHandled = true;
-    this.closeWindow(p);
-    // Inventar fällt heraus
-    for (const c of [p.inventory.main, p.inventory.armor]) {
-      for (let i = 0; i < c.size; i++) {
-        const s = c.slots[i];
-        if (s) this.spawnItem(s, p.x, p.y + 1, p.z);
-        c.slots[i] = null;
+  private tickPlayer(p: PlayerState): void {
+    if (!p.dead && p.mode !== 'creative') {
+      if (p.inLava) {
+        p.fire = 200;
+        if (this.tickCount % 10 === 0) this.hurtPlayer(p, 4, 'lava');
       }
+      if (p.fire > 0 && this.isRainingAt(p.x, p.y + 1.9, p.z)) p.fire = 0;
+      if (this.tickCount % 10 === 0 && this.touchesCactus(AABB.fromFeet(p.x, p.y, p.z, 0.3, 1.8))) this.hurtPlayer(p, 1, 'cactus');
+      if (p.sleeping && this.tickCount % 20 === 0 && this.mobs.find({ x: p.x, y: p.y, z: p.z }, 4, (m) => m.def.hostile)) this.wake(p);
     }
-    p.dirty = true;
-    this.sound('death', p.x, p.y, p.z);
-    this.emit({ t: 'death', message: DEATH_MESSAGES[p.lastDeath ?? 'generic'] }, p.id);
-  }
-
-  private tickFurnaces(): void {
-    for (const col of this.world.columns.values()) {
-      if (col.blockEntities.size === 0) continue;
-      for (const [key, be] of col.blockEntities) {
-        if (be.type !== 'furnace') continue;
-        const changed = this.tickFurnace(be);
-        if (!changed) continue;
-        col.modified = true;
-        const x = col.cx * 16 + (key & 15);
-        const z = col.cz * 16 + ((key >> 4) & 15);
-        const y = key >> 8;
-        const lit = be.burn > 0;
-        const cur = this.world.getBlock(x, y, z);
-        if (lit && cur === FURNACE) this.setBlock(x, y, z, FURNACE_LIT);
-        else if (!lit && cur === FURNACE_LIT) this.setBlock(x, y, z, FURNACE);
-      }
+    const before = p.health;
+    p.tickSurvival();
+    if (p.health < before) this.emit({ t: 'hurt', yaw: p.yaw }, p.id);
+    // Jeder Tod wird genau einmal behandelt, egal woher der Schaden kam
+    if (p.dead && !p.deathHandled) this.onDeath(p);
+    if (p.window?.win.kind === 'furnace') this.windows.send(p);
+    if (p.window?.mob) {
+      const m = this.mobs.list.get(p.window.mob);
+      if (!m || m.dying > 0 || Math.hypot(m.x - p.x, m.z - p.z) > 7) this.windows.close(p);
     }
-  }
-
-  /** Ein Schmelze-Tick. Gibt true zurück, wenn sich der Zustand geändert hat. */
-  private tickFurnace(f: FurnaceEntity): boolean {
-    const [input, fuel, output] = f.container.slots;
-    const wasBurning = f.burn > 0;
-    let changed = false;
-    if (f.burn > 0) {
-      f.burn--;
-      changed = true;
+    if (p.dirty) {
+      p.dirty = false;
+      this.emit({ t: 'player', state: p.snapshot() }, p.id);
     }
-    const result = input ? smeltResult(input.id) : null;
-    const fits = !!result && (!output || (output.id === result.id && output.count + result.count <= maxStack(output.id)));
-    if (result && fits) {
-      if (f.burn === 0 && fuel) {
-        const t = fuelTicks(fuel.id);
-        if (t > 0) {
-          f.burn = f.burnMax = t;
-          fuel.count--;
-          if (fuel.count <= 0) f.container.slots[1] = null;
-          changed = true;
-        }
-      }
-      if (f.burn > 0) {
-        f.cook++;
-        changed = true;
-        if (f.cook >= SMELT_TICKS) {
-          f.cook = 0;
-          input!.count--;
-          if (input!.count <= 0) f.container.slots[0] = null;
-          if (output) output.count += result.count;
-          else f.container.slots[2] = { ...result };
-        }
-      } else if (f.cook > 0) {
-        f.cook = Math.max(0, f.cook - 2);
-        changed = true;
-      }
-    } else if (f.cook > 0) {
-      f.cook = 0;
-      changed = true;
-    }
-    return changed || wasBurning !== f.burn > 0;
   }
 
   /** Spalten mit ungespeicherten Änderungen. */
@@ -707,13 +1054,5 @@ export class Sim {
     const out: { cx: number; cz: number }[] = [];
     for (const col of this.world.columns.values()) if (col.modified) out.push({ cx: col.cx, cz: col.cz });
     return out;
-  }
-
-  /** Hilfsfunktion für Tests/Spiel: Items direkt ins Inventar legen. */
-  give(playerId: number, stack: ItemStack): ItemStack | null {
-    const p = this.players.get(playerId);
-    if (!p) return stack;
-    p.dirty = true;
-    return addToSlots(p.inventory.main.slots, stack);
   }
 }

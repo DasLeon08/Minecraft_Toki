@@ -1,9 +1,9 @@
 /** Worker-Thread: Weltgenerierung und Spaltenlicht (entlastet den Haupt-Thread des Servers). */
 import { parentPort } from 'node:worker_threads';
-import { computeColumnLight, TerrainGenerator } from '@blockcraft/shared';
+import { computeColumnLight, createGenerator, type WorldGenerator } from '@blockcraft/shared';
 
 export type GenRequest =
-  | { id: number; op: 'gen'; seed: number; cx: number; cz: number }
+  | { id: number; op: 'gen'; seed: number; version: number; cx: number; cz: number }
   | { id: number; op: 'light'; blocks: Uint16Array };
 export interface GenResponse {
   id: number;
@@ -11,14 +11,15 @@ export interface GenResponse {
   light: Uint8Array;
 }
 
-const gens = new Map<number, TerrainGenerator>();
+const gens = new Map<string, WorldGenerator>();
 
 export function handleGen(req: GenRequest): GenResponse {
   if (req.op === 'gen') {
-    let gen = gens.get(req.seed);
+    const key = `${req.version}:${req.seed}`;
+    let gen = gens.get(key);
     if (!gen) {
-      gen = new TerrainGenerator(req.seed);
-      gens.set(req.seed, gen);
+      gen = createGenerator(req.seed, req.version);
+      gens.set(key, gen);
       if (gens.size > 8) gens.delete(gens.keys().next().value!);
     }
     const blocks = gen.generateColumn(req.cx, req.cz);

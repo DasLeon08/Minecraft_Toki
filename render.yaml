@@ -14,14 +14,17 @@ services:
       - key: NODE_VERSION
         value: '22'
       # Herkunft(en), von denen das Spiel per WebSocket verbinden darf (kommagetrennt).
-      # Anpassen, falls Toki die Spiele unter einer anderen Domain ausliefert.
+      # Toki liefert hochgeladene Spiele unter https://<spiel>.playtoki.app aus.
       - key: ALLOWED_ORIGINS
-        value: https://toki-ashy.vercel.app
+        value: https://*.playtoki.app,https://toki-ashy.vercel.app
       - key: MAX_ROOMS
         value: '3'
       - key: MAX_PLAYERS_PER_ROOM
         value: '4'
       - key: MAX_VIEW_DISTANCE
         value: '6'
+      # Render Free hat nur 0,1 CPU – darum wenige Kreaturen gleichzeitig
+      - key: MAX_MOBS_PER_PLAYER
+        value: '8'
       - key: LOG_LEVEL
         value: info

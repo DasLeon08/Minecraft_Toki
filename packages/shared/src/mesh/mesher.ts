@@ -4,7 +4,7 @@
  * Vertex-Format (pro Vertex):
  *  - pos   Uint16×4: x, y, z in 1/16-Block (lokal zur Section), w = Normalen-Index (0–5, 6 = Pflanze)
  *  - uvl   Uint16×4: u, v (in 1/16-Block, kachelt), Textur-Layer, frei
- *  - light Uint8×4 : AO (0–3), Sonnenlicht (0–15), Blocklicht (0–15), frei
+ *  - light Uint8×4 : AO (0–3), Sonnenlicht (0–15), Blocklicht (0–15), Einfärbung (Art × 32 + Biom, 0 = keine)
  */
 import {
   CULL_SAME,
@@ -14,14 +14,15 @@ import {
   RenderLayer,
   SHAPE,
   Shape,
-  WATER_LEVEL,
-  BLOCKS,
+  FLUID_HEIGHT,
+  FLUID_KIND,
+  TINT,
+  defs as BLOCKS,
 } from '../registry/blocks';
-
-/** Höhe der Wasseroberfläche (1/16) je Stufe 0–8, wenn darüber kein Wasser ist. */
-const WATER_HEIGHT = [14, 13, 11, 10, 8, 7, 5, 4, 14];
-const isW = (id: number): boolean => WATER_LEVEL[id] !== 255;
+import { renderBoxes } from '../world/shapes';
 import { PAD, padIndex } from './padded';
+
+const isFluid = (id: number): boolean => FLUID_KIND[id] !== 0;
 
 export interface MeshLayerData {
   pos: Uint16Array;
@@ -63,7 +64,7 @@ class LayerBuilder {
     this.light = l;
   }
 
-  vertex(x: number, y: number, z: number, n: number, u: number, v: number, layer: number, ao: number, sky: number, blk: number): void {
+  vertex(x: number, y: number, z: number, n: number, u: number, v: number, layer: number, ao: number, sky: number, blk: number, tint = 0): void {
     if ((this.verts + 1) * 4 > this.pos.length) this.grow();
     const o = this.verts * 4;
     this.pos[o] = x;
@@ -77,6 +78,7 @@ class LayerBuilder {
     this.light[o] = ao;
     this.light[o + 1] = sky;
     this.light[o + 2] = blk;
+    this.light[o + 3] = tint;
     this.verts++;
   }
 
@@ -121,6 +123,7 @@ class LayerBuilder {
 const builders = [new LayerBuilder(), new LayerBuilder(), new LayerBuilder()];
 const maskA = new Uint32Array(256);
 const maskB = new Uint32Array(256);
+const maskC = new Uint8Array(256);
 
 // Achsen-Vektoren
 const AXES: [number, number, number][] = [
@@ -131,9 +134,10 @@ const AXES: [number, number, number][] = [
 
 // Masken-Layout A: Textur+1 (10 Bit) | AO×4 (8 Bit) | Block-ID (10 Bit) | Absenkung der Oberkante in 1/16 (4 Bit)
 
-/** Erzeugt die Mesh-Daten einer Section aus gepaddeten Daten (18³). */
-export function meshSection(blocks: Uint16Array, light: Uint8Array): SectionMeshData {
+/** Erzeugt die Mesh-Daten einer Section aus gepaddeten Daten (18³). `biomes`: Biom je Spalte (16×16) für Gras- und Laubfarben. */
+export function meshSection(blocks: Uint16Array, light: Uint8Array, biomes?: Uint8Array): SectionMeshData {
   for (const b of builders) b.reset();
+  const tintAt = (id: number, x: number, z: number): number => (TINT[id] === 0 || !biomes ? 0 : TINT[id] * 32 + (biomes[z * 16 + x] & 31));
 
   const corner = [0, 0, 0];
   const ao = [0, 0, 0, 0];
@@ -171,12 +175,13 @@ export function meshSection(blocks: Uint16Array, light: Uint8Array): SectionMesh
           const f = p + nOff; // Zelle vor der Fläche
           const nb = blocks[f];
           let drop = 0;
-          if (isW(b)) {
-            // Wasser: Höhe abhängig von der Stufe; Flächen zu gleich hohem/höherem Wasser entfallen
-            const myH = isW(blocks[p + PAD * PAD]) ? 16 : WATER_HEIGHT[WATER_LEVEL[b]];
+          if (isFluid(b)) {
+            // Flüssigkeit: Höhe abhängig von der Stufe; Flächen zu gleich hoher/höherer Flüssigkeit entfallen
+            const kind = FLUID_KIND[b];
+            const myH = FLUID_KIND[blocks[p + PAD * PAD]] === kind ? 16 : FLUID_HEIGHT[b];
             drop = 16 - myH;
-            if (isW(nb)) {
-              const nh = axis === 1 ? 99 : isW(blocks[f + PAD * PAD]) ? 16 : WATER_HEIGHT[WATER_LEVEL[nb]];
+            if (FLUID_KIND[nb] === kind) {
+              const nh = axis === 1 ? 99 : FLUID_KIND[blocks[f + PAD * PAD]] === kind ? 16 : FLUID_HEIGHT[nb];
               if (nh >= myH || axis === 1) {
                 maskA[k] = 0;
                 continue;
@@ -228,6 +233,7 @@ export function meshSection(blocks: Uint16Array, light: Uint8Array): SectionMesh
             bl[0] = bl[1] = bl[2] = bl[3] = 15;
           }
           const tex = BLOCKS[b].faces[d];
+          maskC[k] = tintAt(b, corner[0], corner[2]);
           maskA[k] = ((tex + 1) | (ao[0] << 10) | (ao[1] << 12) | (ao[2] << 14) | (ao[3] << 16) | (b << 18) | (drop << 28)) >>> 0;
           maskB[k] =
             (sk[0] | (sk[1] << 4) | (sk[2] << 8) | (sk[3] << 12) | (bl[0] << 16) | (bl[1] << 20) | (bl[2] << 24) | (bl[3] << 28)) >>> 0;
@@ -245,13 +251,14 @@ export function meshSection(blocks: Uint16Array, light: Uint8Array): SectionMesh
             continue;
           }
           const bm = maskB[k];
+          const tint = maskC[k];
           let w = 1;
-          while (i + w < 16 && maskA[k + w] === a && maskB[k + w] === bm) w++;
+          while (i + w < 16 && maskA[k + w] === a && maskB[k + w] === bm && maskC[k + w] === tint) w++;
           let h = 1;
           outer: while (j + h < 16) {
             const row = (j + h) * 16 + i;
             for (let t = 0; t < w; t++) {
-              if (maskA[row + t] !== a || maskB[row + t] !== bm) break outer;
+              if (maskA[row + t] !== a || maskB[row + t] !== bm || maskC[row + t] !== tint) break outer;
             }
             h++;
           }
@@ -316,6 +323,7 @@ export function meshSection(blocks: Uint16Array, light: Uint8Array): SectionMesh
               aoArr[ci],
               (bm >>> (ci * 4)) & 15,
               (bm >>> (16 + ci * 4)) & 15,
+              tint,
             );
           }
           // Diagonale so wählen, dass AO nicht verzerrt
@@ -329,86 +337,169 @@ export function meshSection(blocks: Uint16Array, light: Uint8Array): SectionMesh
     }
   }
 
-  // Pflanzen (gekreuzte Flächen, beidseitig)
-  for (let y = 0; y < 16; y++) {
-    for (let z = 0; z < 16; z++) {
+  // Alles, was kein voller Würfel ist
+  for (let y = 0; y < 16; y++)
+    for (let z = 0; z < 16; z++)
       for (let x = 0; x < 16; x++) {
         const p = padIndex(x, y, z);
-        const b = blocks[p];
-        if (SHAPE[b] !== Shape.Cross) continue;
-        const l = light[p];
-        const s = l >> 4;
-        const bk = l & 15;
-        const tex = BLOCKS[b].faces[0];
-        const builder = builders[1];
-        const x0 = x * 16 + 2;
-        const x1 = x * 16 + 14;
-        const z0 = z * 16 + 2;
-        const z1 = z * 16 + 14;
-        const y0 = y * 16;
-        const y1 = y * 16 + 16;
-        const quads: [number, number, number, number][] = [
-          [x0, z0, x1, z1],
-          [x1, z0, x0, z1],
-        ];
-        for (const [ax, az, bx, bz] of quads) {
-          for (const back of [false, true]) {
-            const pts: [number, number, number, number, number][] = [
-              [ax, y0, az, 0, 1],
-              [bx, y0, bz, 1, 1],
-              [bx, y1, bz, 1, 0],
-              [ax, y1, az, 0, 0],
-            ];
-            if (back) pts.reverse();
-            for (const [px, py, pz, u, v] of pts) builder.vertex(px, py, pz, 6, u, v, tex, 3, s, bk);
-            builder.quadIndices(false);
-          }
-        }
+        const id = blocks[p];
+        const shape = SHAPE[id];
+        if (shape === Shape.None || shape === Shape.Cube) continue;
+        const tint = tintAt(id, x, z);
+        if (shape === Shape.Cross) meshPlant(id, x, y, z, light[p], tint, CROSS_QUADS);
+        else if (shape === Shape.Crop) meshPlant(id, x, y, z, light[p], tint, CROP_QUADS);
+        else if (shape === Shape.Torch) meshTorch(id, x, y, z, light[p]);
+        else meshBoxes(blocks, light, id, x, y, z, p, tint);
       }
-    }
-  }
-
-  // Fackeln: dünner Stab (2×10 Pixel) mit Ausschnitt aus der Textur
-  for (let y = 0; y < 16; y++) {
-    for (let z = 0; z < 16; z++) {
-      for (let x = 0; x < 16; x++) {
-        const p = padIndex(x, y, z);
-        const b = blocks[p];
-        if (SHAPE[b] !== Shape.Torch) continue;
-        const l = light[p];
-        const tex = BLOCKS[b].faces[0];
-        const builder = builders[1];
-        const sky = l >> 4;
-        const bx = x * 16;
-        const by = y * 16;
-        const bz = z * 16;
-        const x0 = bx + 7;
-        const x1 = bx + 9;
-        const z0 = bz + 7;
-        const z1 = bz + 9;
-        const y0 = by;
-        const y1 = by + 10;
-        // [Normalen-Index, 4 Ecken (x, y, z, u, v)] mit u/v in Texeln
-        const quads: [number, number[][]][] = [
-          [4, [[x0, y0, z1, 7, 16], [x1, y0, z1, 9, 16], [x1, y1, z1, 9, 6], [x0, y1, z1, 7, 6]]],
-          [5, [[x1, y0, z0, 7, 16], [x0, y0, z0, 9, 16], [x0, y1, z0, 9, 6], [x1, y1, z0, 7, 6]]],
-          [0, [[x1, y0, z1, 7, 16], [x1, y0, z0, 9, 16], [x1, y1, z0, 9, 6], [x1, y1, z1, 7, 6]]],
-          [1, [[x0, y0, z0, 7, 16], [x0, y0, z1, 9, 16], [x0, y1, z1, 9, 6], [x0, y1, z0, 7, 6]]],
-          [2, [[x0, y1, z1, 7, 8], [x1, y1, z1, 9, 8], [x1, y1, z0, 9, 6], [x0, y1, z0, 7, 6]]],
-        ];
-        for (const [n, pts] of quads) {
-          for (const [px, py, pz, u, v] of pts) builder.vertex(px, py, pz, n, u / 16, v / 16, tex, 3, sky, 15);
-          builder.quadIndices(false);
-        }
-      }
-    }
-  }
 
   return {
     opaque: builders[0].result(),
     cutout: builders[1].result(),
     translucent: builders[2].result(),
   };
+}
+
+/** Senkrechte Pflanzenflächen als Linien (x0, z0, x1, z1) in 1/16. */
+const CROSS_QUADS: [number, number, number, number][] = [
+  [2, 2, 14, 14],
+  [14, 2, 2, 14],
+];
+const CROP_QUADS: [number, number, number, number][] = [
+  [0, 4, 16, 4],
+  [0, 12, 16, 12],
+  [4, 0, 4, 16],
+  [12, 0, 12, 16],
+];
+
+function meshPlant(id: number, x: number, y: number, z: number, l: number, tint: number, quads: [number, number, number, number][]): void {
+  const tex = BLOCKS[id].faces[0];
+  const builder = builders[1];
+  const s = l >> 4;
+  const bk = Math.max(l & 15, LIGHT_EMISSION[id]);
+  // Feldfrüchte stehen auf dem etwas tieferen Acker
+  const y0 = y * 16 - (quads === CROP_QUADS && y > 0 ? 1 : 0);
+  const y1 = y0 + 16;
+  for (const [ax, az, bx, bz] of quads) {
+    for (const back of [false, true]) {
+      const pts: [number, number, number, number, number][] = [
+        [x * 16 + ax, y0, z * 16 + az, 0, 1],
+        [x * 16 + bx, y0, z * 16 + bz, 1, 1],
+        [x * 16 + bx, y1, z * 16 + bz, 1, 0],
+        [x * 16 + ax, y1, z * 16 + az, 0, 0],
+      ];
+      if (back) pts.reverse();
+      for (const [px, py, pz, u, v] of pts) builder.vertex(px, py, pz, 6, u, v, tex, 3, s, bk, tint);
+      builder.quadIndices(false);
+    }
+  }
+}
+
+/** Fackel: dünner Stab (2×10 Pixel), an der Wand schräg gestellt. */
+function meshTorch(id: number, x: number, y: number, z: number, l: number): void {
+  const def = BLOCKS[id];
+  const tex = def.faces[0];
+  const builder = builders[1];
+  const sky = l >> 4;
+  // Verschiebung von Fuss und Kopf in 1/16 (nur Wandfackel)
+  const wall = def.kind === 'torch';
+  const nx = wall ? [0, 1, 0, -1][def.state] : 0;
+  const nz = wall ? [-1, 0, 1, 0][def.state] : 0;
+  const lift = wall ? 3 : 0;
+  const f = wall ? -6 : 0;
+  const t = wall ? -2 : 0;
+  const bx = x * 16;
+  const by = y * 16 + lift;
+  const bz = z * 16;
+  const X0 = (top: boolean): number => bx + 7 + nx * (top ? t : f);
+  const Z0 = (top: boolean): number => bz + 7 + nz * (top ? t : f);
+  const y0 = by;
+  const y1 = by + 10;
+  // [Normalen-Index, 4 Ecken (dx, oben?, dz, u, v)] mit u/v in Texeln
+  const quads: [number, [number, boolean, number, number, number][]][] = [
+    [4, [[0, false, 2, 7, 16], [2, false, 2, 9, 16], [2, true, 2, 9, 6], [0, true, 2, 7, 6]]],
+    [5, [[2, false, 0, 7, 16], [0, false, 0, 9, 16], [0, true, 0, 9, 6], [2, true, 0, 7, 6]]],
+    [0, [[2, false, 2, 7, 16], [2, false, 0, 9, 16], [2, true, 0, 9, 6], [2, true, 2, 7, 6]]],
+    [1, [[0, false, 0, 7, 16], [0, false, 2, 9, 16], [0, true, 2, 9, 6], [0, true, 0, 7, 6]]],
+    [2, [[0, true, 2, 7, 8], [2, true, 2, 9, 8], [2, true, 0, 9, 6], [0, true, 0, 7, 6]]],
+  ];
+  for (const [n, pts] of quads) {
+    for (const [dx, top, dz, u, v] of pts) builder.vertex(X0(top) + dx, top ? y1 : y0, Z0(top) + dz, n, u / 16, v / 16, tex, 3, sky, 15);
+    builder.quadIndices(false);
+  }
+}
+
+const NEIGHBOR = [1, -1, PAD * PAD, -PAD * PAD, PAD, -PAD];
+
+/** Blöcke aus Quadern: pro Quader sechs Flächen, verdeckte Randflächen entfallen. */
+function meshBoxes(blocks: Uint16Array, light: Uint8Array, id: number, x: number, y: number, z: number, p: number, tint: number): void {
+  const def = BLOCKS[id];
+  const boxes = renderBoxes(def, blocks[p - PAD], blocks[p + 1], blocks[p + PAD], blocks[p - 1]);
+  const builder = LAYER[id] === RenderLayer.Cutout ? builders[1] : builders[0];
+  // Licht: der Block selbst kann dunkel sein (Treppen filtern Licht) → hellster Nachbar
+  let sMax = light[p] >> 4;
+  let bMax = light[p] & 15;
+  for (const o of NEIGHBOR) {
+    const n = p + o;
+    if (IS_OPAQUE[blocks[n]]) continue;
+    sMax = Math.max(sMax, (light[n] >> 4) - (LIGHT_EMISSION[id] ? 0 : 1));
+    bMax = Math.max(bMax, (light[n] & 15) - 1);
+  }
+  if (LIGHT_EMISSION[id] > 7) bMax = 15;
+  const X = x * 16;
+  const Y = y * 16;
+  const Z = z * 16;
+  for (const [x0, y0, z0, x1, y1, z1] of boxes) {
+    for (let d = 0; d < 6; d++) {
+      const onEdge = d === 0 ? x1 === 16 : d === 1 ? x0 === 0 : d === 2 ? y1 === 16 : d === 3 ? y0 === 0 : d === 4 ? z1 === 16 : z0 === 0;
+      const n = p + NEIGHBOR[d];
+      let s = sMax;
+      let b = bMax;
+      if (onEdge) {
+        const nb = blocks[n];
+        if (IS_OPAQUE[nb]) continue;
+        // Gleiche Blöcke mit voller Berührungsfläche (z. B. Acker neben Acker)
+        if (nb === id && (d === 2 || d === 3 ? x1 - x0 === 16 && z1 - z0 === 16 && def.kind !== 'slab' : d < 2 ? z1 - z0 === 16 && boxes.length === 1 : x1 - x0 === 16 && boxes.length === 1)) continue;
+        if (LIGHT_EMISSION[id] <= 7) {
+          const ln = light[n];
+          if (ln !== 0) {
+            s = ln >> 4;
+            b = Math.max(ln & 15, LIGHT_EMISSION[id]);
+          }
+        }
+      }
+      const tex = def.faces[d];
+      // Ecken und Texturkoordinaten (Texel) je Fläche, gegen den Uhrzeigersinn von aussen
+      let q: [number, number, number, number, number][];
+      switch (d) {
+        case 0:
+          q = [[x1, y0, z1, 16 - z1, 16 - y0], [x1, y0, z0, 16 - z0, 16 - y0], [x1, y1, z0, 16 - z0, 16 - y1], [x1, y1, z1, 16 - z1, 16 - y1]];
+          break;
+        case 1:
+          q = [[x0, y0, z0, z0, 16 - y0], [x0, y0, z1, z1, 16 - y0], [x0, y1, z1, z1, 16 - y1], [x0, y1, z0, z0, 16 - y1]];
+          break;
+        case 2:
+          q = [[x0, y1, z1, x0, z1], [x1, y1, z1, x1, z1], [x1, y1, z0, x1, z0], [x0, y1, z0, x0, z0]];
+          break;
+        case 3:
+          q = [[x0, y0, z0, x0, z0], [x1, y0, z0, x1, z0], [x1, y0, z1, x1, z1], [x0, y0, z1, x0, z1]];
+          break;
+        case 4:
+          q = [[x0, y0, z1, x0, 16 - y0], [x1, y0, z1, x1, 16 - y0], [x1, y1, z1, x1, 16 - y1], [x0, y1, z1, x0, 16 - y1]];
+          break;
+        default:
+          q = [[x1, y0, z0, 16 - x1, 16 - y0], [x0, y0, z0, 16 - x0, 16 - y0], [x0, y1, z0, 16 - x0, 16 - y1], [x1, y1, z0, 16 - x1, 16 - y1]];
+      }
+      for (const [px, py, pz, u0, v0] of q) {
+        let u = u0;
+        let v = v0;
+        if (d === 2 && def.topRot) {
+          for (let r = 0; r < def.topRot; r++) [u, v] = [v, 16 - u];
+        }
+        builder.vertex(X + px, Y + py, Z + pz, d, u / 16, v / 16, tex, 3, s, b, tint);
+      }
+      builder.quadIndices(false);
+    }
+  }
 }
 
 /** Anzahl Quads (für Tests/Statistik). */

@@ -63,7 +63,7 @@ describe('Server', () => {
     ws.close();
     const hello = JSON.parse(first);
     expect(hello.t).toBe('hello');
-    expect(hello.protocol).toBe(1);
+    expect(hello.protocol).toBe(2);
   });
 
   it('Origin-Prüfung', () => {
@@ -71,5 +71,11 @@ describe('Server', () => {
     expect(originAllowed('https://boese.example', 'spiel.onrender.com', [])).toBe(false);
     expect(originAllowed('https://toki-ashy.vercel.app', 'spiel.onrender.com', ['https://toki-ashy.vercel.app'])).toBe(true);
     expect(originAllowed('https://irgendwas.example', 'x', ['*'])).toBe(true);
+    // Toki liefert jedes Spiel unter einer eigenen Unterdomain aus
+    const toki = ['https://*.playtoki.app'];
+    expect(originAllowed('https://blockcraft.playtoki.app', 'spiel.onrender.com', toki)).toBe(true);
+    expect(originAllowed('http://blockcraft.playtoki.app', 'spiel.onrender.com', toki)).toBe(false);
+    expect(originAllowed('https://playtoki.app.boese.example', 'spiel.onrender.com', toki)).toBe(false);
+    expect(originAllowed('https://boeseplaytoki.app', 'spiel.onrender.com', toki)).toBe(false);
   });
 });

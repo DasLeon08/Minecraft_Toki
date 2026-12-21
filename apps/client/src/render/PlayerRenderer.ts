@@ -1,6 +1,10 @@
 import * as THREE from 'three';
-import type { RemotePlayer, World } from '@blockcraft/shared';
+import { getItem, type RemotePlayer, type World } from '@blockcraft/shared';
 import { layoutPixelText, GLYPH_HEIGHT } from '../ui/pixelFont';
+import type { BoxBatch } from './BoxBatch';
+import { drawModel, WANDERER, type Pose } from './creatures';
+import { entityLight, type LightEnv } from './entityLight';
+import type { ItemMesh, ItemModels } from './itemModels';
 
 interface Sample {
   t: number;
@@ -8,22 +12,30 @@ interface Sample {
 }
 
 interface Figure {
-  group: THREE.Group;
-  head: THREE.Mesh;
-  legL: THREE.Mesh;
-  legR: THREE.Mesh;
-  armL: THREE.Mesh;
-  armR: THREE.Mesh;
-  mats: THREE.MeshBasicMaterial[];
   tag: THREE.Sprite;
   samples: Sample[];
   walk: number;
+  swing: number;
+  attack: number;
+  lastAct: number;
+  held: ItemMesh | null;
+  heldId: number;
+  pos: THREE.Vector3;
 }
 
 const INTERP_DELAY = 110; // ms Puffer für flüssige Bewegung
 
-function shade(color: number, f: number): THREE.Color {
-  return new THREE.Color(color).multiplyScalar(f);
+const ARMOR_COLOR: [string, number][] = [
+  ['leder_', 0xa8622f],
+  ['kupfer_', 0xd07a4a],
+  ['eisen_', 0xd0d4dc],
+  ['lumit_', 0x9a5ada],
+];
+export function armorColors(ids: readonly number[] | undefined): number[] {
+  return [0, 1, 2, 3].map((i) => {
+    const key = getItem(ids?.[i] ?? 0)?.key;
+    return ARMOR_COLOR.find(([k]) => key?.includes(k))?.[1] ?? -1;
+  });
 }
 
 /** Namensschild in der eigenen Pixel-Schrift. */
@@ -45,51 +57,22 @@ function nameTag(name: string): THREE.Sprite {
   tex.colorSpace = THREE.NoColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: true, fog: false }));
   sprite.scale.set((c.width / c.height) * 0.32, 0.32, 1);
-  sprite.position.y = 2.15;
   return sprite;
 }
 
-/** Andere Spieler als eigene, blockige Figuren mit Namensschild. */
+/** Andere Spieler als Figuren mit Rüstung, Item in der Hand und Namensschild. */
 export class PlayerRenderer {
   readonly group = new THREE.Group();
   private readonly figures = new Map<number, Figure>();
-  private readonly geo = new THREE.BoxGeometry(1, 1, 1);
+  private readonly base = new THREE.Matrix4();
+  private readonly tmp = new THREE.Matrix4();
+  private readonly light: [number, number, number] = [1, 1, 1];
 
-  constructor(private readonly ownId: () => number | null) {}
-
-  private create(p: RemotePlayer): Figure {
-    const body = new THREE.MeshBasicMaterial({ color: shade(p.color, 1) });
-    const dark = new THREE.MeshBasicMaterial({ color: shade(p.color, 0.62) });
-    const skin = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xe7c09a) });
-    const legs = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x2d3550) });
-    const g = new THREE.Group();
-    const box = (mat: THREE.Material, w: number, h: number, d: number, y: number, pivot = false): THREE.Mesh => {
-      const m = new THREE.Mesh(this.geo, mat);
-      m.scale.set(w, h, d);
-      if (pivot) {
-        // Drehpunkt an der Oberkante (für Arme/Beine)
-        m.geometry = this.geo.clone().translate(0, -0.5, 0);
-      }
-      m.position.y = y;
-      return m;
-    };
-    const head = box(skin, 0.5, 0.5, 0.5, 1.55);
-    const visor = box(dark, 0.52, 0.12, 0.3, 1.6);
-    visor.position.z = -0.12;
-    const torso = box(body, 0.5, 0.7, 0.28, 0.95);
-    const armL = box(dark, 0.2, 0.7, 0.24, 1.3, true);
-    armL.position.x = -0.36;
-    const armR = box(dark, 0.2, 0.7, 0.24, 1.3, true);
-    armR.position.x = 0.36;
-    const legL = box(legs, 0.23, 0.62, 0.26, 0.62, true);
-    legL.position.x = -0.125;
-    const legR = box(legs, 0.23, 0.62, 0.26, 0.62, true);
-    legR.position.x = 0.125;
-    const tag = nameTag(p.name);
-    g.add(head, visor, torso, armL, armR, legL, legR, tag);
-    this.group.add(g);
-    return { group: g, head, legL, legR, armL, armR, mats: [body, dark, skin, legs], tag, samples: [], walk: 0 };
-  }
+  constructor(
+    private readonly ownId: () => number | null,
+    private readonly batch: BoxBatch,
+    private readonly models: ItemModels,
+  ) {}
 
   sync(list: RemotePlayer[]): void {
     const now = performance.now();
@@ -100,24 +83,29 @@ export class PlayerRenderer {
       seen.add(p.id);
       let f = this.figures.get(p.id);
       if (!f) {
-        f = this.create(p);
+        f = { tag: nameTag(p.name), samples: [], walk: 0, swing: 0, attack: 0, lastAct: p.act ?? 0, held: null, heldId: 0, pos: new THREE.Vector3(p.x, p.y, p.z) };
+        this.group.add(f.tag);
         this.figures.set(p.id, f);
       }
       f.samples.push({ t: now, p });
       if (f.samples.length > 20) f.samples.shift();
+      if ((p.act ?? 0) !== f.lastAct) {
+        f.lastAct = p.act ?? 0;
+        f.attack = 1;
+      }
     }
     for (const [id, f] of this.figures) if (!seen.has(id)) this.remove(id, f);
   }
 
   private remove(id: number, f: Figure): void {
-    this.group.remove(f.group);
-    for (const m of f.mats) m.dispose();
+    this.group.remove(f.tag);
+    if (f.held) this.group.remove(f.held);
     (f.tag.material as THREE.SpriteMaterial).map?.dispose();
     f.tag.material.dispose();
     this.figures.delete(id);
   }
 
-  update(world: World, daylight: number): void {
+  update(dt: number, seconds: number, world: World, env: LightEnv): void {
     const t = performance.now() - INTERP_DELAY;
     for (const f of this.figures.values()) {
       const s = f.samples;
@@ -132,37 +120,76 @@ export class PlayerRenderer {
         }
       }
       const k = b.t === a.t ? 1 : Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t)));
-      const x = a.p.x + (b.p.x - a.p.x) * k;
-      const y = a.p.y + (b.p.y - a.p.y) * k;
-      const z = a.p.z + (b.p.z - a.p.z) * k;
-      const speed = Math.hypot(b.p.x - a.p.x, b.p.z - a.p.z) / Math.max(1, (b.t - a.t) / 1000);
-      const prev = f.group.position.clone();
-      f.group.position.set(x, y, z);
-      // Blickrichtung: Körper folgt dem Yaw, Kopf zusätzlich dem Pitch
-      let dy = b.p.yaw - a.p.yaw;
+      const p = b.p;
+      const x = a.p.x + (p.x - a.p.x) * k;
+      const y = a.p.y + (p.y - a.p.y) * k;
+      const z = a.p.z + (p.z - a.p.z) * k;
+      const moved = Math.hypot(x - f.pos.x, z - f.pos.z);
+      f.pos.set(x, y, z);
+      const speed = moved / Math.max(1e-3, dt);
+      f.walk += Math.min(speed, 8) * dt * 2.6;
+      f.swing += (Math.min(1, speed / 4) - f.swing) * Math.min(1, dt * 10);
+      f.attack = Math.max(0, f.attack - dt * 4);
+      let dy = p.yaw - a.p.yaw;
       if (dy > Math.PI) dy -= Math.PI * 2;
       if (dy < -Math.PI) dy += Math.PI * 2;
-      f.group.rotation.y = a.p.yaw + dy * k;
-      f.head.rotation.x = b.p.pitch;
-      const moved = prev.distanceTo(f.group.position);
-      f.walk += moved * 4;
-      const swing = Math.min(1, speed / 4) * Math.sin(f.walk) * 0.7;
-      f.legL.rotation.x = swing;
-      f.legR.rotation.x = -swing;
-      f.armL.rotation.x = -swing;
-      f.armR.rotation.x = swing;
-      // Helligkeit nach Licht an der Position
-      const l = world.getLight(Math.floor(x), Math.floor(y + 1.2), Math.floor(z));
-      const lv = Math.max(((l >> 4) / 15) * daylight, (l & 15) / 15);
-      const bright = 0.18 + 0.82 * Math.pow(lv, 1.2);
-      f.group.children.forEach((c) => {
-        if (c instanceof THREE.Mesh) {
-          const m = c.material as THREE.MeshBasicMaterial;
-          if (!m.userData.base) m.userData.base = m.color.clone();
-          m.color.copy(m.userData.base as THREE.Color).multiplyScalar(bright);
-        }
-      });
+      const pose: Pose = {
+        walk: f.walk,
+        swing: f.swing,
+        headYaw: 0,
+        headPitch: p.pitch,
+        time: seconds,
+        attack: Math.sin(f.attack * Math.PI),
+        swell: 0,
+        sheared: false,
+        grazing: false,
+        variant: 0,
+        sneaking: !!p.sneak,
+        armor: armorColors(p.armor),
+        color: p.color,
+      };
+      this.base.makeRotationY(a.p.yaw + dy * k);
+      if (p.sleeping) this.base.multiply(this.tmp.makeRotationX(-Math.PI / 2));
+      this.base.setPosition(x, y - (p.sneak ? 0.12 : 0), z);
+      entityLight(world, x, y + 1.2, z, env, this.light);
+      drawModel(this.batch, WANDERER, this.base, pose, this.light, 0);
+      f.tag.position.set(x, y + (p.sleeping ? 0.8 : 2.2), z);
+      this.updateHeld(f, p, pose);
     }
+  }
+
+  private updateHeld(f: Figure, p: RemotePlayer, pose: Pose): void {
+    const id = p.held ?? 0;
+    if (id !== f.heldId) {
+      if (f.held) this.group.remove(f.held);
+      f.heldId = id;
+      f.held = null;
+      if (id && getItem(id)) {
+        f.held = this.models.mesh(this.models.get(id));
+        f.held.matrixAutoUpdate = false;
+        this.group.add(f.held);
+      }
+    }
+    if (!f.held) return;
+    const flat = this.models.get(id).flat;
+    // Hand am Ende des rechten Arms
+    const angle = Math.sin(pose.walk) * 0.7 * pose.swing + pose.attack * 1.7;
+    this.tmp.makeRotationX(angle).setPosition(-5.6 / 16, 22 / 16, 0);
+    f.held.matrix.multiplyMatrices(this.base, this.tmp);
+    const grip = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(flat ? -1.1 : 0, flat ? Math.PI / 2 : 0.6, 0));
+    grip.scale(new THREE.Vector3(1, 1, 1).multiplyScalar(flat ? 0.6 : 0.3)).setPosition(0, -10 / 16, -4 / 16);
+    f.held.matrix.multiply(grip);
+    f.held.light = [...this.light];
+  }
+
+  /** Mitspieler auf dem Strahl (für Angriffe). */
+  pick(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, ray: typeof import('@blockcraft/shared').rayBox): { id: number; distance: number } | null {
+    let best: { id: number; distance: number } | null = null;
+    for (const [id, f] of this.figures) {
+      const h = ray(ox, oy, oz, dx, dy, dz, f.pos.x - 0.35, f.pos.y, f.pos.z - 0.35, f.pos.x + 0.35, f.pos.y + 1.85, f.pos.z + 0.35);
+      if (h && h.t <= max && (!best || h.t < best.distance)) best = { id, distance: h.t };
+    }
+    return best;
   }
 
   get count(): number {
@@ -171,6 +198,5 @@ export class PlayerRenderer {
 
   dispose(): void {
     for (const [id, f] of [...this.figures]) this.remove(id, f);
-    this.geo.dispose();
   }
 }

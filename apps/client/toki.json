@@ -1,0 +1,228 @@
+{
+  "title": "Blockcraft",
+  "description": "Build, dig and survive in an endless block world, right in your browser.",
+  "description_de": "Baue, grabe und überlebe in einer unendlichen Blockwelt, direkt im Browser.",
+  "controls": "WASD move, Space jump, Shift sneak, R sprint, left click mine or attack, right click place or use, E inventory, 1-9 hotbar, T chat, Esc pause",
+  "category": "adventure",
+  "engine": "Three.js",
+  "version": "__VERSION__",
+  "update_title": "Creatures, farms and treasure",
+  "notes": [
+    "Animals and dangerous creatures, bow and arrows",
+    "Doors, stairs, beds, fields and breeding",
+    "Villages, dungeons, runes and 25 goals",
+    "New landscapes, weather and clearer textures"
+  ],
+  "cover_image": "bilder/titelbild.png",
+  "screenshots": [
+    "bilder/screenshot-1-landschaft.jpg",
+    "bilder/screenshot-2-basis.jpg",
+    "bilder/screenshot-3-werktisch.jpg",
+    "bilder/screenshot-4-mehrspieler.jpg"
+  ],
+  "multiplayer": false,
+  "max_players": 4,
+  "entry": "index.html",
+  "achievements": [
+    {
+      "id": "holz",
+      "name": "Fresh wood",
+      "name_de": "Frisches Holz",
+      "description": "Chop down a tree.",
+      "description_de": "Fälle einen Baum.",
+      "icon": "🪵"
+    },
+    {
+      "id": "werktisch",
+      "name": "Workshop",
+      "name_de": "Werkstatt",
+      "description": "Craft a workbench.",
+      "description_de": "Stelle einen Werktisch her.",
+      "icon": "🛠️"
+    },
+    {
+      "id": "spitzhacke",
+      "name": "First tool",
+      "name_de": "Erstes Werkzeug",
+      "description": "Craft a pickaxe.",
+      "description_de": "Stelle eine Spitzhacke her.",
+      "icon": "⛏️"
+    },
+    {
+      "id": "stein",
+      "name": "Stone age",
+      "name_de": "Steinzeit",
+      "description": "Craft a stone pickaxe.",
+      "description_de": "Stelle eine Steinspitzhacke her.",
+      "icon": "🪨"
+    },
+    {
+      "id": "licht",
+      "name": "Let there be light",
+      "name_de": "Es werde Licht",
+      "description": "Craft torches.",
+      "description_de": "Stelle Fackeln her.",
+      "icon": "🔦"
+    },
+    {
+      "id": "schmelze",
+      "name": "Hot iron",
+      "name_de": "Heisses Eisen",
+      "description": "Smelt iron ore into an ingot.",
+      "description_de": "Schmelze Eisenerz zu einem Barren.",
+      "icon": "🔥"
+    },
+    {
+      "id": "eisen",
+      "name": "Iron will",
+      "name_de": "Eiserner Wille",
+      "description": "Craft an iron pickaxe.",
+      "description_de": "Stelle eine Eisenspitzhacke her.",
+      "icon": "⚙️"
+    },
+    {
+      "id": "lumit",
+      "name": "Violet sparkle",
+      "name_de": "Violettes Funkeln",
+      "description": "Find lumite.",
+      "description_de": "Finde Lumit.",
+      "icon": "💜"
+    },
+    {
+      "id": "ruestung",
+      "name": "Well armoured",
+      "name_de": "Gut gepanzert",
+      "description": "Wear a full set of armour.",
+      "description_de": "Trage eine volle Rüstung.",
+      "icon": "🛡️"
+    },
+    {
+      "id": "glutglas",
+      "name": "Fire and water",
+      "name_de": "Feuer und Wasser",
+      "description": "Mine ember glass.",
+      "description_de": "Baue Glutglas ab.",
+      "icon": "🌋"
+    },
+    {
+      "id": "bett",
+      "name": "Sweet dreams",
+      "name_de": "Süsse Träume",
+      "description": "Sleep through a night in a bed.",
+      "description_de": "Verschlafe eine Nacht im Bett.",
+      "icon": "🛏️"
+    },
+    {
+      "id": "acker",
+      "name": "Green thumb",
+      "name_de": "Grüner Daumen",
+      "description": "Till a field with a hoe.",
+      "description_de": "Bestelle einen Acker mit der Hacke.",
+      "icon": "🌱"
+    },
+    {
+      "id": "brot",
+      "name": "Freshly baked",
+      "name_de": "Frisch gebacken",
+      "description": "Bake bread.",
+      "description_de": "Stelle Brot her.",
+      "icon": "🍞"
+    },
+    {
+      "id": "zucht",
+      "name": "New arrival",
+      "name_de": "Nachwuchs",
+      "description": "Breed two animals.",
+      "description_de": "Züchte zwei Tiere.",
+      "icon": "🐣"
+    },
+    {
+      "id": "schur",
+      "name": "New haircut",
+      "name_de": "Neuer Schnitt",
+      "description": "Shear a Wollbock.",
+      "description_de": "Schere einen Wollbock.",
+      "icon": "✂️"
+    },
+    {
+      "id": "melken",
+      "name": "Fresh milk",
+      "name_de": "Frische Milch",
+      "description": "Milk a Hornrind.",
+      "description_de": "Melke ein Hornrind.",
+      "icon": "🥛"
+    },
+    {
+      "id": "kampf",
+      "name": "Night watch",
+      "name_de": "Nachtwache",
+      "description": "Defeat a hostile creature.",
+      "description_de": "Besiege eine feindliche Kreatur.",
+      "icon": "⚔️"
+    },
+    {
+      "id": "bogen",
+      "name": "From a distance",
+      "name_de": "Auf Distanz",
+      "description": "Hit a creature with an arrow.",
+      "description_de": "Triff eine Kreatur mit einem Pfeil.",
+      "icon": "🏹"
+    },
+    {
+      "id": "sporling",
+      "name": "Defused",
+      "name_de": "Entschärft",
+      "description": "Defeat a Sporling before it bursts.",
+      "description_de": "Besiege einen Sporling, bevor er platzt.",
+      "icon": "🍄"
+    },
+    {
+      "id": "runen",
+      "name": "Rune scholar",
+      "name_de": "Runenkundig",
+      "description": "Put runes on an item.",
+      "description_de": "Versieh ein Item mit Runen.",
+      "icon": "🔮"
+    },
+    {
+      "id": "dorf",
+      "name": "Good neighbours",
+      "name_de": "Gute Nachbarn",
+      "description": "Find a village.",
+      "description_de": "Finde ein Dorf.",
+      "icon": "🏘️"
+    },
+    {
+      "id": "handel",
+      "name": "Deal!",
+      "name_de": "Handelseinig",
+      "description": "Make a trade.",
+      "description_de": "Schliesse einen Handel ab.",
+      "icon": "🪙"
+    },
+    {
+      "id": "schatz",
+      "name": "Treasure hunter",
+      "name_de": "Schatzsucher",
+      "description": "Open a treasure chest.",
+      "description_de": "Öffne eine Schatztruhe.",
+      "icon": "🧰"
+    },
+    {
+      "id": "hueter",
+      "name": "Rock solid",
+      "name_de": "Fels in der Brandung",
+      "description": "Defeat a stone guardian.",
+      "description_de": "Besiege einen Steinhüter.",
+      "icon": "🗿"
+    },
+    {
+      "id": "lumitruestung",
+      "name": "Master smith",
+      "name_de": "Meisterschmied",
+      "description": "Wear a full set of lumite armour.",
+      "description_de": "Trage eine volle Lumitrüstung.",
+      "icon": "👑"
+    }
+  ]
+}

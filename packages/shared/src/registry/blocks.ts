@@ -1,142 +1,12 @@
 /**
- * Datengetriebene Block-Registry. Numerische IDs sind Laufzeit-IDs
- * (werden so auch gespeichert), String-IDs haben den Namespace `bc:`.
+ * Block-Registry: Grundblöcke (Phase 1 und 2) und Nachschlage-Tabellen.
+ * Typen und `define` liegen in `blockCore.ts`, neuere Blöcke in `blocksExtra.ts`.
  */
 import { NAMESPACE } from '../constants';
-import { textureLayer, type TextureName } from './textures';
+import { define, defs, MAX_BLOCK_ID, RenderLayer, Shape, type BlockDef } from './blockCore';
 
-export enum RenderLayer {
-  None = 0,
-  Opaque = 1,
-  Cutout = 2,
-  Translucent = 3,
-}
-
-export enum Shape {
-  None = 0,
-  Cube = 1,
-  /** Zwei gekreuzte Flächen (Pflanzen). */
-  Cross = 2,
-  /** Dünner Stab (Fackel). */
-  Torch = 3,
-}
-
-/** Flächenreihenfolge: +X, -X, +Y, -Y, +Z, -Z. */
-export const FACE_PX = 0;
-export const FACE_NX = 1;
-export const FACE_PY = 2;
-export const FACE_NY = 3;
-export const FACE_PZ = 4;
-export const FACE_NZ = 5;
-
-export type ToolType = 'none' | 'spitzhacke' | 'schaufel' | 'axt';
-
-export interface BlockDef {
-  id: number;
-  key: string;
-  /** Anzeigename (Deutsch). */
-  name: string;
-  shape: Shape;
-  layer: RenderLayer;
-  /** Hat eine Kollisionsbox. */
-  solid: boolean;
-  /** Voller, lichtundurchlässiger Würfel (verdeckt Nachbarflächen, blockiert Licht). */
-  opaque: boolean;
-  /** Zusätzliche Lichtabschwächung beim Durchgang (0 = keine). */
-  lightFilter: number;
-  /** Eigenes Licht (0–15). */
-  lightEmission: number;
-  /** Flächen zwischen zwei gleichen Blöcken weglassen (Laub, Glas, Wasser). */
-  cullSame: boolean;
-  /** Kann ohne Abbauen überschrieben werden (Luft, Wasser, Gras). */
-  replaceable: boolean;
-  /** Mit Fadenkreuz anvisierbar. */
-  selectable: boolean;
-  liquid: boolean;
-  /** Härte (Abbauzeit-Basis); 0 = sofort, −1 = unzerstörbar. */
-  hardness: number;
-  /** Bevorzugtes Werkzeug (schneller). */
-  tool: ToolType;
-  /** Mindeststufe des passenden Werkzeugs, damit der Block etwas droppt (−1 = keine Anforderung). */
-  harvestTier: number;
-  /** Wasser-Stufe: 0 = Quelle, 1–7 = fliessend, 8 = fallend, −1 = kein Wasser. */
-  waterLevel: number;
-  /** Öffnet bei Rechtsklick ein Fenster. */
-  interactive: boolean;
-  /** Textur-Layer pro Fläche (+X, -X, +Y, -Y, +Z, -Z). */
-  faces: [number, number, number, number, number, number];
-  /** Im Creative-Katalog sichtbar. */
-  inCatalog: boolean;
-  /** Farbe für Partikel/Karten (RGB). */
-  mapColor: number;
-}
-
-interface BlockInput {
-  key: string;
-  name: string;
-  shape?: Shape;
-  layer?: RenderLayer;
-  solid?: boolean;
-  opaque?: boolean;
-  lightFilter?: number;
-  lightEmission?: number;
-  cullSame?: boolean;
-  replaceable?: boolean;
-  selectable?: boolean;
-  liquid?: boolean;
-  hardness?: number;
-  tool?: ToolType;
-  harvestTier?: number;
-  waterLevel?: number;
-  interactive?: boolean;
-  /** Eigene Textur für die Seiten ±Z (Vorder-/Rückseite), sonst `side`. */
-  front?: TextureName;
-  /** Eine Textur für alle Flächen … */
-  all?: TextureName;
-  /** … oder getrennt für oben / unten / Seiten. */
-  top?: TextureName;
-  bottom?: TextureName;
-  side?: TextureName;
-  inCatalog?: boolean;
-  mapColor?: number;
-}
-
-const defs: BlockDef[] = [];
-
-function define(id: number, input: BlockInput): number {
-  if (defs[id]) throw new Error(`Block-ID ${id} doppelt vergeben`);
-  const shape = input.shape ?? Shape.Cube;
-  const all = input.all;
-  const top = textureLayer((input.top ?? all ?? 'stein') as TextureName);
-  const bottom = textureLayer((input.bottom ?? all ?? input.top ?? 'stein') as TextureName);
-  const side = textureLayer((input.side ?? all ?? 'stein') as TextureName);
-  const front = input.front ? textureLayer(input.front) : side;
-  const layer = input.layer ?? (shape === Shape.None ? RenderLayer.None : RenderLayer.Opaque);
-  defs[id] = {
-    id,
-    key: `${NAMESPACE}:${input.key}`,
-    name: input.name,
-    shape,
-    layer,
-    solid: input.solid ?? shape === Shape.Cube,
-    opaque: input.opaque ?? (shape === Shape.Cube && layer === RenderLayer.Opaque),
-    lightFilter: input.lightFilter ?? 0,
-    lightEmission: input.lightEmission ?? 0,
-    cullSame: input.cullSame ?? false,
-    replaceable: input.replaceable ?? false,
-    selectable: input.selectable ?? shape !== Shape.None,
-    liquid: input.liquid ?? false,
-    hardness: input.hardness ?? 1,
-    tool: input.tool ?? 'none',
-    harvestTier: input.harvestTier ?? -1,
-    waterLevel: input.waterLevel ?? -1,
-    interactive: input.interactive ?? false,
-    faces: [front, front, top, bottom, front, front],
-    inCatalog: input.inCatalog ?? shape !== Shape.None,
-    mapColor: input.mapColor ?? 0x888888,
-  };
-  return id;
-}
+export * from './blockCore';
+export * from './blocksExtra';
 
 export const AIR = define(0, {
   key: 'luft',
@@ -158,10 +28,11 @@ export const GRASS = define(3, {
   side: 'gras_seite',
   hardness: 0.6,
   tool: 'schaufel',
+  randomTicks: true, tint: 1,
   mapColor: 0x5fae3f,
 });
-export const SAND = define(4, { key: 'sand', name: 'Sand', all: 'sand', hardness: 0.5, tool: 'schaufel', mapColor: 0xe6cf8a });
-export const GRAVEL = define(5, { key: 'kies', name: 'Kies', all: 'kies', hardness: 0.6, tool: 'schaufel', mapColor: 0x8f8580 });
+export const SAND = define(4, { key: 'sand', name: 'Sand', all: 'sand', hardness: 0.5, tool: 'schaufel', gravity: true, mapColor: 0xe6cf8a });
+export const GRAVEL = define(5, { key: 'kies', name: 'Kies', all: 'kies', hardness: 0.6, tool: 'schaufel', gravity: true, mapColor: 0x8f8580 });
 export const SANDSTONE = define(6, {
   key: 'sandstein',
   name: 'Sandstein',
@@ -191,6 +62,7 @@ export const OAK_LEAVES = define(9, {
   lightFilter: 1,
   cullSame: true,
   hardness: 0.2,
+  tint: 2, randomTicks: true,
   mapColor: 0x3f8a2e,
 });
 export const OAK_PLANKS = define(10, { key: 'eichenbretter', name: 'Eichenbretter', all: 'eiche_bretter', hardness: 2, tool: 'axt', mapColor: 0xb0814d });
@@ -212,6 +84,7 @@ export const BIRCH_LEAVES = define(12, {
   lightFilter: 1,
   cullSame: true,
   hardness: 0.2,
+  tint: 2, randomTicks: true,
   mapColor: 0x7fb04a,
 });
 export const WATER = define(13, {
@@ -238,6 +111,7 @@ export const CACTUS = define(16, {
   top: 'kaktus_oben',
   side: 'kaktus_seite',
   hardness: 0.4,
+  randomTicks: true,
   mapColor: 0x3d8f3a,
 });
 export const GLASS = define(17, {
@@ -262,6 +136,7 @@ export const TALL_GRASS = define(20, {
   opaque: false,
   replaceable: true,
   hardness: 0,
+  tint: 1,
   mapColor: 0x5fae3f,
 });
 export const SUNCUP = define(21, {
@@ -315,6 +190,7 @@ export const SNOWY_GRASS = define(26, {
   side: 'schnee_seite',
   hardness: 0.6,
   tool: 'schaufel',
+  
   mapColor: 0xe8eef5,
 });
 export const CLAY = define(27, { key: 'lehm', name: 'Lehm', all: 'lehm', hardness: 0.6, tool: 'schaufel', mapColor: 0xa7a9b8 });
@@ -410,6 +286,7 @@ export const SPRUCE_LEAVES = define(37, {
   lightFilter: 1,
   cullSame: true,
   hardness: 0.2,
+  tint: 2, randomTicks: true,
   mapColor: 0x2b5a35,
 });
 export const SPRUCE_PLANKS = define(38, { key: 'fichtenbretter', name: 'Fichtenbretter', all: 'fichte_bretter', hardness: 2, tool: 'axt', mapColor: 0x6e4d2f });
@@ -422,6 +299,7 @@ export const SWAMP_LEAVES = define(39, {
   lightFilter: 1,
   cullSame: true,
   hardness: 0.2,
+  tint: 2, randomTicks: true,
   mapColor: 0x4b6a2a,
 });
 
@@ -448,31 +326,46 @@ for (let level = 1; level <= 8; level++) {
 }
 export const WATER_FALLING = WATER_FLOW[8];
 
-export const BLOCK_COUNT = defs.length;
+/** Alle Blockdefinitionen nach ID (mit Lücken – zum Durchlaufen `ALL_BLOCKS` nehmen). */
+export const BLOCKS: readonly (BlockDef | undefined)[] = defs;
+export const ALL_BLOCKS: readonly BlockDef[] = defs.filter((d) => d !== undefined);
 
-/** Alle Blockdefinitionen nach ID. */
-export const BLOCKS: readonly BlockDef[] = defs;
+export function isValidBlock(id: number): boolean {
+  return Number.isInteger(id) && id >= 0 && defs[id] !== undefined;
+}
 
 export function getBlock(id: number): BlockDef {
   return defs[id] ?? defs[AIR];
 }
 
-const BY_KEY = new Map(defs.map((d) => [d.key, d]));
+const BY_KEY = new Map(ALL_BLOCKS.map((d) => [d.key, d]));
 export function getBlockByKey(key: string): BlockDef | undefined {
   return BY_KEY.get(key.includes(':') ? key : `${NAMESPACE}:${key}`);
 }
 
 // Schnelle Lookup-Tabellen (für Mesher, Licht und Physik in heissen Schleifen).
-export const IS_OPAQUE = new Uint8Array(256);
-export const IS_SOLID = new Uint8Array(256);
-export const LIGHT_FILTER = new Uint8Array(256);
-export const LIGHT_EMISSION = new Uint8Array(256);
-export const SHAPE = new Uint8Array(256);
-export const LAYER = new Uint8Array(256);
-export const CULL_SAME = new Uint8Array(256);
+export const IS_OPAQUE = new Uint8Array(MAX_BLOCK_ID);
+export const IS_SOLID = new Uint8Array(MAX_BLOCK_ID);
+export const LIGHT_FILTER = new Uint8Array(MAX_BLOCK_ID);
+export const LIGHT_EMISSION = new Uint8Array(MAX_BLOCK_ID);
+export const SHAPE = new Uint8Array(MAX_BLOCK_ID);
+export const LAYER = new Uint8Array(MAX_BLOCK_ID);
+export const CULL_SAME = new Uint8Array(MAX_BLOCK_ID);
 /** Wasser-Stufe je Block (255 = kein Wasser). */
-export const WATER_LEVEL = new Uint8Array(256).fill(255);
-for (const d of defs) {
+export const WATER_LEVEL = new Uint8Array(MAX_BLOCK_ID).fill(255);
+/** Lava-Stufe je Block (255 = keine Lava). */
+export const LAVA_LEVEL = new Uint8Array(MAX_BLOCK_ID).fill(255);
+/** Höhe der Flüssigkeitsoberfläche in 1/16 (0 = keine Flüssigkeit). */
+export const FLUID_HEIGHT = new Uint8Array(MAX_BLOCK_ID);
+/** 0 = keine Flüssigkeit, 1 = Wasser, 2 = Lava. */
+export const FLUID_KIND = new Uint8Array(MAX_BLOCK_ID);
+export const TINT = new Uint8Array(MAX_BLOCK_ID);
+export const RANDOM_TICKS = new Uint8Array(MAX_BLOCK_ID);
+export const GRAVITY = new Uint8Array(MAX_BLOCK_ID);
+export const CLIMBABLE = new Uint8Array(MAX_BLOCK_ID);
+const WATER_HEIGHT = [14, 13, 11, 10, 8, 7, 5, 4, 14];
+const LAVA_HEIGHT = [14, 11, 8, 4, 0, 0, 0, 0, 14];
+for (const d of ALL_BLOCKS) {
   IS_OPAQUE[d.id] = d.opaque ? 1 : 0;
   IS_SOLID[d.id] = d.solid ? 1 : 0;
   LIGHT_FILTER[d.id] = d.opaque ? 15 : d.lightFilter;
@@ -480,14 +373,36 @@ for (const d of defs) {
   SHAPE[d.id] = d.shape;
   LAYER[d.id] = d.layer;
   CULL_SAME[d.id] = d.cullSame ? 1 : 0;
-  if (d.waterLevel >= 0) WATER_LEVEL[d.id] = d.waterLevel;
+  if (d.waterLevel >= 0) {
+    WATER_LEVEL[d.id] = d.waterLevel;
+    FLUID_KIND[d.id] = 1;
+    FLUID_HEIGHT[d.id] = WATER_HEIGHT[d.waterLevel];
+  }
+  if (d.lavaLevel >= 0) {
+    LAVA_LEVEL[d.id] = d.lavaLevel;
+    FLUID_KIND[d.id] = 2;
+    FLUID_HEIGHT[d.id] = LAVA_HEIGHT[d.lavaLevel];
+  }
+  TINT[d.id] = d.tint;
+  RANDOM_TICKS[d.id] = d.randomTicks ? 1 : 0;
+  GRAVITY[d.id] = d.gravity ? 1 : 0;
+  CLIMBABLE[d.id] = d.climbable ? 1 : 0;
 }
 
 export function isWater(id: number): boolean {
-  return WATER_LEVEL[id] !== 255;
+  return FLUID_KIND[id] === 1;
+}
+
+export function isLava(id: number): boolean {
+  return FLUID_KIND[id] === 2;
+}
+
+/** Block-ID des Items, das zu einem Blockzustand gehört (z. B. offene Tür → Tür). */
+export function blockItem(id: number): number {
+  return defs[id]?.item ?? id;
 }
 
 /** Blöcke, die im Creative-Katalog und in der Standard-Hotbar auftauchen. */
-export const CATALOG_BLOCKS: number[] = defs.filter((d) => d.inCatalog).map((d) => d.id);
+export const CATALOG_BLOCKS: number[] = ALL_BLOCKS.filter((d) => d.inCatalog).map((d) => d.id);
 
 export const DEFAULT_HOTBAR: number[] = [GRASS, DIRT, STONE, COBBLESTONE, OAK_LOG, OAK_PLANKS, GLASS, BRICKS, LIGHT_CRYSTAL];

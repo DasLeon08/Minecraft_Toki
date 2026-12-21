@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { GAME_NAME, GAME_VERSION, MAX_AIR, type GameMode } from '@blockcraft/shared';
+import { DIFFICULTY_NAMES, GAME_NAME, GAME_VERSION, MAX_AIR, type Difficulty, type GameMode } from '@blockcraft/shared';
 import { benchMode, env } from '../config/env';
 import { ACTION_LABELS, conflicts, keybindings, keyLabel, resetBindings, setBinding, type Action } from '../input/keybindings';
 import { settings, updateSettings, DEFAULT_SETTINGS } from '../settings';
@@ -23,11 +23,18 @@ import {
   worldSizes,
 } from './controller';
 import { hudIcon } from './icons';
+import { GoalsScreen, GoalToast } from './Goals';
 import { PixelText } from './PixelText';
 import { Hotbar, InventoryScreen } from './Inventory';
 import {
+  aiming,
+  attackCharge,
+  burning,
   chatLog,
   deathMessage,
+  hurtAt,
+  sleepInfo,
+  worldRules,
   mpStatus,
   roomInfo,
   tabHeld,
@@ -38,10 +45,13 @@ import {
   loadingText,
   notice,
   playerState,
+  invitedCode,
   pointerLocked,
   screen,
   settingsReturn,
   showDebug,
+  showNotice,
+  suggestedName,
   underwater,
 } from './state';
 
@@ -71,6 +81,36 @@ function Button(props: { onClick?: () => void; disabled?: boolean; children: pre
   );
 }
 
+/** Vollbild umschalten; dort lässt sich in Chrome/Edge auch Strg+W abfangen. */
+function FullscreenButton() {
+  const [on, setOn] = useState(!!document.fullscreenElement);
+  useEffect(() => {
+    const f = (): void => setOn(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', f);
+    return () => document.removeEventListener('fullscreenchange', f);
+  }, []);
+  if (!document.fullscreenEnabled) return null;
+  return (
+    <Button
+      onClick={() => {
+        if (document.fullscreenElement) {
+          void document.exitFullscreen();
+          return;
+        }
+        document.documentElement
+          .requestFullscreen()
+          .then(() => (navigator as { keyboard?: { lock?: (k: string[]) => Promise<void> } }).keyboard?.lock?.(['KeyW', 'KeyQ', 'KeyS', 'KeyD']))
+          .catch(() => showNotice('Vollbild ist auf dieser Seite nicht erlaubt.'));
+      }}
+    >
+      {on ? 'Vollbild beenden' : 'Vollbild'}
+    </Button>
+  );
+}
+
+/** Nur Touch, keine Maus: Das Spiel lässt sich dort nicht steuern. */
+const touchOnly = (): boolean => matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+
 function MainMenu() {
   return (
     <div class="screen menu">
@@ -98,7 +138,9 @@ function MainMenu() {
         >
           Einstellungen
         </Button>
+        <FullscreenButton />
       </div>
+      {touchOnly() && <p class="hint">Dieses Spiel braucht Maus und Tastatur – am besten am Computer spielen.</p>}
       <footer class="footer">
         {GAME_NAME} {GAME_VERSION} · eigenständiges Projekt
       </footer>
@@ -214,13 +256,16 @@ function CreateWorld() {
   const [name, setName] = useState('Neue Welt');
   const [seed, setSeed] = useState(env.VITE_DEFAULT_SEED);
   const [mode, setMode] = useState<GameMode>('survival');
+  const [difficulty, setDifficulty] = useState<Difficulty>(2);
+  const [blastBlocks, setBlast] = useState(true);
+  const [keepInventory, setKeep] = useState(false);
   return (
     <div class="screen panel-screen">
       <form
         class="panel"
         onSubmit={(e) => {
           e.preventDefault();
-          void createWorld(name, seed, mode);
+          void createWorld(name, seed, mode, { difficulty, blastBlocks, keepInventory });
         }}
       >
         <Title text="Neue Welt erstellen" />
@@ -241,6 +286,22 @@ function CreateWorld() {
             <input type="radio" name="mode" checked={mode === 'creative'} onChange={() => setMode('creative')} /> Kreativ
           </label>
         </fieldset>
+        <fieldset class="modes">
+          <legend>Schwierigkeit</legend>
+          {DIFFICULTY_NAMES.map((n, i) => (
+            <label class="radio" key={n}>
+              <input type="radio" name="difficulty" checked={difficulty === i} onChange={() => setDifficulty(i as Difficulty)} /> {n}
+            </label>
+          ))}
+        </fieldset>
+        <label class="check">
+          <input type="checkbox" checked={blastBlocks} onChange={(e) => setBlast((e.target as HTMLInputElement).checked)} />
+          Explosionen zerstören Blöcke
+        </label>
+        <label class="check">
+          <input type="checkbox" checked={keepInventory} onChange={(e) => setKeep((e.target as HTMLInputElement).checked)} />
+          Inventar bleibt beim Tod erhalten
+        </label>
         <div class="row">
           <button class="btn primary" type="submit">
             <PixelText text="Welt erstellen" px={2} />
@@ -303,6 +364,7 @@ function SettingsScreen() {
           format={(v) => `${v} %`}
           onChange={(v) => updateSettings({ renderScale: v / 100 })}
         />
+        <Slider label="Helligkeit" value={s.brightness} min={0} max={100} step={5} format={(v) => (v === 0 ? 'düster' : v === 100 ? 'hell' : `${v} %`)} onChange={(v) => updateSettings({ brightness: v })} />
         <Slider label="Lautstärke gesamt" value={s.volumeMaster} min={0} max={100} step={5} format={(v) => `${v} %`} onChange={(v) => updateSettings({ volumeMaster: v })} />
         <Slider label="Effekte" value={s.volumeEffects} min={0} max={100} step={5} format={(v) => `${v} %`} onChange={(v) => updateSettings({ volumeEffects: v })} />
         <Slider label="Musik" value={s.volumeMusic} min={0} max={100} step={5} format={(v) => `${v} %`} onChange={(v) => updateSettings({ volumeMusic: v })} />
@@ -336,7 +398,7 @@ function SettingsScreen() {
           />
           Debug-Anzeige (F3) beim Start einblenden
         </label>
-        <p class="hint">Maus: Linksklick abbauen (halten) · Rechtsklick platzieren, benutzen oder essen (halten) · Mittelklick Block wählen · 1–9/Mausrad Hotbar · Esc Pause</p>
+        <p class="hint">Maus: Linksklick abbauen (halten) oder angreifen · Rechtsklick platzieren, benutzen, essen oder Bogen spannen (halten) · Mittelklick Block wählen · 1–9/Mausrad Hotbar · G Ziele · Esc Pause</p>
         <div class="row">
           <Button onClick={() => (screen.value = 'keys')}>Tastenbelegung …</Button>
           <Button onClick={() => updateSettings({ ...DEFAULT_SETTINGS })}>Zurücksetzen</Button>
@@ -395,7 +457,7 @@ function DebugOverlay() {
 function Stats() {
   const ps = playerState.value;
   if (!ps || ps.mode === 'creative') return null;
-  const row = (value: number, full: 'heart' | 'food' | 'armor', half: 'heartHalf' | null, empty: 'heartEmpty' | 'foodEmpty' | 'armorEmpty', reverse = false) => {
+  const row = (value: number, full: 'heart' | 'heartRegen' | 'food' | 'armor', half: 'heartHalf' | null, empty: 'heartEmpty' | 'foodEmpty' | 'armorEmpty', reverse = false) => {
     const icons = Array.from({ length: 10 }, (_, i) => {
       const v = value - i * 2;
       const name = v >= 2 ? full : v >= 1 && half ? half : v >= 1 ? full : empty;
@@ -408,7 +470,7 @@ function Stats() {
     <div class="stats">
       <div class="stats-left">
         {ps.armorPoints > 0 && row(ps.armorPoints, 'armor', null, 'armorEmpty')}
-        {row(Math.ceil(ps.health), 'heart', 'heartHalf', 'heartEmpty')}
+        {row(Math.ceil(ps.health), ps.regen ? 'heartRegen' : 'heart', 'heartHalf', 'heartEmpty')}
       </div>
       <div class="stats-right">
         {ps.air < MAX_AIR && (
@@ -424,13 +486,64 @@ function Stats() {
   );
 }
 
+/** Erfahrungsleiste mit Stufe über der Hotbar. */
+function XpBar() {
+  const ps = playerState.value;
+  if (!ps || ps.mode === 'creative') return null;
+  return (
+    <div class="xp">
+      <div class="xp-bar">
+        <div style={{ width: `${Math.round(ps.xp * 100)}%` }} />
+      </div>
+      {ps.level > 0 && (
+        <span class="xp-level">
+          <PixelText text={String(ps.level)} px={2} />
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Kurzer roter Rand nach einem Treffer. */
+function HurtFlash() {
+  const at = hurtAt.value;
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!at) return;
+    const t = setTimeout(() => tick((n) => n + 1), 260);
+    return () => clearTimeout(t);
+  }, [at]);
+  return at && performance.now() - at < 240 ? <div class="hurt-flash" key={at} /> : null;
+}
+
+function SleepOverlay() {
+  if (!playerState.value?.sleeping) return null;
+  const s = sleepInfo.value;
+  return (
+    <div class="sleep">
+      <p>{s && s.total > 1 ? `${s.sleeping} von ${s.total} schlafen …` : 'Gute Nacht …'}</p>
+      <Button onClick={() => currentGame()?.wake()}>Aufstehen</Button>
+    </div>
+  );
+}
+
 function Hud() {
   const playing = screen.value === 'playing';
   const ps = playerState.value;
+  const charge = attackCharge.value;
   return (
     <div class="hud">
       {underwater.value && <div class="underwater" />}
-      {playing && <div class="crosshair" />}
+      {burning.value && ps?.mode === 'survival' && <div class="burning" />}
+      <HurtFlash />
+      {playing && !ps?.sleeping && <div class={`crosshair ${aiming.value ? 'aim' : ''}`} />}
+      {playing && charge < 1 && (
+        <div class="charge">
+          <div style={{ width: `${Math.round(charge * 100)}%` }} />
+        </div>
+      )}
+      <SleepOverlay />
+      <GoalToast />
       {playing && eatProgress.value > 0 && (
         <div class="eat-bar">
           <div style={{ width: `${Math.round(eatProgress.value * 100)}%` }} />
@@ -438,6 +551,7 @@ function Hud() {
       )}
       {ps && ps.health < 6 && ps.mode === 'survival' && <div class="low-health" />}
       <Stats />
+      <XpBar />
       <Hotbar />
       {roomInfo.value && screen.value !== 'chat' && <ChatLines all={false} />}
       <PlayerList />
@@ -476,6 +590,21 @@ function RoomPanel() {
   );
 }
 
+/** Welt-Einstellungen im Pausemenü (im Mehrspieler nur für den Gastgeber). */
+function RulesPanel() {
+  const r = worldRules.value!;
+  const set = (patch: Partial<typeof r>): void => currentGame()?.setRules(patch);
+  const next = ((r.difficulty + 1) % 4) as Difficulty;
+  return (
+    <>
+      <Button onClick={() => set({ difficulty: next })}>{`Schwierigkeit: ${DIFFICULTY_NAMES[r.difficulty]}`}</Button>
+      <Button onClick={() => set({ blastBlocks: !r.blastBlocks })}>{`Explosionsschäden: ${r.blastBlocks ? 'an' : 'aus'}`}</Button>
+      <Button onClick={() => set({ keepInventory: !r.keepInventory })}>{`Inventar bei Tod: ${r.keepInventory ? 'bleibt' : 'fällt'}`}</Button>
+      {roomInfo.value && <Button onClick={() => set({ pvp: !r.pvp })}>{`Spieler gegen Spieler: ${r.pvp ? 'an' : 'aus'}`}</Button>}
+    </>
+  );
+}
+
 function PauseMenu() {
   const r = roomInfo.value;
   const canSwitchMode = !r || r.host;
@@ -496,6 +625,9 @@ function PauseMenu() {
           >
             Einstellungen
           </Button>
+          <FullscreenButton />
+          <Button onClick={() => (screen.value = 'goals')}>{`Ziele (${playerState.value?.goals.length ?? 0})`}</Button>
+          {canSwitchMode && worldRules.value && <RulesPanel />}
           {canSwitchMode && (
             <Button
               onClick={() => {
@@ -514,8 +646,8 @@ function PauseMenu() {
 }
 
 function MultiplayerScreen() {
-  const [name, setName] = useState(savedPlayerName());
-  const [code, setCode] = useState('');
+  const [name, setName] = useState(savedPlayerName() || suggestedName.value);
+  const [code, setCode] = useState(invitedCode.value);
   const [worldId, setWorldId] = useState(worlds.value[0]?.id ?? '');
   const list = worlds.value;
   const status = mpStatus.value;
@@ -745,6 +877,7 @@ export function App() {
     s === 'inventory' ||
     s === 'dead' ||
     s === 'chat' ||
+    s === 'goals' ||
     ((s === 'settings' || s === 'keys') && settingsReturn.value === 'paused');
   return (
     <div class={`app ${inGame ? 'in-game' : ''}`}>
@@ -760,6 +893,7 @@ export function App() {
       {s === 'paused' && <PauseMenu />}
       {s === 'inventory' && <InventoryScreen />}
       {s === 'dead' && <DeathScreen />}
+      {s === 'goals' && <GoalsScreen />}
       {s === 'keys' && <KeysScreen />}
       {s === 'multiplayer' && <MultiplayerScreen />}
       {s === 'chat' && <ChatInput />}

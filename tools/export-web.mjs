@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'apps', 'client', 'dist');
 /** Nur diese Einträge gehören zum Web-Export im Hauptordner. */
-export const EXPORT_ENTRIES = ['index.html', 'assets', 'sw.js', 'favicon.svg'];
+export const EXPORT_ENTRIES = ['index.html', 'assets', 'bilder', 'sw.js', 'favicon.svg', 'toki.json'];
 
 if (!existsSync(join(DIST, 'index.html'))) {
   console.error('Kein Build gefunden – zuerst `pnpm --filter @blockcraft/client build` ausführen.');

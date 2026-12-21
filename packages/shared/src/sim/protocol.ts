@@ -6,13 +6,37 @@ import type { ItemEntitySnapshot } from '../entity/ItemEntity';
 import type { Slot, WindowKind } from './inventory';
 import type { GameMode, PlayerSnapshot } from './PlayerState';
 import type { LobbyClientMessage, LobbyServerEvent } from '../net/rooms';
+import type { MobSnapshot } from '../mobs/registry';
+import type { ObjectSnapshot } from '../entity/objects';
+import type { PlaceHit } from './placement';
+import type { WorldRules } from './rules';
+import type { RuneOffer } from './runes';
+import type { TradeView } from '../mobs/trades';
 
 export type ClientMessage =
   /** Direktes Setzen (Kreativ/Tests). */
   | { t: 'setBlock'; seq: number; x: number; y: number; z: number; id: number }
   | { t: 'startBreak'; x: number; y: number; z: number }
   | { t: 'breakBlock'; seq: number; x: number; y: number; z: number }
-  | { t: 'placeBlock'; seq: number; x: number; y: number; z: number; id: number }
+  /** Zelle (x, y, z) mit dem Block-Item `id`; `hit` und `yaw` bestimmen die Ausrichtung. */
+  | { t: 'placeBlock'; seq: number; x: number; y: number; z: number; id: number; hit?: PlaceHit; yaw?: number }
+  /** Item aus der Hand auf einen Block anwenden (Hacke, Eimer, Kompost, Feuerstahl …). */
+  | { t: 'useItem'; hit: PlaceHit }
+  | { t: 'attack'; mob: number }
+  | { t: 'attackPlayer'; player: number }
+  /** Rechtsklick auf eine Kreatur (füttern, scheren, melken, handeln). */
+  | { t: 'useMob'; mob: number }
+  | { t: 'drawBow' }
+  | { t: 'releaseBow'; cancel?: boolean }
+  | { t: 'throwItem' }
+  | { t: 'wake' }
+  | { t: 'runeChoose'; index: number }
+  | { t: 'trade'; index: number }
+  /** Rezept aus dem Rezeptbuch ins Raster legen. */
+  | { t: 'recipe'; index: number; all: boolean }
+  /** Doppelklick: gleiche Items am Mauszeiger sammeln. */
+  | { t: 'windowCollect' }
+  | { t: 'setRules'; rules: Partial<WorldRules> }
   | { t: 'useBlock'; x: number; y: number; z: number }
   | { t: 'openInventory' }
   | { t: 'closeWindow' }
@@ -39,6 +63,10 @@ export type ClientMessage =
       jumped: boolean;
       /** Fallhöhe beim Aufkommen in diesem Tick (0 = nicht gelandet). */
       landedFrom: number;
+      onGround?: boolean;
+      sneaking?: boolean;
+      inLava?: boolean;
+      onLadder?: boolean;
     };
 
 export interface WindowSnapshot {
@@ -48,9 +76,51 @@ export interface WindowSnapshot {
   burn?: number;
   burnMax?: number;
   cook?: number;
+  /** Runentisch: drei Angebote und Zahl der Bücherregale. */
+  offers?: (RuneOffer | null)[];
+  shelves?: number;
+  /** Amboss: Preis in Stufen. */
+  anvilCost?: number;
+  /** Siedler: Name und Handelsangebote. */
+  trades?: TradeView[];
+  title?: string;
 }
 
-export type SoundName = 'break' | 'place' | 'hurt' | 'eat' | 'pickup' | 'toolBreak' | 'splash' | 'open' | 'death';
+export type SoundName =
+  | 'break'
+  | 'place'
+  | 'hurt'
+  | 'eat'
+  | 'pickup'
+  | 'toolBreak'
+  | 'splash'
+  | 'open'
+  | 'death'
+  | 'door'
+  | 'hoe'
+  | 'bucket'
+  | 'bow'
+  | 'hit'
+  | 'arrowHit'
+  | 'explosion'
+  | 'fuse'
+  | 'fizz'
+  | 'xp'
+  | 'levelUp'
+  | 'rune'
+  | 'anvil'
+  | 'shear'
+  | 'thunder'
+  | 'trade'
+  | 'mobIdle'
+  | 'mobHurt'
+  | 'mobDeath'
+  | 'burst'
+  | 'stomp';
+
+export type ParticleKind = 'break' | 'hit' | 'crit' | 'smoke' | 'spores' | 'heart' | 'splash' | 'flame' | 'crumble' | 'rune' | 'land' | 'growth' | 'explosion';
+
+export type WeatherKind = 0 | 1 | 2;
 
 export type ServerEvent =
   | { t: 'blockChanged'; x: number; y: number; z: number; id: number }
@@ -59,7 +129,22 @@ export type ServerEvent =
   | { t: 'player'; state: PlayerSnapshot }
   | { t: 'window'; window: WindowSnapshot | null }
   | { t: 'items'; list: ItemEntitySnapshot[] }
-  | { t: 'sound'; name: SoundName; x: number; y: number; z: number; block?: number }
+  | { t: 'mobs'; list: MobSnapshot[] }
+  | { t: 'objects'; list: ObjectSnapshot[] }
+  /** Schub auf den eigenen Spieler (Rückstoss, Explosion). */
+  | { t: 'push'; vx: number; vy: number; vz: number }
+  /** Eigener Spieler wurde getroffen; `yaw` = Richtung zur Quelle (für das Kamera-Wackeln). */
+  | { t: 'hurt'; yaw: number }
+  | { t: 'particles'; kind: ParticleKind; x: number; y: number; z: number; count: number; block?: number }
+  | { t: 'explosion'; x: number; y: number; z: number; power: number }
+  /** Wetter: 0 = klar, 1 = Regen, 2 = Gewitter. */
+  | { t: 'weather'; kind: WeatherKind }
+  | { t: 'rules'; rules: WorldRules }
+  | { t: 'sleep'; sleeping: number; total: number }
+  | { t: 'notice'; text: string }
+  | { t: 'goal'; id: string }
+  /** `mob` = Kreaturentyp für artspezifische Laute. */
+  | { t: 'sound'; name: SoundName; x: number; y: number; z: number; block?: number; mob?: number }
   | { t: 'teleport'; x: number; y: number; z: number }
   | { t: 'death'; message: string };
 

@@ -1,0 +1,288 @@
+/** Was Spieler mit Blöcken tun: abbauen, platzieren, benutzen, Items auf Blöcke anwenden. */
+import { REACH_CREATIVE, REACH_SURVIVAL, WORLD_HEIGHT } from '../constants';
+import {
+  AIR,
+  BLAST_BARREL,
+  DAISY,
+  defs,
+  DIRT,
+  EMBER_GLASS,
+  EMBER_POPPY,
+  FARMLAND,
+  FERN,
+  FLUID_KIND,
+  getBlock,
+  GRASS,
+  isValidBlock,
+  isWater,
+  LAVA,
+  LAVA_LEVEL,
+  PATH,
+  STAR_FLOWER,
+  SUNCUP,
+  TALL_GRASS,
+  WATER,
+  WATER_LEVEL,
+} from '../registry/blocks';
+import { COMPOST, FIRE_STEEL, getItem, LAVA_BUCKET, WATER_BUCKET } from '../registry/items';
+import { blockDrops, blockXp, breakTicks, canHarvest } from '../registry/mining';
+import { collisionBoxes } from '../world/shapes';
+import { AABB } from '../physics/aabb';
+import type { PlayerState } from './PlayerState';
+import { canStay, resolvePlacement, stateOf, type Cell, type PlaceHit } from './placement';
+import { fertilizeGrass, growCrop, growSapling } from './randomTicks';
+import { Rune, runeLevel } from './runes';
+import type { Sim } from './Sim';
+
+const GRASS_PLANTS = [TALL_GRASS, FERN, SUNCUP, EMBER_POPPY, DAISY, STAR_FLOWER];
+
+export function inReach(p: PlayerState, x: number, y: number, z: number, extra = 0): boolean {
+  const reach = (p.mode === 'creative' ? REACH_CREATIVE : REACH_SURVIVAL) + 2.5 + extra;
+  return Math.hypot(x + 0.5 - p.x, y + 0.5 - (p.y + 1.6), z + 0.5 - p.z) <= reach;
+}
+
+function validHit(h: PlaceHit | undefined): h is PlaceHit {
+  return (
+    !!h &&
+    [h.x, h.y, h.z].every(Number.isInteger) &&
+    [h.nx, h.ny, h.nz].every((v) => v === 0 || v === 1 || v === -1) &&
+    Math.abs(h.nx) + Math.abs(h.ny) + Math.abs(h.nz) <= 1 &&
+    [h.hx, h.hy, h.hz].every((v) => Number.isFinite(v) && v >= -0.01 && v <= 1.6)
+  );
+}
+
+export class BlockActions {
+  constructor(private readonly sim: Sim) {}
+
+  private reject(p: PlayerState, seq: number, reason: string, x: number, y: number, z: number): void {
+    const { sim } = this;
+    sim.emit({ t: 'rejected', seq, reason }, p.id);
+    // Vorhersage des Clients zurücksetzen (auch der Partnerhälfte darüber/darunter und der Nachbarn)
+    for (const [dx, dy, dz] of [
+      [0, 0, 0],
+      [0, 1, 0],
+      [0, -1, 0],
+      [1, 0, 0],
+      [-1, 0, 0],
+      [0, 0, 1],
+      [0, 0, -1],
+    ])
+      if (y + dy >= 0 && y + dy < WORLD_HEIGHT) sim.emit({ t: 'blockChanged', x: x + dx, y: y + dy, z: z + dz, id: sim.world.getBlock(x + dx, y + dy, z + dz) }, p.id);
+  }
+
+  /** Direktes Setzen (Kreativ/Tests). */
+  set(p: PlayerState, seq: number, x: number, y: number, z: number, id: number): void {
+    const reason = p.mode === 'creative' ? this.validate(x, y, z, id) : 'Nur im Kreativmodus';
+    if (reason) return this.reject(p, seq, reason, x, y, z);
+    this.sim.setBlock(x, y, z, id);
+  }
+
+  private validate(x: number, y: number, z: number, id: number): string | null {
+    const w = this.sim.world;
+    if (![x, y, z].every(Number.isInteger)) return 'Ungültige Position';
+    if (y < 0 || y >= WORLD_HEIGHT) return 'Ausserhalb der Welt';
+    if (!isValidBlock(id)) return 'Unbekannter Block';
+    if (!w.hasColumn(x >> 4, z >> 4)) return 'Chunk nicht geladen';
+    if (id !== AIR) {
+      if (!getBlock(w.getBlock(x, y, z)).replaceable) return 'Platz belegt';
+      if (!canStay((a, b, c) => w.getBlock(a, b, c), x, y, z, id)) return 'Braucht passenden Boden';
+    }
+    return null;
+  }
+
+  break(p: PlayerState, seq: number, x: number, y: number, z: number): void {
+    const { sim } = this;
+    const w = sim.world;
+    if (![x, y, z].every(Number.isInteger) || !w.hasColumn(x >> 4, z >> 4) || y < 0 || y >= WORLD_HEIGHT) return this.reject(p, seq, 'Ungültig', x | 0, y | 0, z | 0);
+    const id = w.getBlock(x, y, z);
+    if (id === AIR || FLUID_KIND[id]) return;
+    if (!inReach(p, x, y, z)) return this.reject(p, seq, 'Zu weit entfernt', x, y, z);
+    const creative = p.mode === 'creative';
+    const held = p.held();
+    const tool = held?.id ?? null;
+    if (!creative) {
+      const need = breakTicks(id, tool, { haste: runeLevel(held, Rune.Flinkheit) });
+      if (!Number.isFinite(need)) return this.reject(p, seq, 'Unzerstörbar', x, y, z);
+      const bs = p.breakStart;
+      const elapsed = bs && bs.x === x && bs.y === y && bs.z === z ? sim.time - bs.tick : 0;
+      if (need > 1 && elapsed < need * 0.7 - 2) return this.reject(p, seq, 'Zu schnell abgebaut', x, y, z);
+    }
+    p.breakStart = null;
+    const def = getBlock(id);
+    // Inhalt von Truhe/Schmelze fällt heraus
+    const be = sim.getBlockEntity(x, y, z);
+    if (be) {
+      for (const s of be.container.slots) if (s) sim.spawnItem(s, x + 0.5, y + 0.5, z + 0.5);
+      if (be.type === 'furnace' && be.xp >= 1 && !creative) sim.dropXp(Math.floor(be.xp), x + 0.5, y + 0.5, z + 0.5);
+    }
+    sim.withoutDrops(creative, () => sim.setBlock(x, y, z, AIR));
+    sim.sound('break', x + 0.5, y + 0.5, z + 0.5, id);
+    sim.particles('break', x + 0.5, y + 0.5, z + 0.5, 24, id);
+    if (creative) return;
+    const silk = runeLevel(held, Rune.SanfteHand) > 0;
+    const rand = (): number => sim.random();
+    for (const drop of blockDrops(id, tool, rand, { fortune: runeLevel(held, Rune.Gluecksgriff), silk })) sim.spawnItem(drop, x + 0.5, y + 0.3, z + 0.5);
+    if (canHarvest(id, tool)) {
+      const xp = blockXp(id, rand, silk);
+      if (xp > 0) sim.dropXp(xp, x + 0.5, y + 0.5, z + 0.5);
+      if (id === EMBER_GLASS) sim.goal(p, 'glutglas');
+    }
+    p.addExhaustion(0.005);
+    if (def.hardness > 0 && getItem(tool ?? 0)?.tool?.type !== 'bogen' && p.damageHeldTool(getItem(tool ?? 0)?.tool?.type === 'schwert' ? 2 : 1)) sim.sound('toolBreak', p.x, p.y, p.z);
+  }
+
+  place(p: PlayerState, seq: number, m: { x: number; y: number; z: number; id: number; hit?: PlaceHit; yaw?: number }): void {
+    const { sim } = this;
+    const { x, y, z, id } = m;
+    if (![x, y, z].every(Number.isInteger)) return;
+    const held = p.held();
+    const blockId = held ? getItem(held.id)?.block : undefined;
+    if (blockId === undefined ? p.mode !== 'creative' : blockId !== id && p.mode !== 'creative') return this.reject(p, seq, 'Block nicht in der Hand', x, y, z);
+    if (!isValidBlock(id) || id === AIR || FLUID_KIND[id]) return this.reject(p, seq, 'Unbekannter Block', x, y, z);
+    if (!inReach(p, x, y, z)) return this.reject(p, seq, 'Zu weit entfernt', x, y, z);
+    let hit = m.hit;
+    if (!validHit(hit) || Math.max(Math.abs(hit.x - x), Math.abs(hit.y - y), Math.abs(hit.z - z)) > 1) hit = { x, y, z, nx: 0, ny: 1, nz: 0, hx: 0.5, hy: 0, hz: 0.5 };
+    const get = (a: number, b: number, c: number): number => (b < 0 || b >= WORLD_HEIGHT ? AIR : sim.world.getBlockOrUnloaded(a, b, c));
+    const cells = resolvePlacement(get, id, hit, Number.isFinite(m.yaw) ? m.yaw! : p.yaw);
+    if (typeof cells === 'string') return this.reject(p, seq, cells, x, y, z);
+    if (this.blocked(cells)) return this.reject(p, seq, 'Da steht jemand im Weg', x, y, z);
+    sim.placing = true;
+    for (const c of cells) sim.setBlock(c.x, c.y, c.z, c.id);
+    sim.placing = false;
+    for (const c of cells) sim.afterChange(c.x, c.y, c.z);
+    p.consumeHeld();
+    sim.sound('place', cells[0].x + 0.5, cells[0].y + 0.5, cells[0].z + 0.5, cells[0].id);
+  }
+
+  /** Steht ein Spieler oder eine Kreatur in den neuen Blöcken? */
+  private blocked(cells: Cell[]): boolean {
+    const boxes: AABB[] = [];
+    for (const c of cells)
+      for (const b of collisionBoxes(c.id, () => 0, c.x, c.y, c.z)) boxes.push(new AABB(c.x + b[0] / 16, c.y + b[1] / 16, c.z + b[2] / 16, c.x + b[3] / 16, c.y + Math.min(16, b[4]) / 16, c.z + b[5] / 16));
+    if (!boxes.length) return false;
+    for (const m of this.sim.mobs.list.values()) if (m.dying === 0 && boxes.some((b) => b.intersects(m.box()))) return true;
+    for (const p of this.sim.players.values()) {
+      if (p.dead) continue;
+      const pb = AABB.fromFeet(p.x, p.y + 0.01, p.z, 0.29, 1.4);
+      if (boxes.some((b) => b.intersects(pb))) return true;
+    }
+    return false;
+  }
+
+  /** Rechtsklick auf einen Block mit eigener Funktion. */
+  use(p: PlayerState, x: number, y: number, z: number): void {
+    const { sim } = this;
+    if (![x, y, z].every(Number.isInteger) || !inReach(p, x, y, z)) return;
+    const id = sim.world.getBlock(x, y, z);
+    const d = getBlock(id);
+    if (sim.windows.openBlock(p, x, y, z)) return;
+    if (d.kind === 'door') {
+      sim.toggleDoor(x, y, z);
+      return;
+    }
+    if (d.kind === 'gate') {
+      sim.setBlock(x, y, z, stateOf(d.base, d.state ^ 2));
+      sim.sound('door', x + 0.5, y + 0.5, z + 0.5, id);
+      return;
+    }
+    if (d.kind === 'bed') {
+      sim.sleep(p, x, y, z);
+      return;
+    }
+    if (id === BLAST_BARREL && p.heldId() === FIRE_STEEL) this.ignite(p, x, y, z);
+  }
+
+  private ignite(p: PlayerState, x: number, y: number, z: number): void {
+    this.sim.setBlock(x, y, z, AIR);
+    this.sim.objects.barrel(x, y, z, 70);
+    p.damageHeldTool();
+  }
+
+  /** Item aus der Hand auf einen Block anwenden. */
+  useItem(p: PlayerState, hit: PlaceHit): void {
+    const { sim } = this;
+    if (!validHit(hit) || !inReach(p, hit.x, hit.y, hit.z)) return;
+    const w = sim.world;
+    const held = p.held();
+    const def = held ? getItem(held.id) : undefined;
+    if (!held || !def) return;
+    const { x, y, z } = hit;
+    const id = w.getBlock(x, y, z);
+    const above = y + 1 < WORLD_HEIGHT ? w.getBlock(x, y + 1, z) : AIR;
+    const clearAbove = above === AIR || (defs[above].replaceable && !FLUID_KIND[above]);
+    if (def.tool?.type === 'hacke' && hit.ny >= 0 && clearAbove && (id === GRASS || id === DIRT || id === PATH)) {
+      if (above !== AIR) sim.setBlock(x, y + 1, z, AIR);
+      sim.setBlock(x, y, z, id === PATH ? DIRT : FARMLAND[0]);
+      if (id !== PATH) sim.goal(p, 'acker');
+      sim.sound('hoe', x + 0.5, y + 1, z + 0.5, DIRT);
+      p.damageHeldTool();
+      return;
+    }
+    if (def.tool?.type === 'schaufel' && hit.ny >= 0 && clearAbove && id === GRASS) {
+      if (above !== AIR) sim.setBlock(x, y + 1, z, AIR);
+      sim.setBlock(x, y, z, PATH);
+      sim.sound('hoe', x + 0.5, y + 1, z + 0.5, DIRT);
+      p.damageHeldTool();
+      return;
+    }
+    if (held.id === COMPOST) {
+      const d = getBlock(id);
+      let ok = false;
+      if (d.kind === 'crop') ok = growCrop(sim, x, y, z, 2 + sim.rand(3));
+      else if (d.kind === 'sapling') {
+        ok = true;
+        if (sim.random() < 0.45) growSapling(sim, x, y, z);
+      } else if (id === GRASS && above === AIR) {
+        ok = true;
+        fertilizeGrass(sim, x, y, z, GRASS_PLANTS);
+      }
+      if (!ok) return;
+      p.consumeHeld();
+      sim.particles('growth', x + 0.5, y + (d.kind === 'normal' ? 1.1 : 0.5), z + 0.5, 12);
+      sim.sound('place', x + 0.5, y + 0.5, z + 0.5, GRASS);
+      return;
+    }
+    if (def.bucket) this.useBucket(p, hit, def.bucket);
+  }
+
+  private useBucket(p: PlayerState, hit: PlaceHit, kind: 'leer' | 'wasser' | 'lava' | 'milch'): void {
+    const { sim } = this;
+    const w = sim.world;
+    const id = w.getBlock(hit.x, hit.y, hit.z);
+    if (kind === 'leer') {
+      const water = isWater(id) && WATER_LEVEL[id] === 0;
+      const lava = FLUID_KIND[id] === 2 && LAVA_LEVEL[id] === 0;
+      if (!water && !lava) return;
+      sim.setBlock(hit.x, hit.y, hit.z, AIR);
+      this.swapBucket(p, water ? WATER_BUCKET : LAVA_BUCKET);
+      sim.sound('bucket', hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, water ? WATER : LAVA);
+      return;
+    }
+    if (kind === 'milch') return;
+    const direct = getBlock(id).replaceable;
+    const x = hit.x + (direct ? 0 : hit.nx);
+    const y = hit.y + (direct ? 0 : hit.ny);
+    const z = hit.z + (direct ? 0 : hit.nz);
+    if (y < 0 || y >= WORLD_HEIGHT || !w.hasColumn(x >> 4, z >> 4)) return;
+    const target = getBlock(w.getBlock(x, y, z));
+    if (!target.replaceable && target.solid) return;
+    if (target.id !== AIR && !FLUID_KIND[target.id]) sim.breakNaturally(x, y, z, target.id);
+    sim.setBlock(x, y, z, kind === 'wasser' ? WATER : LAVA);
+    sim.sound('bucket', x + 0.5, y + 0.5, z + 0.5, kind === 'wasser' ? WATER : LAVA);
+    this.swapBucket(p, getItem(p.heldId() ?? 0)?.craftRemainder ?? 0);
+  }
+
+  /** Tauscht einen Eimer in der Hand gegen einen anderen. */
+  swapBucket(p: PlayerState, to: number): void {
+    if (p.mode === 'creative' || !to) return;
+    p.consumeHeld();
+    const s = { id: to, count: 1 };
+    if (!p.held()) p.inventory.main.slots[p.selected] = s;
+    else {
+      const rest = p.inventory.add(s);
+      if (rest) this.sim.throwItem(p, rest);
+    }
+    p.dirty = true;
+  }
+}
+

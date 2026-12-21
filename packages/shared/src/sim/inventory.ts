@@ -1,13 +1,16 @@
 /**
  * Inventare, Container und Fenster-Klicklogik (autoritativ in der Simulation).
  */
-import { getItem, maxStack, type ArmorSlot } from '../registry/items';
+import { getItem, maxDurability, maxStack, RUNE_CRYSTAL, type ArmorSlot } from '../registry/items';
+import { canRune, cleanRunes, type RuneList } from './runes';
 
 export interface ItemStack {
   id: number;
   count: number;
   /** Abnutzung (nur Werkzeuge/Rüstung). */
   damage?: number;
+  /** Runen (siehe `runes.ts`). */
+  runes?: RuneList;
 }
 
 export type Slot = ItemStack | null;
@@ -17,7 +20,25 @@ export function cloneStack(s: Slot): Slot {
 }
 
 export function sameItem(a: Slot, b: Slot): boolean {
-  return !!a && !!b && a.id === b.id && (a.damage ?? 0) === (b.damage ?? 0);
+  return !!a && !!b && a.id === b.id && (a.damage ?? 0) === (b.damage ?? 0) && sameRunes(a.runes, b.runes);
+}
+
+export function sameRunes(a: RuneList | undefined, b: RuneList | undefined): boolean {
+  const n = a?.length ?? 0;
+  if (n !== (b?.length ?? 0)) return false;
+  for (let i = 0; i < n; i++) if (a![i][0] !== b![i][0] || a![i][1] !== b![i][1]) return false;
+  return true;
+}
+
+/** Prüft einen gespeicherten oder empfangenen Stapel. */
+export function cleanStack(s: ItemStack | null | undefined): Slot {
+  if (!s || !getItem(s.id) || !(s.count > 0)) return null;
+  const out: ItemStack = { id: s.id, count: Math.min(Math.floor(s.count), maxStack(s.id)) };
+  const max = maxDurability(s.id);
+  if (s.damage && max) out.damage = Math.max(0, Math.min(max - 1, Math.floor(s.damage)));
+  const runes = cleanRunes(s.runes);
+  if (runes) out.runes = runes;
+  return out;
 }
 
 export function stackLimit(s: ItemStack): number {
@@ -40,8 +61,7 @@ export class Container {
 
   load(data: Slot[] | undefined): void {
     for (let i = 0; i < this.slots.length; i++) {
-      const s = data?.[i];
-      this.slots[i] = s && getItem(s.id) && s.count > 0 ? { id: s.id, count: Math.min(s.count, maxStack(s.id)), damage: s.damage } : null;
+      this.slots[i] = cleanStack(data?.[i]);
     }
   }
 
@@ -58,6 +78,20 @@ export class PlayerInventory {
   /** Legt Items ab (erst passende Stapel, dann leere Plätze; Hotbar zuerst). Gibt den Rest zurück. */
   add(stack: ItemStack): ItemStack | null {
     return addToSlots(this.main.slots, stack, HOTBAR_FIRST);
+  }
+
+  /** Entfernt bis zu `n` Items und gibt die entfernte Menge zurück. */
+  take(id: number, n: number): number {
+    let left = n;
+    for (let i = 0; i < 36 && left > 0; i++) {
+      const s = this.main.slots[i];
+      if (!s || s.id !== id) continue;
+      const k = Math.min(left, s.count);
+      s.count -= k;
+      left -= k;
+      if (s.count <= 0) this.main.slots[i] = null;
+    }
+    return n - left;
   }
 
   count(id: number): number {
@@ -91,7 +125,7 @@ export function addToSlots(slots: Slot[], stack: ItemStack, order: number[] = [.
   for (const i of order) {
     if (slots[i] === null) {
       const n = Math.min(rest, limit);
-      slots[i] = { id: stack.id, count: n, damage: stack.damage };
+      slots[i] = { ...stack, count: n };
       rest -= n;
       if (rest === 0) return null;
     }
@@ -103,7 +137,7 @@ export function addToSlots(slots: Slot[], stack: ItemStack, order: number[] = [.
 // Fenster
 // ---------------------------------------------------------------------------
 
-export type SlotKind = 'normal' | 'output' | 'armor' | 'fuel' | 'input';
+export type SlotKind = 'normal' | 'output' | 'armor' | 'fuel' | 'input' | 'rune' | 'crystal';
 
 export interface SlotRef {
   container: Container;
@@ -115,14 +149,16 @@ export interface SlotRef {
   group: 'player' | 'hotbar' | 'other';
 }
 
-export type WindowKind = 'inventory' | 'crafting' | 'furnace' | 'chest';
+export type WindowKind = 'inventory' | 'crafting' | 'furnace' | 'chest' | 'runes' | 'anvil' | 'trade';
 
 /** Ein geöffnetes Fenster: geordnete Liste von Slot-Verweisen. */
 export class Window {
   readonly refs: SlotRef[] = [];
   /** Wird nach jeder Änderung aufgerufen (z. B. Crafting-Ergebnis neu berechnen). */
   onChange: (() => void) | null = null;
-  /** Wird beim Entnehmen aus einem Ausgabeplatz aufgerufen (Zutaten verbrauchen). Gibt false zurück, wenn nichts entnommen werden kann. */
+  /** Darf das Ergebnis gerade entnommen werden (z. B. genug Erfahrung am Amboss)? */
+  canTakeOutput: (() => boolean) | null = null;
+  /** Wird beim Entnehmen aus einem Ausgabeplatz aufgerufen (Zutaten verbrauchen). */
   onTakeOutput: ((ref: SlotRef) => void) | null = null;
 
   constructor(
@@ -163,13 +199,17 @@ export function accepts(ref: SlotRef, stack: ItemStack): boolean {
       return getItem(stack.id)?.armor?.slot === ref.armorSlot;
     case 'fuel':
       return (getItem(stack.id)?.fuel ?? 0) > 0;
+    case 'rune':
+      return canRune(stack.id);
+    case 'crystal':
+      return stack.id === RUNE_CRYSTAL;
     default:
       return true;
   }
 }
 
 function slotLimit(ref: SlotRef, stack: ItemStack): number {
-  return ref.kind === 'armor' ? 1 : stackLimit(stack);
+  return ref.kind === 'armor' || ref.kind === 'rune' ? 1 : stackLimit(stack);
 }
 
 /** Cursor-Halter (das Item «an der Maus»). */
@@ -246,12 +286,12 @@ export function clickWindow(win: Window, holder: CursorHolder, index: number, bu
 
 function takeOutput(win: Window, holder: CursorHolder, ref: SlotRef, index: number, shift: boolean): void {
   const out = win.get(index);
-  if (!out) return;
+  if (!out || (win.canTakeOutput && !win.canTakeOutput())) return;
   if (shift) {
     // So oft wie möglich herstellen und ins Spielerinventar legen
     for (let guard = 0; guard < 64; guard++) {
       const o = win.get(index);
-      if (!o) break;
+      if (!o || (win.canTakeOutput && !win.canTakeOutput())) break;
       const targets = playerTargets(win);
       if (!canFit(win, targets, o)) break;
       insertInto(win, targets, { ...o });
@@ -330,6 +370,8 @@ function quickMove(win: Window, index: number): void {
     const otherSlots = all.filter((i) => win.refs[i].group === 'other' && win.refs[i].kind !== 'output');
     const armorSlots = all.filter((i) => win.refs[i].kind === 'armor' && def?.armor?.slot === win.refs[i].armorSlot);
     if (armorSlots.length > 0 && !win.get(armorSlots[0])) targets = armorSlots;
+    else if (win.kind === 'runes') targets = otherSlots.filter((i) => accepts(win.refs[i], stack));
+    else if (win.kind === 'anvil') targets = otherSlots;
     else if (win.kind === 'furnace' || win.kind === 'chest') {
       // Brennstoff zuerst in den Brennstoffplatz, sonst in den Eingabeplatz
       const fuel = otherSlots.filter((i) => win.refs[i].kind === 'fuel' && accepts(win.refs[i], stack));

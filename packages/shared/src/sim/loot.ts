@@ -1,0 +1,94 @@
+/** Beute in Schatztruhen: deterministisch aus Seed und Position, ausgelost beim ersten Öffnen. */
+import { LANTERN, OAK_LOG, SAPLINGS } from '../registry/blocks';
+import {
+  APPLE,
+  ARMOR,
+  ARROW,
+  BOOK,
+  BOW,
+  BREAD,
+  BUCKET,
+  CARROT,
+  COAL,
+  COMPOST,
+  COPPER_INGOT,
+  getItem,
+  GOLD_APPLE,
+  GOLD_COIN,
+  GOLD_INGOT,
+  IRON_INGOT,
+  LUMIT,
+  RUNE_CRYSTAL,
+  SPORE_POWDER,
+  THREAD,
+  TOOLS,
+  WHEAT_SEEDS,
+} from '../registry/items';
+import { hashInts, Rng } from '../util/hash';
+import type { Container, ItemStack } from './inventory';
+import { rollRunes } from './runes';
+
+/** [Item, min, max, Gewicht, mit Runen?] */
+type Entry = [number, number, number, number, boolean?];
+
+const COMMON: Entry[] = [
+  [COAL, 2, 9, 10],
+  [BREAD, 1, 4, 10],
+  [APPLE, 1, 4, 6],
+  [CARROT, 2, 6, 6],
+  [WHEAT_SEEDS, 2, 8, 6],
+  [ARROW, 4, 14, 8],
+  [IRON_INGOT, 1, 5, 9],
+  [COPPER_INGOT, 2, 7, 8],
+  [COMPOST, 2, 6, 5],
+  [THREAD, 2, 6, 5],
+  [OAK_LOG, 2, 6, 4],
+  [SAPLINGS[3], 1, 2, 2],
+  [SAPLINGS[4], 1, 2, 2],
+  [BUCKET, 1, 1, 3],
+  [LANTERN, 1, 3, 4],
+];
+const RARE: Entry[] = [
+  [GOLD_INGOT, 2, 6, 10],
+  [GOLD_COIN, 5, 14, 10],
+  [RUNE_CRYSTAL, 3, 9, 9],
+  [LUMIT, 1, 3, 5],
+  [GOLD_APPLE, 1, 2, 4],
+  [BOOK, 2, 5, 5],
+  [SPORE_POWDER, 2, 5, 4],
+  [TOOLS.schwert[2], 1, 1, 4, true],
+  [TOOLS.spitzhacke[2], 1, 1, 4, true],
+  [BOW, 1, 1, 4, true],
+  [ARMOR.eisen[0], 1, 1, 2, true],
+  [ARMOR.eisen[1], 1, 1, 2, true],
+  [ARMOR.kupfer[2], 1, 1, 3, true],
+  [ARMOR.lumit[3], 1, 1, 1, true],
+];
+
+export function fillLoot(c: Container, seed: number, x: number, y: number, z: number): void {
+  const rng = new Rng(hashInts(seed, x, y, z, 901));
+  const put = (list: Entry[]): void => {
+    let r = rng.next() * list.reduce((a, e) => a + e[3], 0);
+    const e = list.find((k) => (r -= k[3]) <= 0) ?? list[0];
+    const s: ItemStack = { id: e[0], count: rng.int(e[1], e[2]) };
+    if (e[4]) {
+      const def = getItem(e[0])!;
+      if (rng.next() < 0.7) {
+        const runes = rollRunes(def, rng.int(8, 26), rng);
+        if (runes.length) s.runes = runes;
+      }
+      const max = def.tool?.durability ?? def.armor?.durability ?? 0;
+      if (rng.next() < 0.5) s.damage = Math.floor(max * rng.next() * 0.5);
+    }
+    for (let k = 0; k < 20; k++) {
+      const i = rng.int(0, c.size - 1);
+      if (c.slots[i]) continue;
+      c.slots[i] = s;
+      return;
+    }
+  };
+  const n = rng.int(4, 7);
+  for (let i = 0; i < n; i++) put(COMMON);
+  const m = rng.int(2, 4);
+  for (let i = 0; i < m; i++) put(RARE);
+}

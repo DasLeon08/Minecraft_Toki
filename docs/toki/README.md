@@ -28,5 +28,5 @@ Im Kreativmodus baust du ohne Grenzen. Deine Welten werden automatisch im Browse
 Mit Freunden spielen: Öffne deine Welt als Raum und teile den Code – gemeinsam bauen und chatten.
 
 **Steuerung:**
-WASD bewegen · Leertaste springen · Shift schleichen · Strg sprinten · Linksklick abbauen ·
+WASD bewegen · Leertaste springen · Shift schleichen · R sprinten · Linksklick abbauen ·
 Rechtsklick platzieren/benutzen · E Inventar · 1–9 Hotbar · T Chat · Tab Spielerliste · Esc Pause

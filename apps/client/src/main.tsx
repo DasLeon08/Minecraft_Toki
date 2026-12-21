@@ -25,11 +25,13 @@ render(<App />, document.getElementById('app')!);
 // App muss gemountet sein (Spielcontainer), bevor gebootet wird.
 requestAnimationFrame(() => void boot());
 
-// Service Worker: cacht den Client für schnelle Starts (auch wenn der Render-Server schläft).
-if (import.meta.env.PROD && 'serviceWorker' in navigator && !new URLSearchParams(location.search).has('nosw')) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
-      // z. B. im Sandbox-iframe nicht erlaubt – kein Problem
-    });
-  });
+// Service Worker: cacht den Client für schnelle Starts und Spielen ohne Netz.
+function registerWorker(): void {
+  try {
+    // In abgeschotteten iframes wirft schon der Zugriff auf `serviceWorker` einen Fehler
+    void navigator.serviceWorker?.register('./sw.js').catch(() => undefined);
+  } catch {
+    // Kein Service Worker möglich – das Spiel läuft auch ohne
+  }
 }
+if (import.meta.env.PROD && !new URLSearchParams(location.search).has('nosw')) window.addEventListener('load', registerWorker);

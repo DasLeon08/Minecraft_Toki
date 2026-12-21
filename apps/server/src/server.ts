@@ -21,13 +21,21 @@ export interface RunningServer {
   close(): Promise<void>;
 }
 
+/**
+ * Darf eine Webseite dieser Herkunft verbinden? Einträge: volle Origin (`https://a.b`), Host (`a.b`)
+ * oder alle Unterdomains (`https://*.playtoki.app`).
+ */
 export function originAllowed(origin: string | undefined, host: string | undefined, allowed: string[]): boolean {
   if (allowed.includes('*')) return true;
   if (!origin) return true; // Nicht-Browser-Clients (z. B. Tests)
   try {
     const o = new URL(origin);
     if (host && o.host === host) return true;
-    return allowed.some((a) => a === origin || a === o.host);
+    return allowed.some((a) => {
+      if (a === origin || a === o.host) return true;
+      const m = /^(?:(https?):\/\/)?\*\.(.+)$/.exec(a);
+      return !!m && (!m[1] || o.protocol === `${m[1]}:`) && o.host.endsWith(`.${m[2]}`);
+    });
   } catch {
     return false;
   }

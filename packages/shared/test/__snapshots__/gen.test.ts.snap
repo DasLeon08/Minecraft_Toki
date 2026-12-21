@@ -1,5 +1,13 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`Weltgenerierung > Golden Hash (Generator 3) bleibt stabil – jede Änderung reisst Kanten in bestehende Welten 1`] = `
+[
+  635425127,
+  3587371507,
+  3327836488,
+]
+`;
+
 exports[`Weltgenerierung > Golden Hash bleibt stabil (Änderung = bewusste Formatänderung) 1`] = `
 [
   4197659578,

@@ -9,7 +9,7 @@ import {
   CRAFTING_TABLE,
   DIRT,
   FURNACE,
-  FURNACE_LIT,
+  FURNACES,
   GRASS,
   IRON_ORE,
   LUMIT_ORE,
@@ -244,11 +244,12 @@ describe('Simulation: Überleben', () => {
     be.container.slots[0] = S(IRON_ORE, 2);
     be.container.slots[1] = S(OAK_PLANKS, 1); // 300 Ticks = 1,5 Erze
     sim.tick();
-    expect(world.getBlock(3, 61, 3)).toBe(FURNACE_LIT);
+    // Neue Schmelzen haben eine Ausrichtung (Zustand + 4 = brennt)
+    expect(FURNACES.indexOf(world.getBlock(3, 61, 3))).toBeGreaterThanOrEqual(4);
     expect(world.getLight(4, 61, 3) & 15).toBe(12);
     for (let i = 0; i < 400; i++) sim.tick();
     expect(be.container.slots[2]).toEqual(S(IRON_INGOT, 1));
-    expect(world.getBlock(3, 61, 3)).toBe(FURNACE);
+    expect(FURNACES.slice(0, 4)).toContain(world.getBlock(3, 61, 3));
     expect(world.getLight(4, 61, 3) & 15).toBe(0);
   });
 
@@ -273,9 +274,18 @@ describe('Simulation: Überleben', () => {
     const { sim, p } = survivalWorld();
     sim.handle({ t: 'playerState', x: 2.5, y: 61, z: 2.5, yaw: 0, pitch: 0, inWater: false, eyesInWater: false, sprinting: false, jumped: false, landedFrom: 8 });
     expect(p.health).toBe(15);
-    // Regeneration bei vollem Hunger
+    // Fast satt, ohne Sättigung: langsame Regeneration (1 Punkt in 4 Sekunden)
+    p.hunger = 18;
+    p.saturation = 0;
     for (let i = 0; i < 81; i++) sim.tick();
     expect(p.health).toBe(16);
+    // Ganz satt mit Sättigung: deutlich schneller
+    p.hunger = 20;
+    p.saturation = 5;
+    p.exhaustion = 0;
+    for (let i = 0; i < 31; i++) sim.tick();
+    expect(p.health).toBe(18);
+    p.health = 16;
     // Rüstung reduziert allgemeinen Schaden
     p.inventory.armor.slots[1] = S(ARMOR.eisen[1]);
     p.hurtCooldown = 0;

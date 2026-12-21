@@ -1,0 +1,253 @@
+/**
+ * Platzier-Regeln: Welche Zellen bekommen welchen Zustand, wenn ein Block-Item benutzt wird?
+ * Wird vom Server (autoritativ) und vom Client (Vorhersage) genutzt.
+ */
+import {
+  BED,
+  CACTUS,
+  CHEST,
+  CHESTS,
+  defs,
+  DIRT,
+  DRY_SHRUB,
+  FARMLAND,
+  FENCE_GATE,
+  FURNACE,
+  FURNACES,
+  GLASS,
+  GRASS,
+  IS_OPAQUE,
+  isWater,
+  LADDER,
+  LILY_PAD,
+  PART_MATERIALS,
+  REED,
+  SAND,
+  Shape,
+  SLABS,
+  SNOWY_GRASS,
+  TORCH,
+  WALL_TORCH,
+  WATER_LEVEL,
+  type Facing,
+} from '../registry/blocks';
+import { WORLD_HEIGHT } from '../constants';
+
+export type GetBlock = (x: number, y: number, z: number) => number;
+
+/** Angeklickter Block samt Fläche und Trefferpunkt. */
+export interface PlaceHit {
+  x: number;
+  y: number;
+  z: number;
+  nx: number;
+  ny: number;
+  nz: number;
+  hx: number;
+  hy: number;
+  hz: number;
+}
+
+export interface Cell {
+  x: number;
+  y: number;
+  z: number;
+  id: number;
+}
+
+/** Himmelsrichtung, in die ein Spieler mit diesem Yaw schaut. */
+export function facingFromYaw(yaw: number): Facing {
+  const dx = -Math.sin(yaw);
+  const dz = -Math.cos(yaw);
+  if (Math.abs(dx) > Math.abs(dz)) return dx > 0 ? 1 : 3;
+  return dz > 0 ? 2 : 0;
+}
+
+const FDX = [0, 1, 0, -1];
+const FDZ = [-1, 0, 1, 0];
+
+/** Richtung (0–3) einer seitlichen Flächennormale. */
+function facingOf(nx: number, nz: number): Facing {
+  return nx > 0 ? 1 : nx < 0 ? 3 : nz > 0 ? 2 : 0;
+}
+
+/** Trägt der Block etwas auf seiner Oberseite (Fackel, Tür, Schnee …)? */
+export function supportsTop(id: number): boolean {
+  if (IS_OPAQUE[id]) return true;
+  const d = defs[id];
+  if (!d || !d.solid) return false;
+  if (d.kind === 'fence' || d.kind === 'wall' || id === GLASS) return true;
+  if (d.kind === 'slab') return d.state === 1;
+  if (d.kind === 'stairs') return d.state >= 4;
+  if (d.kind === 'farmland') return true;
+  return d.shape === Shape.Cube;
+}
+
+const isSoil = (id: number): boolean => id === GRASS || id === DIRT || id === SNOWY_GRASS || FARMLAND.includes(id);
+
+/** Kann der Block `id` an dieser Stelle stehen (Boden, Wand, Partnerhälfte)? */
+export function canStay(get: GetBlock, x: number, y: number, z: number, id: number): boolean {
+  const d = defs[id];
+  if (!d) return true;
+  const below = y > 0 ? get(x, y - 1, z) : 1;
+  if (below < 0) return true; // Nachbar nicht geladen
+  switch (d.kind) {
+    case 'crop':
+      return FARMLAND.includes(below);
+    case 'sapling':
+      return isSoil(below);
+    case 'torch': {
+      const w = get(x - FDX[d.state], y, z - FDZ[d.state]);
+      return w < 0 || IS_OPAQUE[w] === 1;
+    }
+    case 'ladder': {
+      const w = get(x - FDX[d.state], y, z - FDZ[d.state]);
+      return w < 0 || IS_OPAQUE[w] === 1;
+    }
+    case 'door': {
+      if (d.state >= 8) return defs[below]?.base === d.base && defs[below].state < 8;
+      const up = get(x, y + 1, z);
+      return supportsTop(below) && defs[up]?.base === d.base && defs[up].state >= 8;
+    }
+    case 'bed': {
+      const f = d.state & 3;
+      const s = d.state >= 4 ? -1 : 1;
+      const o = get(x + FDX[f] * s, y, z + FDZ[f] * s);
+      return o < 0 || (defs[o]?.base === d.base && defs[o].state === (d.state ^ 4));
+    }
+    default:
+      break;
+  }
+  if (id === CACTUS) return below === SAND || below === CACTUS;
+  if (id === REED) {
+    if (below === REED) return true;
+    if (!isSoil(below) && below !== SAND) return false;
+    for (let f = 0; f < 4; f++) {
+      const n = get(x + FDX[f], y - 1, z + FDZ[f]);
+      if (n < 0 || isWater(n)) return true;
+    }
+    return false;
+  }
+  if (id === LILY_PAD) return isWater(below) && WATER_LEVEL[below] === 0;
+  if (d.shape === Shape.Torch) return supportsTop(below);
+  if (d.shape === Shape.Cross) {
+    if (id === DRY_SHRUB) return below === SAND || isSoil(below);
+    if (d.key.endsWith('pilz')) return supportsTop(below);
+    return isSoil(below);
+  }
+  if (d.key === 'bc:schneedecke' || d.key === 'bc:laterne') return supportsTop(below);
+  return true;
+}
+
+/** Blöcke mit eigenen Regeln für `canStay` (sonst muss nichts geprüft werden). */
+export function needsSupport(id: number): boolean {
+  const d = defs[id];
+  if (!d || id === 0) return false;
+  return (
+    d.shape === Shape.Cross ||
+    d.shape === Shape.Torch ||
+    d.shape === Shape.Crop ||
+    d.kind === 'ladder' ||
+    d.kind === 'door' ||
+    d.kind === 'bed' ||
+    id === CACTUS ||
+    id === LILY_PAD ||
+    d.key === 'bc:schneedecke' ||
+    d.key === 'bc:laterne'
+  );
+}
+
+/**
+ * Bestimmt die zu setzenden Zellen für ein Block-Item (`base` = Grundblock).
+ * Gibt bei Misserfolg eine Begründung zurück.
+ */
+export function resolvePlacement(get: GetBlock, base: number, hit: PlaceHit, yaw: number): Cell[] | string {
+  const def = defs[base];
+  if (!def) return 'Unbekannter Block';
+  const clicked = get(hit.x, hit.y, hit.z);
+  if (clicked < 0) return 'Chunk nicht geladen';
+  // Halbe Stufe zu einem vollen Block ergänzen
+  if (def.kind === 'slab') {
+    const m = SLABS.findIndex((s) => s[0] === def.base);
+    if ((clicked === SLABS[m][0] && hit.ny === 1) || (clicked === SLABS[m][1] && hit.ny === -1)) return [{ x: hit.x, y: hit.y, z: hit.z, id: PART_MATERIALS[m].source }];
+  }
+  const inPlace = defs[clicked]?.replaceable === true;
+  const x = hit.x + (inPlace ? 0 : hit.nx);
+  const y = hit.y + (inPlace ? 0 : hit.ny);
+  const z = hit.z + (inPlace ? 0 : hit.nz);
+  if (y < 0 || y >= WORLD_HEIGHT) return 'Ausserhalb der Welt';
+  const at = get(x, y, z);
+  if (at < 0) return 'Chunk nicht geladen';
+  if (def.kind === 'slab') {
+    const m = SLABS.findIndex((s) => s[0] === def.base);
+    if (SLABS[m].includes(at)) return [{ x, y, z, id: PART_MATERIALS[m].source }];
+  }
+  if (!defs[at]?.replaceable) return 'Platz belegt';
+  const look = facingFromYaw(yaw);
+  const upper = hit.ny === -1 || (hit.ny === 0 && !inPlace && hit.hy > 0.5);
+  let id = base;
+  switch (def.kind) {
+    case 'slab':
+      id = SLABS[SLABS.findIndex((s) => s[0] === def.base)][upper ? 1 : 0];
+      break;
+    case 'stairs':
+      id = stateOf(def.base, look + (upper ? 4 : 0));
+      break;
+    case 'gate':
+      id = FENCE_GATE[look === 0 || look === 2 ? 0 : 1];
+      break;
+    case 'ladder':
+      if (hit.ny !== 0 || inPlace) {
+        const f = ([0, 1, 2, 3] as Facing[]).find((k) => canStay(get, x, y, z, LADDER[k]));
+        if (f === undefined) return 'Braucht eine Wand';
+        id = LADDER[f];
+      } else id = LADDER[facingOf(hit.nx, hit.nz)];
+      break;
+    case 'door': {
+      const up = get(x, y + 1, z);
+      if (y + 1 >= WORLD_HEIGHT || !defs[up]?.replaceable) return 'Kein Platz für die Tür';
+      if (!supportsTop(get(x, y - 1, z))) return 'Braucht festen Boden';
+      return [
+        { x, y, z, id: stateOf(def.base, look) },
+        { x, y: y + 1, z, id: stateOf(def.base, look + 8) },
+      ];
+    }
+    case 'bed': {
+      const hx = x + FDX[look];
+      const hz = z + FDZ[look];
+      const o = get(hx, y, hz);
+      if (o < 0 || !defs[o]?.replaceable) return 'Kein Platz für das Bett';
+      if (!supportsTop(get(x, y - 1, z)) || !supportsTop(get(hx, y - 1, hz))) return 'Braucht festen Boden';
+      return [
+        { x, y, z, id: BED[look] },
+        { x: hx, y, z: hz, id: BED[look + 4] },
+      ];
+    }
+    default:
+      break;
+  }
+  if (base === TORCH) {
+    if (hit.ny === 0 && !inPlace) id = WALL_TORCH[facingOf(hit.nx, hit.nz)];
+    else if (!supportsTop(get(x, y - 1, z))) {
+      const f = ([0, 1, 2, 3] as Facing[]).find((k) => canStay(get, x, y, z, WALL_TORCH[k]));
+      if (f === undefined) return 'Braucht festen Boden';
+      id = WALL_TORCH[f];
+    }
+  }
+  if (base === FURNACE) id = FURNACES[(look + 2) & 3];
+  if (base === CHEST) id = CHESTS[(look + 2) & 3];
+  if (!canStay(get, x, y, z, id)) return id === TORCH ? 'Braucht festen Boden' : 'Braucht passenden Boden';
+  return [{ x, y, z, id }];
+}
+
+const STATES = new Map<number, number[]>();
+/** Block-ID eines Zustands zu einem Grundblock. */
+export function stateOf(base: number, state: number): number {
+  let list = STATES.get(base);
+  if (!list) {
+    list = [];
+    for (const d of defs) if (d && d.base === base && d.id !== undefined) if (d.id === base || d.id >= 512) list[d.state] = d.id;
+    STATES.set(base, list);
+  }
+  return list[state] ?? base;
+}

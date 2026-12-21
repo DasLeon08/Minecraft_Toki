@@ -10,13 +10,20 @@ import {
   type ServerEvent,
   type Transport,
 } from '@blockcraft/shared';
-import { serverUrl } from '../config/env';
+import { env, serverUrl } from '../config/env';
 
 export interface BinaryFrame {
   type: number;
   cx: number;
   cz: number;
   data: Uint8Array;
+}
+
+/** Der Build kennt keinen Spielserver, und der eigene Host ist auch keiner (z. B. reine Datei-Ablage). */
+export class NoServerError extends Error {
+  constructor() {
+    super('Der Mehrspieler-Server ist noch nicht eingerichtet.');
+  }
 }
 
 /** Weckt den Server (Render Free schläft nach Inaktivität). Ruft `onStatus` mit Hinweisen auf. */
@@ -29,8 +36,12 @@ export async function wakeServer(onStatus: (text: string) => void, timeoutMs = 9
       const timer = setTimeout(() => ctrl.abort(), 8000);
       const res = await fetch(serverUrl('/health'), { signal: ctrl.signal, cache: 'no-store' });
       clearTimeout(timer);
-      if (res.ok) return;
-    } catch {
+      // Manche Hosts antworten auf jeden Pfad mit der Startseite – nur die echte Antwort zählt
+      const body = res.ok ? ((await res.json().catch(() => null)) as { ok?: boolean } | null) : null;
+      if (body?.ok) return;
+      if (!env.VITE_SERVER_URL) throw new NoServerError();
+    } catch (err) {
+      if (err instanceof NoServerError) throw err;
       // Server schläft noch oder ist nicht erreichbar
     }
     if (first) onStatus('Server startet … (das kann beim ersten Mal bis zu einer Minute dauern)');

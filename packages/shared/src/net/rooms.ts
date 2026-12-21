@@ -3,8 +3,11 @@
  * Chunk-Daten als Binär-Frames: [u8 Typ][i32 cx][i32 cz][Daten (columnCodec)].
  */
 import type { GameMode, PlayerPersist } from '../sim/PlayerState';
+import type { MobSave } from '../mobs/Mob';
+import type { SavedItemEntity } from '../sim/items';
+import type { WorldRules } from '../sim/rules';
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 /** Alphabet für Raumcodes (ohne verwechselbare Zeichen wie 0/O, 1/I). */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -29,6 +32,13 @@ export interface RemotePlayer {
   z: number;
   yaw: number;
   pitch: number;
+  /** Item in der Hand und Rüstung (Helm, Brust, Beine, Stiefel) als Item-IDs. */
+  held?: number;
+  armor?: number[];
+  sneak?: boolean;
+  sleeping?: boolean;
+  /** Ändert sich bei jedem Schlag (löst die Armbewegung aus). */
+  act?: number;
 }
 
 export type LobbyClientMessage =
@@ -43,6 +53,11 @@ export type LobbyClientMessage =
       /** Gespeicherter Zustand des Hosts (Inventar, Leben …). */
       player?: PlayerPersist;
       position?: { x: number; y: number; z: number };
+      rules?: WorldRules;
+      genVersion?: number;
+      /** Tiere, Siedler und herumliegende Items der Welt. */
+      mobs?: MobSave[];
+      items?: SavedItemEntity[];
     }
   | { t: 'uploadDone' }
   | { t: 'joinRoom'; code: string; hostToken?: string }
@@ -69,11 +84,14 @@ export type LobbyServerEvent =
       position: { x: number; y: number; z: number };
       viewDistance: number;
       worldName: string;
+      rules: WorldRules;
+      genVersion: number;
+      weather: 0 | 1 | 2;
     }
   | { t: 'players'; list: RemotePlayer[] }
   | { t: 'chat'; from: string; text: string; system?: boolean }
   /** An den Host: aktueller Spielerzustand zum lokalen Speichern. */
-  | { t: 'hostState'; player: PlayerPersist; position: { x: number; y: number; z: number }; time: number }
+  | { t: 'hostState'; player: PlayerPersist; position: { x: number; y: number; z: number }; time: number; mobs: MobSave[]; items: SavedItemEntity[]; rules: WorldRules }
   /** An den Host: alle veränderten Chunks wurden gesendet. */
   | { t: 'syncDone'; count: number }
   | { t: 'roomClosed'; reason: string };

@@ -8,9 +8,11 @@ export const DEFAULT_KEYBINDINGS = {
   right: ['KeyD', 'ArrowRight'],
   jump: ['Space'],
   sneak: ['ShiftLeft', 'ShiftRight'],
-  sprint: ['ControlLeft', 'ControlRight'],
+  // Bewusst nicht Strg: Strg+W schliesst im Browser den Tab
+  sprint: ['KeyR'],
   inventory: ['KeyE'],
   drop: ['KeyQ'],
+  goals: ['KeyG'],
   debug: ['F3'],
 } satisfies Record<string, string[]>;
 
@@ -27,6 +29,7 @@ export const ACTION_LABELS: Record<Action, string> = {
   sprint: 'Sprinten',
   inventory: 'Inventar',
   drop: 'Item fallen lassen',
+  goals: 'Ziele',
   debug: 'Debug-Anzeige',
 };
 

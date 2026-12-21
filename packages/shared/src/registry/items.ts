@@ -3,7 +3,38 @@
  * IDs ab 256 sind eigenständige Items (Werkzeuge, Rüstung, Nahrung, Material).
  */
 import { NAMESPACE } from '../constants';
-import { BIRCH_LOG, BIRCH_PLANKS, BLOCKS, CHEST, CRAFTING_TABLE, OAK_LOG, OAK_PLANKS, Shape, SPRUCE_LOG, SPRUCE_PLANKS, type ToolType } from './blocks';
+import {
+  ACACIA_LOG,
+  ACACIA_PLANKS,
+  ALL_BLOCKS,
+  BIRCH_LOG,
+  BIRCH_PLANKS,
+  BOOKSHELF,
+  CARROTS,
+  CHEST,
+  CRAFTING_TABLE,
+  defs,
+  JUNGLE_LOG,
+  JUNGLE_PLANKS,
+  LADDER,
+  OAK_DOOR,
+  OAK_FENCE,
+  OAK_LOG,
+  OAK_PLANKS,
+  PUMPKIN_STEM,
+  SAPLINGS,
+  Shape,
+  SLABS,
+  SPRUCE_DOOR,
+  SPRUCE_FENCE,
+  SPRUCE_LOG,
+  SPRUCE_PLANKS,
+  STAIRS,
+  WHEAT,
+  WOOL,
+  type ToolType,
+} from './blocks';
+import { textureLayer, type TextureName } from './textures';
 
 /** Holzblöcke brennen in der Schmelze (Ticks). */
 const BLOCK_FUEL = new Map<number, number>([
@@ -15,18 +46,33 @@ const BLOCK_FUEL = new Map<number, number>([
   [SPRUCE_LOG, 300],
   [CRAFTING_TABLE, 300],
   [CHEST, 300],
+  [ACACIA_LOG, 300],
+  [ACACIA_PLANKS, 300],
+  [JUNGLE_LOG, 300],
+  [JUNGLE_PLANKS, 300],
+  [BOOKSHELF, 300],
+  [OAK_FENCE, 300],
+  [SPRUCE_FENCE, 300],
+  [LADDER[0], 300],
+  [OAK_DOOR[0], 200],
+  [SPRUCE_DOOR[0], 200],
+  ...SAPLINGS.map((id) => [id, 100] as [number, number]),
+  ...WOOL.map((id) => [id, 100] as [number, number]),
+  ...SLABS.slice(0, 5).map((ids) => [ids[0], 150] as [number, number]),
+  ...STAIRS.slice(0, 5).map((ids) => [ids[0], 300] as [number, number]),
 ]);
-import { textureLayer, type TextureName } from './textures';
 
 export type ItemKind = 'block' | 'material' | 'tool' | 'armor' | 'food';
 
 export interface ToolInfo {
-  type: Exclude<ToolType, 'none'> | 'schwert';
+  type: Exclude<ToolType, 'none'> | 'schwert' | 'hacke' | 'schere' | 'bogen' | 'feuerstahl';
   /** 0 = Holz, 1 = Stein, 2 = Eisen, 3 = Lumit */
   tier: number;
   speed: number;
   durability: number;
   attack: number;
+  /** Angriffe pro Sekunde (bestimmt die Abklingzeit). */
+  attackSpeed: number;
 }
 
 /** 0 = Helm, 1 = Brustpanzer, 2 = Beinschutz, 3 = Stiefel */
@@ -41,7 +87,15 @@ export interface ArmorInfo {
 export interface FoodInfo {
   hunger: number;
   saturation: number;
+  /** Darf auch ohne Hunger gegessen werden. */
+  always?: boolean;
+  /** Zusätzliche Heilung in Ticks (1 Herz pro 50 Ticks). */
+  regen?: number;
+  /** Bleibt nach dem Essen übrig (z. B. Schale). */
+  leftover?: number;
 }
+
+export type BucketKind = 'leer' | 'wasser' | 'lava' | 'milch';
 
 export interface ItemDef {
   id: number;
@@ -54,6 +108,12 @@ export interface ItemDef {
   tool?: ToolInfo;
   armor?: ArmorInfo;
   food?: FoodInfo;
+  bucket?: BucketKind;
+  bow?: boolean;
+  /** Wird mit Rechtsklick geworfen. */
+  throwable?: boolean;
+  /** Bleibt beim Herstellen im Raster zurück (z. B. leerer Eimer). */
+  craftRemainder?: number;
   /** Brenndauer in Ticks als Brennstoff (0 = kein Brennstoff). */
   fuel: number;
   /** Textur-Layer für flache Icons/Sprites (bei Blöcken die Seitenfläche). */
@@ -66,8 +126,8 @@ const items: ItemDef[] = [];
 const byKey = new Map<string, ItemDef>();
 
 // Block-Items
-for (const b of BLOCKS) {
-  if (b.id === 0) continue;
+for (const b of ALL_BLOCKS) {
+  if (b.id === 0 || b.id >= 256) continue;
   const def: ItemDef = {
     id: b.id,
     key: b.key,
@@ -76,7 +136,7 @@ for (const b of BLOCKS) {
     maxStack: 64,
     block: b.id,
     fuel: BLOCK_FUEL.get(b.id) ?? 0,
-    icon: b.shape === Shape.Cross || b.shape === Shape.Torch ? b.faces[0] : b.faces[4],
+    icon: b.shape === Shape.Cube ? b.faces[4] : b.faces[0],
     inCatalog: b.inCatalog,
   };
   items[b.id] = def;
@@ -116,7 +176,8 @@ const TIER_DURABILITY = [59, 131, 250, 1561];
 
 export type ToolKey = 'spitzhacke' | 'schaufel' | 'axt' | 'schwert';
 const TOOL_TYPES: ToolKey[] = ['spitzhacke', 'schaufel', 'axt', 'schwert'];
-const TOOL_ATTACK: Record<ToolKey, number> = { spitzhacke: 2, schaufel: 2.5, axt: 3, schwert: 4 };
+const TOOL_ATTACK: Record<ToolKey, number[]> = { spitzhacke: [2, 3, 4, 5], schaufel: [2.5, 3.5, 4.5, 5.5], axt: [6, 7, 8, 9], schwert: [4, 5, 6, 7] };
+const TOOL_ATTACK_SPEED: Record<ToolKey, number> = { spitzhacke: 1.2, schaufel: 1, axt: 0.9, schwert: 1.6 };
 
 /** Werkzeug-IDs: TOOLS[typ][stufe] */
 export const TOOLS = {} as Record<ToolKey, number[]>;
@@ -124,7 +185,7 @@ for (const type of TOOL_TYPES) {
   TOOLS[type] = TIER_KEYS.map((tierKey, tier) => {
     // z. B. «Holzspitzhacke», «Lumitschwert»
     return item(`${tierKey}_${type}`, capitalize(`${TIER_NAMES[tier]}${type}`), 'tool', `${tierKey}_${type}` as TextureName, {
-      tool: { type, tier, speed: TIER_SPEED[tier], durability: TIER_DURABILITY[tier], attack: TOOL_ATTACK[type] + tier },
+      tool: { type, tier, speed: TIER_SPEED[tier], durability: TIER_DURABILITY[tier], attack: TOOL_ATTACK[type][tier], attackSpeed: TOOL_ATTACK_SPEED[type] },
       fuel: tier === 0 ? 200 : 0,
     });
   });
@@ -140,13 +201,104 @@ const ARMOR_POINTS: Record<'eisen' | 'lumit', number[]> = { eisen: [2, 6, 5, 2],
 const ARMOR_DURABILITY: Record<'eisen' | 'lumit', number[]> = { eisen: [165, 240, 225, 195], lumit: [363, 528, 495, 429] };
 
 /** Rüstungs-IDs: ARMOR[material][slot] */
-export const ARMOR = {} as Record<'eisen' | 'lumit', number[]>;
+export const ARMOR = {} as Record<'eisen' | 'lumit' | 'leder' | 'kupfer', number[]>;
 for (const mat of ['eisen', 'lumit'] as const) {
   ARMOR[mat] = ARMOR_KEYS.map((k, slot) =>
     item(`${mat}_${k}`, `${mat === 'eisen' ? 'Eisen' : 'Lumit'}${ARMOR_LABEL[slot]}`, 'armor', `${mat}_${k}` as TextureName, {
       armor: { slot: slot as ArmorSlot, points: ARMOR_POINTS[mat][slot], durability: ARMOR_DURABILITY[mat][slot] },
     }),
   );
+}
+
+// ---------------------------------------------------------------------------
+// Version 0.2 – nur hinten anhängen (IDs stehen in Spielständen)
+// ---------------------------------------------------------------------------
+const mat = (key: string, name: string, extra: Partial<ItemDef> = {}): number => item(key, name, 'material', key as TextureName, extra);
+const food = (key: string, name: string, hunger: number, saturation: number, extra: Partial<FoodInfo> = {}, def: Partial<ItemDef> = {}): number =>
+  item(key, name, 'food', key as TextureName, { food: { hunger, saturation, ...extra }, ...def });
+
+export const COPPER_INGOT = mat('kupferbarren', 'Kupferbarren');
+export const GOLD_INGOT = mat('goldbarren', 'Goldbarren');
+export const GOLD_COIN = mat('goldmuenze', 'Goldmünze');
+export const RUNE_CRYSTAL = mat('runenkristall', 'Runenkristall');
+export const LEATHER = mat('leder', 'Leder');
+export const FEATHER = mat('feder', 'Feder');
+export const THREAD = mat('faden', 'Faden');
+export const MOSS_CLUMP = mat('moosklumpen', 'Moosklumpen');
+export const THORN = mat('dorn', 'Dorn');
+export const SPORE_POWDER = mat('sporenpulver', 'Sporenpulver');
+export const FLINT = mat('feuerstein', 'Feuerstein');
+export const PAPER = mat('papier', 'Papier');
+export const BOOK = mat('buch', 'Buch');
+export const BOWL = mat('schale', 'Schale', { fuel: 100 });
+export const COMPOST = mat('kompost', 'Kompost');
+export const WHEAT_SEEDS = mat('weizensamen', 'Weizensamen', { block: WHEAT[0] });
+export const PUMPKIN_SEEDS = mat('kuerbiskerne', 'Kürbiskerne', { block: PUMPKIN_STEM[0] });
+export const WHEAT_ITEM = mat('weizengarbe', 'Weizen');
+export const CARROT = food('karotte', 'Karotte', 3, 3.6, {}, { block: CARROTS[0] });
+export const EGG = mat('ei', 'Ei', { maxStack: 16, throwable: true });
+export const ARROW = mat('pfeil', 'Pfeil');
+export const BUCKET = mat('eimer', 'Eimer', { maxStack: 16, bucket: 'leer' });
+export const WATER_BUCKET = mat('wassereimer', 'Wassereimer', { maxStack: 1, bucket: 'wasser', craftRemainder: BUCKET });
+export const LAVA_BUCKET = mat('lavaeimer', 'Lavaeimer', { maxStack: 1, bucket: 'lava', fuel: 20000, craftRemainder: BUCKET });
+export const MILK_BUCKET = mat('milcheimer', 'Milcheimer', { maxStack: 1, bucket: 'milch', craftRemainder: BUCKET, food: { hunger: 0, saturation: 0, always: true, leftover: BUCKET } });
+
+const weaponless = { tier: 0, speed: 1, attack: 1, attackSpeed: 4 };
+export const BOW = item('bogen', 'Bogen', 'tool', 'bogen', { bow: true, tool: { ...weaponless, type: 'bogen', durability: 384 }, fuel: 300 });
+export const SHEARS = item('schere', 'Schere', 'tool', 'schere', { tool: { ...weaponless, type: 'schere', speed: 5, durability: 238 } });
+export const FIRE_STEEL = item('feuerstahl', 'Feuerstahl', 'tool', 'feuerstahl', { tool: { ...weaponless, type: 'feuerstahl', durability: 64 } });
+/** Hacken nach Stufe. */
+export const HOES: number[] = TIER_KEYS.map((tierKey, tier) =>
+  item(`${tierKey}_hacke`, capitalize(`${TIER_NAMES[tier]}hacke`), 'tool', `${tierKey}_hacke` as TextureName, {
+    tool: { type: 'hacke', tier, speed: TIER_SPEED[tier], durability: TIER_DURABILITY[tier], attack: 1, attackSpeed: 1 + tier },
+    fuel: tier === 0 ? 200 : 0,
+  }),
+);
+
+export const RAW_GRUNZEL = food('grunzel_roh', 'Rohes Grunzelfleisch', 3, 1.8);
+export const COOKED_GRUNZEL = food('grunzel_gebraten', 'Grunzelbraten', 8, 12.8);
+export const RAW_HORNRIND = food('hornrind_roh', 'Rohes Rindfleisch', 3, 1.8);
+export const COOKED_HORNRIND = food('hornrind_gebraten', 'Hornrindsteak', 8, 12.8);
+export const RAW_PICKHUHN = food('pickhuhn_roh', 'Rohes Pickhuhn', 2, 1.2);
+export const COOKED_PICKHUHN = food('pickhuhn_gebraten', 'Gebratenes Pickhuhn', 6, 7.2);
+export const RAW_WOLLBOCK = food('wollbock_roh', 'Rohes Bockfleisch', 2, 1.2);
+export const COOKED_WOLLBOCK = food('wollbock_gebraten', 'Bockbraten', 6, 9.6);
+export const BREAD = food('brot', 'Brot', 5, 6);
+export const STEW = food('pilzeintopf', 'Pilzeintopf', 6, 7.2, { leftover: BOWL }, { maxStack: 1 });
+export const PUMPKIN_PIE = food('kuerbiskuchen', 'Kürbiskuchen', 8, 4.8);
+export const GOLD_APPLE = food('goldapfel', 'Goldapfel', 4, 9.6, { always: true, regen: 200 });
+
+for (const [key, label, points, dur] of [
+  ['leder', 'Leder', [1, 3, 2, 1], [55, 80, 75, 65]],
+  ['kupfer', 'Kupfer', [2, 4, 3, 1], [110, 160, 150, 130]],
+] as const) {
+  ARMOR[key] = ARMOR_KEYS.map((k, slot) =>
+    item(`${key}_${k}`, `${label}${ARMOR_LABEL[slot]}`, 'armor', `${key}_${k}` as TextureName, {
+      armor: { slot: slot as ArmorSlot, points: points[slot], durability: dur[slot] },
+    }),
+  );
+}
+
+/** Erfahrungskugel: liegt wie ein Item in der Welt, landet aber nie im Inventar (Anzahl = Punkte). */
+export const XP_ORB = item('erfahrung', 'Erfahrung', 'material', 'erfahrung', { inCatalog: false, maxStack: 30000 });
+
+// Feldfrüchte werden durch ihr Saatgut repräsentiert
+for (const [ids, seed] of [
+  [WHEAT, WHEAT_SEEDS],
+  [CARROTS, CARROT],
+  [PUMPKIN_STEM, PUMPKIN_SEEDS],
+] as const)
+  for (const id of ids) defs[id].item = seed;
+
+/** Repariert dieses Material das Werkzeug bzw. die Rüstung am Amboss? */
+export function repairMaterial(id: number): number | null {
+  const def = items[id];
+  if (!def) return null;
+  if (id === BOW) return THREAD;
+  if (id === SHEARS || id === FIRE_STEEL) return IRON_INGOT;
+  if (def.tool) return [OAK_PLANKS, 18, IRON_INGOT, LUMIT][def.tool.tier];
+  if (def.armor) return def.key.includes('leder') ? LEATHER : def.key.includes('kupfer') ? COPPER_INGOT : def.key.includes('eisen') ? IRON_INGOT : LUMIT;
+  return null;
 }
 
 export const ITEM_COUNT = nextId;

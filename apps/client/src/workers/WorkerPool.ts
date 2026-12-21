@@ -1,3 +1,4 @@
+import WorldWorker from './world.worker.ts?worker&inline';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 
 interface Job {
@@ -22,7 +23,8 @@ export class WorkerPool {
 
   constructor(readonly size: number) {
     for (let i = 0; i < size; i++) {
-      const worker = new Worker(new URL('./world.worker.ts', import.meta.url), { type: 'module', name: `welt-${i}` });
+      // Im Bundle enthalten: läuft auch in iframes, die keine eigenen Worker-Dateien laden dürfen
+      const worker = new WorldWorker({ name: `welt-${i}` });
       const slot: Slot = { worker, job: null };
       worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
         const job = slot.job;

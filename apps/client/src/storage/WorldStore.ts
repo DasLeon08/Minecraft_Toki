@@ -3,7 +3,7 @@
  * unveränderte entstehen beim Laden neu aus dem Seed.
  */
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import { columnKey, GENERATOR_VERSION, SAVE_FORMAT_VERSION, type GameMode, type ItemStack, type PlayerPersist } from '@blockcraft/shared';
+import { cleanRules, columnKey, GENERATOR_VERSION, SAVE_FORMAT_VERSION, type GameMode, type ItemStack, type MobSave, type PlayerPersist, type WorldRules } from '@blockcraft/shared';
 
 export interface WorldMeta {
   id: string;
@@ -17,8 +17,11 @@ export interface WorldMeta {
   /** Spielzeit in Ticks (Tag-Nacht-Zyklus). */
   time: number;
   version: number;
-  /** Version der Weltgenerierung bei Erstellung. */
+  /** Version der Weltgenerierung bei Erstellung (fehlt bei ganz alten Welten). */
   genVersion?: number;
+  /** Schwierigkeit und weitere Welt-Einstellungen. */
+  rules?: WorldRules;
+  weather?: 0 | 1 | 2;
 }
 
 export interface PlayerSave {
@@ -47,6 +50,8 @@ export interface SavedItem {
 interface EntitiesRecord {
   worldId: string;
   items: SavedItem[];
+  /** Tiere, Siedler und Wächter. */
+  mobs?: MobSave[];
 }
 
 interface ChunkRecord {
@@ -109,7 +114,7 @@ export class WorldStore {
     await this.db.put('worlds', meta);
   }
 
-  async createWorld(name: string, seed: number, seedText: string, mode: GameMode): Promise<WorldMeta> {
+  async createWorld(name: string, seed: number, seedText: string, mode: GameMode, rules?: Partial<WorldRules>): Promise<WorldMeta> {
     const meta: WorldMeta = {
       id: `w_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e9).toString(36)}`,
       name: name.trim() || 'Neue Welt',
@@ -121,6 +126,7 @@ export class WorldStore {
       time: 1000,
       version: SAVE_FORMAT_VERSION,
       genVersion: GENERATOR_VERSION,
+      rules: cleanRules(rules),
     };
     await this.putWorld(meta);
     return meta;
@@ -167,8 +173,12 @@ export class WorldStore {
     return (await this.db.get('entities', worldId))?.items ?? [];
   }
 
-  async saveItems(worldId: string, items: SavedItem[]): Promise<void> {
-    await this.db.put('entities', { worldId, items });
+  async loadMobs(worldId: string): Promise<MobSave[]> {
+    return (await this.db.get('entities', worldId))?.mobs ?? [];
+  }
+
+  async saveEntities(worldId: string, items: SavedItem[], mobs: MobSave[]): Promise<void> {
+    await this.db.put('entities', { worldId, items, mobs });
   }
 
   /** Gespeicherte Datenmenge einer Welt in Bytes. */
@@ -192,8 +202,9 @@ export class WorldStore {
     if (!meta) throw new Error('Welt nicht gefunden');
     const player = await this.loadPlayer(worldId);
     const items = await this.loadItems(worldId);
+    const mobs = await this.loadMobs(worldId);
     const chunks = await this.db.getAll('chunks', chunkRange(worldId));
-    const json = new TextEncoder().encode(JSON.stringify({ meta, player, items }));
+    const json = new TextEncoder().encode(JSON.stringify({ meta, player, items, mobs }));
     const parts: BlobPart[] = [];
     const header = new Uint8Array(8);
     header.set([0x42, 0x43, 0x57, 0x31]); // BCW1
@@ -221,12 +232,15 @@ export class WorldStore {
       meta: WorldMeta;
       player?: PlayerSave;
       items?: SavedItem[];
+      mobs?: MobSave[];
     };
     const fresh = await this.createWorld(`${parsed.meta.name} (Import)`, parsed.meta.seed, parsed.meta.seedText, parsed.meta.mode);
     fresh.time = parsed.meta.time;
     fresh.genVersion = parsed.meta.genVersion;
+    fresh.rules = cleanRules(parsed.meta.rules);
+    fresh.weather = parsed.meta.weather;
     await this.putWorld(fresh);
-    if (parsed.items?.length) await this.saveItems(fresh.id, parsed.items);
+    if (parsed.items?.length || parsed.mobs?.length) await this.saveEntities(fresh.id, parsed.items ?? [], parsed.mobs ?? []);
     const chunks: { cx: number; cz: number; data: Uint8Array }[] = [];
     let o = 8 + jsonLen;
     while (o + 12 <= buf.length) {

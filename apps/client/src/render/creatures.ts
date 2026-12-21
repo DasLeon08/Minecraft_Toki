@@ -1,0 +1,266 @@
+/** Figuren aus Quadern: Bauplan und Bewegung jeder Kreatur (eigene Entwürfe). */
+import * as THREE from 'three';
+import { mobSkin, MobType, WOOL_COLORS } from '@blockcraft/shared';
+import type { Part } from './BoxBatch';
+
+/** Zustand einer Figur für ein Bild. */
+export interface Pose {
+  /** Lauf-Phase und Stärke des Schwungs (0–1). */
+  walk: number;
+  swing: number;
+  headYaw: number;
+  headPitch: number;
+  /** Laufende Zeit in Sekunden (für Atmen, Zappeln). */
+  time: number;
+  /** 0–1: Angriff bzw. drohende Haltung. */
+  attack: number;
+  /** 0–1: aufgebläht. */
+  swell: number;
+  sheared: boolean;
+  grazing: boolean;
+  variant: number;
+  sneaking: boolean;
+  /** Rüstung des Spielers: Farbe je Platz (Helm, Brust, Beine, Stiefel) oder −1. */
+  armor?: readonly number[];
+  /** Grundfarbe der Kleidung (Spieler). */
+  color?: number;
+}
+
+/** Ein Teil mit optionaler Einfärbung und Drehung im Bild. */
+interface Limb extends Part {
+  rot?: (p: Pose) => [number, number, number];
+  shift?: (p: Pose) => [number, number, number];
+  tint?: (p: Pose) => number;
+  show?: (p: Pose) => boolean;
+  /** Vergrösserung in Pixeln. */
+  grow?: (p: Pose) => number;
+}
+
+const s = mobSkin;
+type V3 = [number, number, number];
+const leg = (x: number, z: number, y: number, size: V3, side: string, phase: 1 | -1, front?: string): Limb => ({
+  size,
+  pivot: [x, y, z],
+  at: [0, -size[1] / 2, 0],
+  side: s(side),
+  front: s(front ?? side),
+  rot: (p) => [Math.sin(p.walk) * 0.75 * p.swing * phase, 0, 0],
+});
+/** Kopfteile drehen sich gemeinsam um den Halsansatz. */
+const headRot = (p: Pose): V3 => [p.grazing ? -0.9 : p.headPitch, p.headYaw, 0];
+const head = (pivot: V3, at: V3, size: V3, side: string, front?: string, extra: Partial<Limb> = {}): Limb => ({ size, pivot, at, side: s(side), front: s(front ?? side), rot: headRot, ...extra });
+
+const WOOL_TINT: number[] = WOOL_COLORS.map((c) => ({ weiss: 0xffffff, grau: 0x9a969e, schwarz: 0x47424c, rot: 0xd05048, gelb: 0xf0c850, gruen: 0x70b050, blau: 0x5080d8, violett: 0xa068d0 })[c]);
+
+const BOCK_NECK: V3 = [0, 17, -8];
+const RIND_NECK: V3 = [0, 18, -9];
+const HUHN_NECK: V3 = [0, 9, -3];
+
+const MODELS: Record<MobType, Limb[]> = {
+  [MobType.Wollbock]: [
+    { size: [10, 9, 14], pivot: [0, 13, 0], at: [0, 0, 0], side: s('bock_haut') },
+    { size: [13, 12, 16], pivot: [0, 14, 0], at: [0, 0, 0], side: s('wolle'), tint: (p) => WOOL_TINT[p.variant] ?? 0xffffff, show: (p) => !p.sheared },
+    { size: [8, 4, 6], pivot: [0, 20, -5], at: [0, 0, 0], side: s('wolle'), tint: (p) => WOOL_TINT[p.variant] ?? 0xffffff, show: (p) => !p.sheared },
+    head(BOCK_NECK, [0, 1, -4], [7, 7, 8], 'bock_kopf', 'bock_gesicht'),
+    // Gerollte Hörner aus drei Stücken je Seite
+    head(BOCK_NECK, [4.5, 3.5, -2], [3, 3, 4], 'bock_horn'),
+    head(BOCK_NECK, [-4.5, 3.5, -2], [3, 3, 4], 'bock_horn'),
+    head(BOCK_NECK, [6, 1, -1], [2, 5, 3], 'bock_horn'),
+    head(BOCK_NECK, [-6, 1, -1], [2, 5, 3], 'bock_horn'),
+    head(BOCK_NECK, [6, -1.5, -3.5], [2, 2, 4], 'bock_horn'),
+    head(BOCK_NECK, [-6, -1.5, -3.5], [2, 2, 4], 'bock_horn'),
+    leg(3.2, -5, 9, [3, 9, 3], 'bock_bein', 1),
+    leg(-3.2, -5, 9, [3, 9, 3], 'bock_bein', -1),
+    leg(3.2, 5, 9, [3, 9, 3], 'bock_bein', -1),
+    leg(-3.2, 5, 9, [3, 9, 3], 'bock_bein', 1),
+  ],
+  [MobType.Grunzel]: [
+    { size: [11, 9, 15], pivot: [0, 9, 1], at: [0, 0, 0], side: s('grunzel') },
+    // Moosbüschel auf dem Rücken
+    { size: [7, 2, 10], pivot: [0, 14, 1], at: [0, 0, 0], side: s('moos') },
+    { size: [3, 3, 4], pivot: [0, 15.5, -1], at: [0, 0, 0], side: s('moos') },
+    head([0, 9, -6], [0, 0.5, -3.5], [9, 8, 7], 'grunzel', 'grunzel_gesicht'),
+    head([0, 9, -6], [0, -1.5, -8], [5, 4, 3], 'grunzel_ruessel', 'grunzel_ruessel'),
+    head([0, 9, -6], [3.4, -2.5, -8], [1, 4, 1], 'zahn'),
+    head([0, 9, -6], [-3.4, -2.5, -8], [1, 4, 1], 'zahn'),
+    head([0, 9, -6], [4.5, 4.5, -2], [3, 3, 1], 'grunzel'),
+    head([0, 9, -6], [-4.5, 4.5, -2], [3, 3, 1], 'grunzel'),
+    { size: [1, 1, 5], pivot: [0, 11, 8.5], at: [0, 0, 2], side: s('grunzel_ruessel'), rot: (p) => [0.6, Math.sin(p.time * 5) * 0.5, 0] },
+    leg(3.6, -4, 5, [3, 5, 3], 'grunzel', 1),
+    leg(-3.6, -4, 5, [3, 5, 3], 'grunzel', -1),
+    leg(3.6, 6, 5, [3, 5, 3], 'grunzel', -1),
+    leg(-3.6, 6, 5, [3, 5, 3], 'grunzel', 1),
+  ],
+  [MobType.Hornrind]: [
+    { size: [13, 12, 19], pivot: [0, 15, 1], at: [0, 0, 0], side: s('rind') },
+    { size: [10, 4, 8], pivot: [0, 22, -4], at: [0, 0, 0], side: s('rind_kopf') },
+    head(RIND_NECK, [0, 0, -4], [8, 8, 8], 'rind_kopf', 'rind_gesicht'),
+    // Weit ausladende Hörner, die nach oben schwingen
+    head(RIND_NECK, [7.5, 3, -3], [8, 2, 2], 'rind_horn'),
+    head(RIND_NECK, [-7.5, 3, -3], [8, 2, 2], 'rind_horn', undefined, {}),
+    head(RIND_NECK, [11, 6, -3], [2, 5, 2], 'rind_horn'),
+    head(RIND_NECK, [-11, 6, -3], [2, 5, 2], 'rind_horn'),
+    { size: [1, 9, 1], pivot: [0, 20, 10.5], at: [0, -4.5, 0], side: s('rind_kopf'), rot: (p) => [0.25, 0, Math.sin(p.time * 1.7) * 0.3] },
+    leg(4.2, -6, 9, [4, 9, 4], 'rind_kopf', 1),
+    leg(-4.2, -6, 9, [4, 9, 4], 'rind_kopf', -1),
+    leg(4.2, 8, 9, [4, 9, 4], 'rind_kopf', -1),
+    leg(-4.2, 8, 9, [4, 9, 4], 'rind_kopf', 1),
+  ],
+  [MobType.Pickhuhn]: [
+    { size: [6, 6, 8], pivot: [0, 7, 0.5], at: [0, 0, 0], side: s('huhn') },
+    head(HUHN_NECK, [0, 2, -1], [4, 6, 4], 'huhn', 'huhn_gesicht'),
+    head(HUHN_NECK, [0, 2, -4], [2, 2, 3], 'huhn_schnabel'),
+    head(HUHN_NECK, [0, 6.5, -0.5], [1, 4, 4], 'huhn_kamm'),
+    // Aufgestellter Schwanzfächer
+    { size: [6, 6, 1], pivot: [0, 9, 4.5], at: [0, 2.5, 0.5], side: s('huhn'), rot: () => [-0.5, 0, 0] },
+    { size: [1, 4, 6], pivot: [3.5, 9, 0.5], at: [0, -2, 0], side: s('huhn'), rot: (p) => [0, 0, p.swing > 0.95 ? Math.abs(Math.sin(p.time * 18)) : 0.06] },
+    { size: [1, 4, 6], pivot: [-3.5, 9, 0.5], at: [0, -2, 0], side: s('huhn'), rot: (p) => [0, 0, p.swing > 0.95 ? -Math.abs(Math.sin(p.time * 18)) : -0.06] },
+    leg(1.6, 0.5, 4, [1, 4, 1], 'huhn_bein', 1),
+    leg(-1.6, 0.5, 4, [1, 4, 1], 'huhn_bein', -1),
+  ],
+  [MobType.Moderling]: [
+    // Gebeugter Rumpf aus Erde, langes Moos auf Kopf und Schultern
+    { size: [9, 12, 6], pivot: [0, 9, 1], at: [0, 6, 0], side: s('moderling'), rot: () => [-0.22, 0, 0] },
+    { size: [12, 3, 8], pivot: [0, 20, -1.5], at: [0, 0, 0], side: s('moderling_moos'), rot: () => [-0.22, 0, 0] },
+    head([0, 20, -2.5], [0, 3.5, -2], [8, 7, 8], 'moderling', 'moderling_gesicht'),
+    head([0, 20, -2.5], [0, 7.6, -2], [9, 2, 9], 'moderling_moos'),
+    head([0, 20, -2.5], [3.8, 4.5, 1], [2, 6, 3], 'moderling_moos'),
+    head([0, 20, -2.5], [-3.8, 4.5, 1], [2, 6, 3], 'moderling_moos'),
+    { size: [3, 14, 3], pivot: [6, 19, -1], at: [0, -6, 0], side: s('moderling'), rot: (p) => [0.35 + p.attack * 1.1 + Math.sin(p.walk) * 0.35 * p.swing + Math.sin(p.time * 1.3) * 0.05, 0, -0.08] },
+    { size: [3, 14, 3], pivot: [-6, 19, -1], at: [0, -6, 0], side: s('moderling'), rot: (p) => [0.35 + p.attack * 1.1 - Math.sin(p.walk) * 0.35 * p.swing - Math.sin(p.time * 1.3) * 0.05, 0, 0.08] },
+    leg(2.4, 1, 9, [4, 9, 4], 'moderling', 1),
+    leg(-2.4, 1, 9, [4, 9, 4], 'moderling', -1),
+  ],
+  [MobType.Dornling]: [
+    { size: [4, 13, 4], pivot: [0, 6, 0], at: [0, 6, 0], side: s('dornling'), rot: (p) => [0, 0, Math.sin(p.time * 1.6) * 0.05] },
+    // Blätterkragen
+    { size: [15, 1, 6], pivot: [0, 19, 0], at: [0, 0, 0], side: s('dornling_blatt') },
+    { size: [6, 1, 15], pivot: [0, 19, 0], at: [0, 0, 0], side: s('dornling_blatt') },
+    head([0, 19, 0], [0, 4.5, 0], [9, 9, 9], 'dornling_kopf', 'dornling_gesicht'),
+    head([0, 19, 0], [0, 10, 0], [5, 2, 5], 'dornling_blatt'),
+    head([0, 19, 0], [5.5, 5, 0], [2, 2, 2], 'dornling_dorn'),
+    head([0, 19, 0], [-5.5, 5, 0], [2, 2, 2], 'dornling_dorn'),
+    head([0, 19, 0], [0, 5, 5.5], [2, 2, 2], 'dornling_dorn'),
+    // Rankenarme mit Dornen
+    { size: [2, 11, 2], pivot: [3, 16, 0], at: [0, -5, 0], side: s('dornling'), rot: (p) => [0.3 + p.attack * 1.4, 0, 0.55 + Math.sin(p.time * 2) * 0.08] },
+    { size: [2, 11, 2], pivot: [-3, 16, 0], at: [0, -5, 0], side: s('dornling'), rot: (p) => [0.3 + p.attack * 1.4, 0, -0.55 - Math.sin(p.time * 2) * 0.08] },
+    // Drei Wurzelbeine
+    leg(3.5, -2.5, 7, [2, 7, 2], 'dornling', 1),
+    leg(-3.5, -2.5, 7, [2, 7, 2], 'dornling', -1),
+    leg(0, 4, 7, [2, 7, 2], 'dornling', 1),
+  ],
+  [MobType.Krabbler]: [
+    { size: [13, 6, 14], pivot: [0, 6, 2], at: [0, 0, 0], side: s('krabbler_panzer') },
+    { size: [9, 2, 10], pivot: [0, 10, 2], at: [0, 0, 0], side: s('krabbler_panzer') },
+    // Kristalle auf dem Panzer
+    { size: [2, 4, 2], pivot: [2, 12, 0], at: [0, 1, 0], side: s('krabbler_kristall'), rot: () => [0.2, 0, -0.3] },
+    { size: [2, 5, 2], pivot: [-2, 12, 3], at: [0, 1, 0], side: s('krabbler_kristall'), rot: () => [-0.2, 0, 0.35] },
+    { size: [1, 3, 1], pivot: [1, 12, 6], at: [0, 1, 0], side: s('krabbler_kristall'), rot: () => [-0.4, 0, -0.1] },
+    head([0, 6, -5], [0, 0, -2.5], [7, 5, 5], 'krabbler_kopf', 'krabbler_gesicht'),
+    head([0, 6, -5], [2.5, -1.5, -6.5], [1, 1, 4], 'krabbler_kristall'),
+    head([0, 6, -5], [-2.5, -1.5, -6.5], [1, 1, 4], 'krabbler_kristall'),
+    ...[-3, 2, 7].flatMap((z, i): Limb[] =>
+      ([1, -1] as const).map((side) => ({
+        size: [9, 1.6, 1.6] as V3,
+        pivot: [6 * side, 6, z] as V3,
+        at: [4.5 * side, 0, 0] as V3,
+        side: s('krabbler_bein'),
+        rot: (p: Pose): V3 => [0, Math.sin(p.walk * 1.6 + i * 2.1) * 0.45 * p.swing + (i - 1) * -0.35 * side, (-0.55 + Math.max(0, Math.cos(p.walk * 1.6 + i * 2.1)) * 0.35 * p.swing) * side],
+      })),
+    ),
+  ],
+  [MobType.Sporling]: [
+    { size: [8, 13, 8], pivot: [0, 3, 0], at: [0, 6.5, 0], side: s('sporling_stiel'), front: s('sporling_gesicht'), grow: (p) => p.swell * 3 },
+    head([0, 15, 0], [0, 2, 0], [16, 5, 16], 'sporling_hut', undefined, { rot: (p) => [p.headPitch * 0.3, p.headYaw * 0.5, Math.sin(p.time * 2.2) * 0.04], grow: (p) => p.swell * 7 }),
+    head([0, 15, 0], [0, 5.5, 0], [10, 3, 10], 'sporling_hut', undefined, { rot: (p) => [p.headPitch * 0.3, p.headYaw * 0.5, Math.sin(p.time * 2.2) * 0.04], grow: (p) => p.swell * 7 }),
+    head([0, 15, 0], [0, -0.8, 0], [13, 1, 13], 'sporling_lamellen', undefined, { rot: (p) => [p.headPitch * 0.3, p.headYaw * 0.5, Math.sin(p.time * 2.2) * 0.04], grow: (p) => p.swell * 6 }),
+    // Kleiner Pilz am Stiel
+    { size: [5, 2, 5], pivot: [5, 7, 1], at: [0, 0, 0], side: s('sporling_hut') },
+    { size: [1.5, 3, 1.5], pivot: [5, 4.5, 1], at: [0, 0, 0], side: s('sporling_stiel') },
+    leg(2.5, 0, 4, [4, 4, 5], 'sporling_stiel', 1),
+    leg(-2.5, 0, 4, [4, 4, 5], 'sporling_stiel', -1),
+  ],
+  [MobType.Steinhueter]: [
+    { size: [20, 16, 12], pivot: [0, 24, 0], at: [0, 0, 0], side: s('hueter'), front: s('hueter_rune') },
+    { size: [12, 6, 9], pivot: [0, 14, 0], at: [0, 0, 0], side: s('hueter') },
+    { size: [8, 6, 14], pivot: [11, 32, 0], at: [0, 0, 0], side: s('hueter'), rot: () => [0, 0, -0.18] },
+    { size: [8, 6, 14], pivot: [-11, 32, 0], at: [0, 0, 0], side: s('hueter'), rot: () => [0, 0, 0.18] },
+    head([0, 32, -4], [0, 4, -2], [9, 8, 9], 'hueter', 'hueter_gesicht'),
+    { size: [7, 20, 7], pivot: [13.5, 30, 0], at: [0, -9, 0], side: s('hueter'), rot: (p) => [0.1 + p.attack * 2 - Math.sin(p.walk) * 0.45 * p.swing, 0, 0.06] },
+    { size: [7, 20, 7], pivot: [-13.5, 30, 0], at: [0, -9, 0], side: s('hueter'), rot: (p) => [0.1 + p.attack * 2 + Math.sin(p.walk) * 0.45 * p.swing, 0, -0.06] },
+    leg(4.5, 0, 12, [7, 12, 8], 'hueter', 1),
+    leg(-4.5, 0, 12, [7, 12, 8], 'hueter', -1),
+  ],
+  [MobType.Siedler]: [
+    ...['robe_bauer', 'robe_schmied', 'robe_gelehrter', 'robe_jaeger'].flatMap((robe, i): Limb[] => [
+      { size: [8, 12, 5], pivot: [0, 17, 0], at: [0, 0, 0], side: s(robe), show: (p) => p.variant % 4 === i },
+      { size: [9, 9, 6], pivot: [0, 7, 0], at: [0, 0, 0], side: s(robe), show: (p) => p.variant % 4 === i },
+      { size: [3, 10, 4], pivot: [5.5, 22, 0], at: [0, -4, 0], side: s(robe), show: (p) => p.variant % 4 === i, rot: (p) => [0.5 - Math.sin(p.walk) * 0.4 * p.swing, 0, 0] },
+      { size: [3, 10, 4], pivot: [-5.5, 22, 0], at: [0, -4, 0], side: s(robe), show: (p) => p.variant % 4 === i, rot: (p) => [0.5 + Math.sin(p.walk) * 0.4 * p.swing, 0, 0] },
+    ]),
+    head([0, 23, 0], [0, 4, 0], [8, 8, 8], 'haut', 'siedler_gesicht', { show: (p) => p.variant % 2 === 0 }),
+    head([0, 23, 0], [0, 4, 0], [8, 8, 8], 'haut', 'siedler_gesicht2', { show: (p) => p.variant % 2 === 1 }),
+    // Bauer: Strohhut, andere: Lederkappe
+    head([0, 23, 0], [0, 7.5, 0], [14, 1, 14], 'hut_stroh', undefined, { show: (p) => p.variant % 4 === 0 }),
+    head([0, 23, 0], [0, 9, 0], [8, 3, 8], 'hut_stroh', undefined, { show: (p) => p.variant % 4 === 0 }),
+    head([0, 23, 0], [0, 8, 0.5], [9, 3, 9], 'hut_leder', undefined, { show: (p) => p.variant % 4 !== 0 }),
+    leg(2, 0, 4, [3, 4, 4], 'stiefel', 1),
+    leg(-2, 0, 4, [3, 4, 4], 'stiefel', -1),
+  ],
+};
+
+const armorShow = (slot: number) => (p: Pose): boolean => (p.armor?.[slot] ?? -1) >= 0;
+const armorTint = (slot: number) => (p: Pose): number => Math.max(0, p.armor?.[slot] ?? 0xffffff);
+const WANDERER_HEAD: V3 = [0, 23, 0];
+const armRot = (side: 1 | -1) => (p: Pose): V3 => [-Math.sin(p.walk) * 0.7 * p.swing * side + (side === -1 ? p.attack * 1.7 : 0), 0, 0.05 * side];
+
+/** Spielfigur «Wanderer» (rechte Hand auf der −X-Seite, Blick nach −Z). */
+export const WANDERER: Limb[] = [
+  head(WANDERER_HEAD, [0, 4, 0], [8, 8, 8], 'haar', 'wanderer_gesicht'),
+  head(WANDERER_HEAD, [0, 4.5, 0], [8, 8, 8], 'metall', undefined, { show: armorShow(0), tint: armorTint(0), grow: () => 1.4, at: [0, 5.6, 0.6], size: [8, 6, 8] }),
+  { size: [8, 12, 5], pivot: [0, 17, 0], at: [0, 0, 0], side: s('stoff'), tint: (p) => p.color ?? 0xffffff },
+  // Schal
+  { size: [9, 2, 7], pivot: [0, 22.5, 0], at: [0, 0, 0], side: s('stoff'), tint: () => 0xe8dcc0 },
+  { size: [8, 12, 5], pivot: [0, 17, 0], at: [0, 0, 0], side: s('metall'), show: armorShow(1), tint: armorTint(1), grow: () => 1.2 },
+  { size: [3, 11, 4], pivot: [5.6, 22, 0], at: [0, -4.5, 0], side: s('stoff'), tint: (p) => p.color ?? 0xffffff, rot: armRot(1) },
+  { size: [3, 11, 4], pivot: [-5.6, 22, 0], at: [0, -4.5, 0], side: s('stoff'), tint: (p) => p.color ?? 0xffffff, rot: armRot(-1) },
+  { size: [3.2, 3, 4.2], pivot: [5.6, 22, 0], at: [0, -9.6, 0], side: s('haut'), rot: armRot(1) },
+  { size: [3.2, 3, 4.2], pivot: [-5.6, 22, 0], at: [0, -9.6, 0], side: s('haut'), rot: armRot(-1) },
+  leg(2.1, 0, 11, [4, 11, 4], 'hose', 1),
+  leg(-2.1, 0, 11, [4, 11, 4], 'hose', -1),
+  { ...leg(2.1, 0, 11, [4, 7, 4], 'metall', 1), show: armorShow(2), tint: armorTint(2), grow: () => 0.9 },
+  { ...leg(-2.1, 0, 11, [4, 7, 4], 'metall', -1), show: armorShow(2), tint: armorTint(2), grow: () => 0.9 },
+  { ...leg(2.1, 0, 11, [4, 4, 4.6], 'stiefel', 1), at: [0, -9.4, -0.2], grow: () => 0.4 },
+  { ...leg(-2.1, 0, 11, [4, 4, 4.6], 'stiefel', -1), at: [0, -9.4, -0.2], grow: () => 0.4 },
+  { ...leg(2.1, 0, 11, [4, 4, 4.6], 'metall', 1), at: [0, -9.4, -0.2], show: armorShow(3), tint: armorTint(3), grow: () => 1.3 },
+  { ...leg(-2.1, 0, 11, [4, 4, 4.6], 'metall', -1), at: [0, -9.4, -0.2], show: armorShow(3), tint: armorTint(3), grow: () => 1.3 },
+];
+
+export function modelFor(type: MobType): Limb[] {
+  return MODELS[type];
+}
+
+const partMatrix = new THREE.Matrix4();
+const local = new THREE.Matrix4();
+const euler = new THREE.Euler();
+
+/** Zeichnet alle Teile einer Figur in den Stapel. `base` = Lage der Füsse in der Welt. */
+export function drawModel(
+  batch: { add: (m: THREE.Matrix4, p: Part, r: number, g: number, b: number, flash: number, grow?: number) => void },
+  model: Limb[],
+  base: THREE.Matrix4,
+  pose: Pose,
+  light: readonly [number, number, number],
+  flash: number,
+): void {
+  for (const l of model) {
+    if (l.show && !l.show(pose)) continue;
+    const r = l.rot?.(pose);
+    if (r) local.makeRotationFromEuler(euler.set(r[0], r[1], r[2], 'YXZ'));
+    else local.identity();
+    local.setPosition(l.pivot[0] / 16, l.pivot[1] / 16, l.pivot[2] / 16);
+    partMatrix.multiplyMatrices(base, local);
+    const t = l.tint?.(pose) ?? 0xffffff;
+    batch.add(partMatrix, l, (light[0] * ((t >> 16) & 255)) / 255, (light[1] * ((t >> 8) & 255)) / 255, (light[2] * (t & 255)) / 255, flash, l.grow?.(pose) ?? 0);
+  }
+}

@@ -6,6 +6,11 @@ import {
   AIR,
   applyBlockChange,
   BIOME_NAMES,
+  cleanRules,
+  createGenerator,
+  isDry,
+  isSnowy,
+  selectionBoxes,
   Frame,
   ChunkColumn,
   columnKey,
@@ -17,7 +22,9 @@ import {
   LocalTransport,
   maxStack,
   Sim,
-  TerrainGenerator,
+  type Cell,
+  type WorldGenerator,
+  type WorldRules,
   TICK_SECONDS,
   TICKS_PER_SECOND,
   World,
@@ -28,18 +35,28 @@ import {
   type ServerEvent,
   type Transport,
 } from '@blockcraft/shared';
+import * as THREE from 'three';
 import type { BinaryFrame, WsTransport } from '../net/WsTransport';
 import { PlayerRenderer } from '../render/PlayerRenderer';
 import { Sound } from '../audio/Sound';
-import { env, workerCount } from '../config/env';
+import { env, testMode, workerCount } from '../config/env';
 import { Input } from '../input/Input';
 import { PlayerController } from '../player/PlayerController';
+import { entityLight } from '../render/entityLight';
 import { Renderer } from '../render/Renderer';
+import { tokiAchievement } from '../net/toki';
 import { settings } from '../settings';
 import type { WorldMeta, WorldStore } from '../storage/WorldStore';
 import {
+  aiming,
+  attackCharge,
+  burning,
   chatLog,
   deathMessage,
+  goalToast,
+  hurtAt,
+  sleepInfo,
+  worldRules,
   debugInfo,
   eatProgress,
   loadingProgress,
@@ -107,7 +124,7 @@ export class Game {
   private leaving = false;
   private pool: WorkerPool | null = null;
   private streamer: ChunkStreamer | null = null;
-  private readonly gen: TerrainGenerator;
+  readonly generator: WorldGenerator;
   private savedKeys = new Set<number>();
   private readonly pendingSaves = new Map<number, Uint8Array>();
   private running = false;
@@ -123,6 +140,13 @@ export class Game {
   private hasSave = false;
   private startedAt = 0;
   private stepDistance = 0;
+  /** Aktuelles Wetter (0 klar, 1 Regen, 2 Gewitter). */
+  private weather: 0 | 1 | 2 = 0;
+  private biome = 0;
+  private biomeKey = '';
+  private readonly chest = new THREE.Vector3();
+  private readonly handLight: [number, number, number] = [1, 1, 1];
+  private lightning = 8;
   /** Bildschirm im vorherigen Frame (verhindert doppelte Tastenverarbeitung durch UI und Spiel). */
   private prevScreen = screen.value;
   /** Zeit bis zum Spawn in ms (für Tests/Statistik). */
@@ -142,7 +166,7 @@ export class Game {
     readonly meta: WorldMeta,
     private readonly options: GameOptions = {},
   ) {
-    this.gen = new TerrainGenerator(meta.seed);
+    this.generator = createGenerator(meta.seed, meta.genVersion ?? 2);
     this.sim = new Sim({
       world: this.world,
       light: this.light,
@@ -150,15 +174,27 @@ export class Game {
       dayLengthTicks: env.VITE_DAY_LENGTH_SECONDS * TICKS_PER_SECOND,
       mode: meta.mode,
       seed: meta.seed,
+      rules: cleanRules(meta.rules),
+      spawnMobs: !options.bench && !options.remote,
     });
+    worldRules.value = options.remote?.joined.rules ?? this.sim.rules;
+    this.sim.weather = meta.weather ?? 0;
+    this.weather = this.sim.weather;
     this.simPlayer = this.sim.addPlayer(1, meta.mode);
     this.remote = options.remote ?? null;
     this.transport = this.remote ? this.remote.transport : new LocalTransport(this.sim, 1);
     this.renderer = new Renderer(container, meta.seed);
     this.input = new Input(this.renderer.canvas);
-    this.player = new PlayerController(this.world, this.input, (m) => this.sendFromPlayer(m));
+    this.players = new PlayerRenderer(() => this.remote?.joined.playerId ?? null, this.renderer.figures, this.renderer.models);
+    this.player = new PlayerController(this.world, this.input, (m) => this.sendFromPlayer(m), this.renderer.mobs, this.players);
     this.player.creative = meta.mode === 'creative';
-    this.players = new PlayerRenderer(() => this.remote?.joined.playerId ?? null);
+    this.player.onSwing = () => this.renderer.hand.swing();
+    this.player.onLook = (y, p) => this.renderer.hand.look(y, p);
+    this.player.onChip = (t) => {
+      this.renderer.particles.chip(t.x + t.hx, t.y + t.hy, t.z + t.hz, t.nx, t.ny, t.nz, t.id);
+      this.sound.dig(t.id, t.x + 0.5, t.y + 0.5, t.z + 0.5);
+    };
+    this.player.onPredict = (cells) => this.predict(cells);
     this.renderer.scene.add(this.players.group);
     if (this.remote) {
       const t = this.remote.transport;
@@ -175,9 +211,13 @@ export class Game {
   private sendFromPlayer(m: ClientMessage): void {
     if (this.remote) {
       if (m.t === 'breakBlock') applyBlockChange(this.world, this.light, m.x, m.y, m.z, AIR);
-      else if (m.t === 'placeBlock') applyBlockChange(this.world, this.light, m.x, m.y, m.z, m.id);
     }
     this.transport.send(m);
+  }
+
+  /** Mehrspieler: gesetzte Zellen sofort zeigen, der Server bestätigt oder korrigiert sie. */
+  private predict(cells: Cell[]): void {
+    if (this.remote) for (const c of cells) applyBlockChange(this.world, this.light, c.x, c.y, c.z, c.id);
   }
 
   private onFrame(f: BinaryFrame): void {
@@ -210,7 +250,7 @@ export class Game {
     windowState.value = null;
 
     this.pool = new WorkerPool(workerCount());
-    await this.pool.broadcast({ op: 'init', seed: this.meta.seed });
+    await this.pool.broadcast({ op: 'init', seed: this.meta.seed, genVersion: this.generator.version });
 
     const store = this.options.bench || this.remote ? null : this.store;
     const p = this.simPlayer;
@@ -219,6 +259,7 @@ export class Game {
       this.hasSave = true;
       this.spawn = { ...j.position };
       this.player.creative = j.mode === 'creative';
+      this.weather = j.weather;
       roomInfo.value = { code: j.code, host: j.host, worldName: j.worldName, players: [] };
       chatLog.value = [];
     }
@@ -241,9 +282,10 @@ export class Game {
         }
       }
       this.sim.loadItems(await store.loadItems(this.meta.id));
+      this.sim.mobs.load(await store.loadMobs(this.meta.id));
     }
     if (!this.hasSave && !this.remote) {
-      const s = this.gen.findSpawn();
+      const s = this.generator.findSpawn();
       this.spawn = this.options.bench ? { x: 0.5, y: 110, z: 0.5 } : s;
       if (this.options.bench) this.player.body.flying = true;
       if (this.meta.mode === 'creative') DEFAULT_HOTBAR.forEach((id, i) => (p.inventory.main.slots[i] = { id, count: maxStack(id) }));
@@ -276,8 +318,7 @@ export class Game {
     this.earlyFrames = [];
 
     // Pointer-Lock-Wechsel → Pause
-    const onLock = (): void => {
-      const locked = document.pointerLockElement === this.renderer.canvas;
+    this.input.onLockChange = (locked): void => {
       pointerLocked.value = locked;
       if (locked) {
         this.sound.resume();
@@ -287,8 +328,6 @@ export class Game {
       }
       this.suppressPause = false;
     };
-    document.addEventListener('pointerlockchange', onLock);
-    this.cleanups.push(() => document.removeEventListener('pointerlockchange', onLock));
     const onHide = (): void => {
       if (document.visibilityState === 'hidden') void this.save();
     };
@@ -298,6 +337,14 @@ export class Game {
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pagehide', onHide);
     });
+    // Versehentliches Schliessen (z. B. Strg+W) während des Spielens abfangen
+    const onLeave = (e: BeforeUnloadEvent): void => {
+      if (screen.value !== 'playing' || this.options.bench || testMode) return;
+      void this.save();
+      e.preventDefault();
+    };
+    window.addEventListener('beforeunload', onLeave);
+    this.cleanups.push(() => window.removeEventListener('beforeunload', onLeave));
     this.cleanups.push(settings.subscribe(() => this.applySettings()));
     this.renderer.canvas.addEventListener('click', this.onCanvasClick);
     this.cleanups.push(() => this.renderer.canvas.removeEventListener('click', this.onCanvasClick));
@@ -381,7 +428,8 @@ export class Game {
               selected: selectedSlot.value,
               state: ev.player,
             }),
-            this.store.putWorld({ ...this.meta }),
+            this.store.saveEntities(this.meta.id, ev.items, ev.mobs),
+            this.store.putWorld({ ...this.meta, rules: ev.rules }),
           ]).then(() => undefined);
           this.pendingHostWrites.add(w);
           void w.finally(() => this.pendingHostWrites.delete(w));
@@ -399,7 +447,14 @@ export class Game {
         playerState.value = ev.state;
         this.player.state = ev.state;
         this.player.creative = ev.state.mode === 'creative';
+        burning.value = ev.state.fire;
         if (ev.state.dead && screen.value !== 'dead' && this.phase === 'playing') this.showDeath();
+        // Schlafen/Aufwachen: Figur ins Bett bzw. daneben stellen
+        if (ev.state.sleeping !== this.wasSleeping) this.onSleepChange(ev.state.sleeping);
+        if (ev.state.selected !== selectedSlot.value && !this.remote) {
+          selectedSlot.value = ev.state.selected;
+          this.player.selected = ev.state.selected;
+        }
         break;
       }
       case 'window':
@@ -414,10 +469,47 @@ export class Game {
         }
         break;
       case 'items':
-        this.renderer.items.sync(ev.list);
+        this.renderer.items.sync(ev.list, this.chest);
+        break;
+      case 'mobs':
+        this.renderer.mobs.sync(ev.list);
+        break;
+      case 'objects':
+        this.renderer.objects.sync(ev.list);
+        break;
+      case 'push':
+        this.player.push(ev.vx, ev.vy, ev.vz);
+        break;
+      case 'hurt':
+        this.player.hurt(ev.yaw);
+        hurtAt.value = performance.now();
+        break;
+      case 'particles':
+        this.renderer.particles.emit(ev.kind, ev.x, ev.y, ev.z, ev.count, ev.block);
+        break;
+      case 'explosion':
+        this.renderer.particles.emit('explosion', ev.x, ev.y, ev.z, 40);
+        break;
+      case 'weather':
+        this.weather = ev.kind;
+        break;
+      case 'rules':
+        worldRules.value = ev.rules;
+        this.meta.rules = ev.rules;
+        break;
+      case 'sleep':
+        sleepInfo.value = ev.sleeping ? { sleeping: ev.sleeping, total: ev.total } : null;
+        break;
+      case 'notice':
+        showNotice(ev.text);
+        break;
+      case 'goal':
+        goalToast.value = ev.id;
+        this.sound.play('levelUp');
+        tokiAchievement(ev.id);
         break;
       case 'sound':
-        this.sound.play(ev.name, ev.x, ev.y, ev.z, ev.block);
+        this.sound.play(ev.name, ev.x, ev.y, ev.z, ev.block, ev.mob);
         break;
       case 'teleport':
         this.player.body.setPosition(ev.x, ev.y, ev.z);
@@ -432,6 +524,49 @@ export class Game {
       default:
         break;
     }
+  }
+
+  private wasSleeping = false;
+
+  private onSleepChange(sleeping: boolean): void {
+    this.wasSleeping = sleeping;
+    const b = this.player.body;
+    if (sleeping) {
+      const p = this.remote ? null : this.simPlayer.sleeping;
+      if (p) b.setPosition(p.x + 0.5, p.y + 0.56, p.z + 0.5);
+      return;
+    }
+    // Neben dem Bett aufstehen
+    const x = Math.floor(b.x);
+    const y = Math.floor(b.y);
+    const z = Math.floor(b.z);
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+      [1, 1],
+      [-1, -1],
+    ]) {
+      const free = [0, 1].every((dy) => !getBlock(this.world.getBlock(x + dx, y + dy, z + dz)).solid) && getBlock(this.world.getBlock(x + dx, y - 1, z + dz)).solid;
+      if (free) {
+        b.setPosition(x + dx + 0.5, y, z + dz + 0.5);
+        return;
+      }
+    }
+    b.setPosition(b.x, y + 0.6, b.z);
+  }
+
+  wake(): void {
+    this.transport.send({ t: 'wake' });
+  }
+
+  setRules(rules: Partial<WorldRules>): void {
+    this.transport.send({ t: 'setRules', rules });
+  }
+
+  recipe(index: number, all: boolean): void {
+    this.transport.send({ t: 'recipe', index, all });
   }
 
   private showDeath(): void {
@@ -466,7 +601,7 @@ export class Game {
     const rd = this.options.bench ? Math.min(env.VITE_MAX_RENDER_DISTANCE, 8) : this.remote ? this.remote.joined.viewDistance : s.renderDistance;
     if (this.streamer) this.streamer.renderDistance = rd;
     this.renderer.renderDistance = rd;
-    this.renderer.setFov(s.fov);
+    this.renderer.gamma = s.brightness / 100;
     if (this.renderer.renderScale !== s.renderScale) {
       this.renderer.renderScale = s.renderScale;
       this.renderer.resize();
@@ -476,8 +611,10 @@ export class Game {
 
   /** `quiet`: kein Hinweis bei Misserfolg (z. B. automatischer Versuch ohne Nutzerklick). */
   async lock(quiet = false): Promise<void> {
-    const ok = await this.input.lock();
-    if (!ok && !quiet) showNotice('Maus konnte nicht eingefangen werden. Klicke ins Spielfeld (im iframe wird «allow=pointer-lock» benötigt).');
+    const wasFree = this.input.free;
+    const r = await this.input.lock(!quiet);
+    if (r === 'free' && !wasFree) showNotice('Die Maus kann hier nicht eingefangen werden: Bewege sie zum Umschauen, am Rand dreht sich die Kamera weiter. Esc = Pause.', 9000);
+    else if (r === 'failed' && !quiet) showNotice('Klicke nochmals ins Spielfeld, um weiterzuspielen.');
   }
 
   resume(): void {
@@ -491,6 +628,15 @@ export class Game {
   }
   windowSwap(slot: number, hotbar: number): void {
     this.transport.send({ t: 'windowSwap', slot, hotbar });
+  }
+  windowCollect(): void {
+    this.transport.send({ t: 'windowCollect' });
+  }
+  runeChoose(index: number): void {
+    this.transport.send({ t: 'runeChoose', index });
+  }
+  trade(index: number): void {
+    this.transport.send({ t: 'trade', index });
   }
   creativePick(id: number, count: number): void {
     this.transport.send({ t: 'creativePick', id, count });
@@ -532,6 +678,7 @@ export class Game {
     this.last = now;
     this.seconds += dt;
     this.updateFps(dt);
+    this.input.update(dt);
     const streamer = this.streamer!;
     const body = this.player.body;
 
@@ -547,7 +694,8 @@ export class Game {
       return;
     }
 
-    const paused = screen.value === 'paused' || screen.value === 'settings' || screen.value === 'keys';
+    // Im Mehrspieler läuft die Welt weiter
+    const paused = !this.remote && ['paused', 'settings', 'keys', 'goals'].includes(screen.value);
     const dead = this.isDead;
     if (!paused) {
       this.acc += dt;
@@ -572,8 +720,13 @@ export class Game {
     this.player.frame(dt, this.renderer.camera, alpha, settings.value.sensitivity, settings.value.invertY, screen.value === 'playing' && !dead);
     eatProgress.value = this.player.eatProgress;
     const t = this.player.target;
-    this.renderer.setHighlight(t && screen.value === 'playing' ? t : null);
-    this.renderer.breakOverlay.update(t, this.player.breakProgress);
+    const outline = t ? this.outline(t) : undefined;
+    const looking = screen.value === 'playing' && !this.player.entity && !this.player.sleeping;
+    this.renderer.setHighlight(t && looking ? t : null, outline);
+    this.renderer.breakOverlay.update(t, this.player.breakProgress, outline);
+    aiming.value = !!this.player.entity;
+    attackCharge.value = Math.round(this.player.attackCharge * 20) / 20;
+    this.renderer.setFov(settings.value.fov * this.player.fovScale);
 
     if (body.y < -40 && this.mode === 'creative') {
       const y = this.player.findFreeSpot(this.spawn.x, 60, this.spawn.z);
@@ -581,14 +734,13 @@ export class Game {
     }
 
     streamer.update(body.x, body.y, body.z, 4);
-    this.players.update(this.world, this.renderer.sky.state.daylight);
+    this.updateScene(paused ? 0 : dt);
     this.renderer.underwater = body.eyesInWater;
     underwater.value = body.eyesInWater;
-    this.renderer.items.update(this.seconds, this.world, this.renderer.sky.state.daylight);
     const cam = this.renderer.camera.position;
     this.sound.setListener(cam.x, cam.y, cam.z, this.player.yaw);
-    this.sound.update(dt, this.renderer.sky.state.daylight);
-    this.renderer.render(this.dayFraction(alpha), this.seconds);
+    this.sound.update(dt, this.renderer.sky.state.daylight, this.renderer.weather.strength, this.caveDepth());
+    this.renderer.render(this.dayFraction(alpha), this.seconds, Math.floor(this.time / this.dayLengthTicks));
 
     if (this.options.bench) this.benchFrame(dt);
     else {
@@ -601,6 +753,71 @@ export class Game {
     this.prevScreen = screen.value;
     this.input.endFrame();
   };
+
+  /** Umriss des anvisierten Blocks (umschliesst alle Quader seiner Form). */
+  private outline(t: { x: number; y: number; z: number; id: number }): number[] {
+    const o = [16, 16, 16, 0, 0, 0];
+    for (const b of selectionBoxes(t.id, (x, y, z) => this.world.getBlock(x, y, z), t.x, t.y, t.z))
+      for (let i = 0; i < 3; i++) {
+        o[i] = Math.min(o[i], b[i]);
+        o[i + 3] = Math.max(o[i + 3], b[i + 3]);
+      }
+    return o[3] > 0 ? o : [0, 0, 0, 16, 16, 16];
+  }
+
+  /** Kreaturen, Spieler, Items, Partikel, Wetter und Hand für dieses Bild. */
+  private updateScene(dt: number): void {
+    const r = this.renderer;
+    const b = this.player.body;
+    const env = r.lightEnv;
+    const cam = r.camera;
+    this.chest.set(b.x, b.y + 0.9, b.z);
+    r.figures.begin();
+    r.mobs.update(dt, this.seconds, this.world, env);
+    this.players.update(dt, this.seconds, this.world, env);
+    r.figures.end();
+    r.items.update(dt, this.seconds, this.world, env, cam, this.chest);
+    r.objects.update(dt, this.seconds, this.world, env);
+    r.particles.update(dt, this.world, env, r.canvas.height);
+    r.inLava = getBlock(this.world.getBlock(Math.floor(cam.position.x), Math.floor(cam.position.y), Math.floor(cam.position.z))).lavaLevel >= 0;
+
+    const key = `${Math.floor(b.x) >> 2},${Math.floor(b.z) >> 2}`;
+    if (key !== this.biomeKey) {
+      this.biomeKey = key;
+      this.biome = this.generator.sample(Math.floor(b.x), Math.floor(b.z)).biome;
+    }
+    const kind = isDry(this.biome) ? 0 : isSnowy(this.biome, cam.position.y) ? 2 : 1;
+    r.weather.update(dt, cam.position, this.world, this.weather > 0, kind);
+    if (this.weather === 2 && dt > 0) {
+      this.lightning -= dt;
+      if (this.lightning <= 0) {
+        this.lightning = 5 + Math.random() * 16;
+        r.sky.flash = 1;
+        setTimeout(() => this.running && this.sound.play('thunder'), 300 + Math.random() * 1800);
+      }
+    }
+
+    r.showHand = this.phase === 'playing' && !this.isDead && !this.player.sleeping && !this.options.bench;
+    if (!r.showHand) return;
+    entityLight(this.world, cam.position.x, cam.position.y, cam.position.z, env, this.handLight);
+    r.hand.update(dt, {
+      itemId: this.player.held()?.id ?? 0,
+      bob: this.player.bobPhase,
+      moving: b.flying ? 0 : this.player.moving,
+      eating: this.player.eatProgress,
+      drawing: this.player.drawProgress,
+      light: this.handLight,
+      color: 0xf2b544,
+      visible: true,
+    });
+  }
+
+  /** 0–1: wie tief unter der Erde der Spieler ist (für Höhlengeräusche). */
+  private caveDepth(): number {
+    const b = this.player.body;
+    const l = this.world.getLight(Math.floor(b.x), Math.floor(b.y + 1), Math.floor(b.z));
+    return l >> 4 > 2 || b.y > 58 ? 0 : 1;
+  }
 
   private footsteps(wasGround: boolean): void {
     const b = this.player.body;
@@ -647,6 +864,12 @@ export class Game {
     const inp = this.input;
     if (inp.wasPressed('debug')) showDebug.value = !showDebug.value;
     const was = this.prevScreen;
+    if (inp.wasPressed('goals') && screen.value === 'playing' && was === 'playing') {
+      this.suppressPause = true;
+      screen.value = 'goals';
+      this.input.unlock();
+      return;
+    }
     if (inp.wasPressed('inventory')) {
       if (screen.value === 'playing' && was === 'playing') this.openInventory();
       else if (screen.value === 'inventory' && was === 'inventory') this.closeInventory();
@@ -704,7 +927,7 @@ export class Game {
       chunkX: fx >> 4,
       chunkZ: fz >> 4,
       facing: this.player.facingName(),
-      biome: BIOME_NAMES[this.gen.sample(fx, fz).biome],
+      biome: BIOME_NAMES[this.generator.sample(fx, fz).biome],
       light: `Sonne ${l >> 4}, Block ${l & 15}`,
       loaded: this.streamer?.loadedCount ?? 0,
       meshes: this.renderer.chunks.count,
@@ -754,6 +977,8 @@ export class Game {
       this.meta.time = this.sim.time;
       this.meta.lastPlayed = Date.now();
       this.meta.mode = this.simPlayer.mode;
+      this.meta.rules = this.sim.rules;
+      this.meta.weather = this.sim.weather;
       await Promise.all([
         store.saveChunks(this.meta.id, chunks),
         store.savePlayer({
@@ -767,7 +992,7 @@ export class Game {
           selected: selectedSlot.value,
           state: this.simPlayer.persist(),
         }),
-        store.saveItems(this.meta.id, this.sim.serializeItems()),
+        store.saveEntities(this.meta.id, this.sim.serializeItems(), this.sim.mobs.serialize()),
         store.putWorld({ ...this.meta }),
       ]);
     };
@@ -816,6 +1041,9 @@ export class Game {
     this.sound.dispose();
     this.players.dispose();
     roomInfo.value = null;
+    sleepInfo.value = null;
+    burning.value = false;
+    aiming.value = false;
     this.renderer.dispose();
     this.world.clear();
     playerState.value = null;

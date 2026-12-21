@@ -17,6 +17,8 @@ export interface Settings {
   volumeMaster: number;
   volumeEffects: number;
   volumeMusic: number;
+  /** Helligkeit dunkler Bereiche in Prozent (0–100). */
+  brightness: number;
 }
 
 const KEY = 'bc.settings.v1';
@@ -28,10 +30,11 @@ export const DEFAULT_SETTINGS: Settings = {
   invertY: false,
   showFps: false,
   renderScale: 1,
-  textureStyle: 2,
+  textureStyle: 1,
   volumeMaster: 80,
   volumeEffects: 100,
   volumeMusic: 50,
+  brightness: 30,
 };
 
 function load(): Settings {
@@ -43,7 +46,8 @@ function load(): Settings {
       s.fov = Math.max(50, Math.min(110, s.fov));
       s.sensitivity = Math.max(10, Math.min(300, s.sensitivity));
       s.renderScale = Math.max(0.5, Math.min(1, s.renderScale));
-      if (![1, 2, 4].includes(s.textureStyle)) s.textureStyle = 2;
+      if (![1, 2, 4].includes(s.textureStyle)) s.textureStyle = 1;
+      s.brightness = Math.max(0, Math.min(100, Number(s.brightness) || 0));
       return s;
     }
   } catch {

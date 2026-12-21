@@ -1,54 +1,58 @@
 # Einbettung (z. B. auf Toki)
 
-## Upload auf Toki
+## Auf Toki veröffentlichen
 
-Toki will einen Ordner, in dem `index.html` direkt liegt. Zwei Möglichkeiten:
+**Am einfachsten: «Von GitHub».** In den Einstellungen des Spiels auf Toki bei «Wo läuft das Spiel?»
+**Von GitHub** wählen, dieses Repository und den Branch **`toki`**. Dort liegt nur das fertige Spiel
+(`index.html`, `assets/`, `bilder/`, `sw.js`, `favicon.svg`, `toki.json`). Die GitHub Action
+`.github/workflows/toki.yml` baut den Branch bei jedem Push auf `main` neu – Toki bekommt neue
+Versionen dann ohne Hochladen von Hand. Bitte nichts direkt in `toki` ändern.
 
-1. **Hauptordner des Repos:** Dort liegt der fertige Web-Export (`index.html`, `assets/`,
-   `sw.js`, `favicon.svg`) direkt neben dem Quellcode. ZIP von `main` laden
-   (https://github.com/DasLeon08/Minecraft_Toki/archive/refs/heads/main.zip), entpacken und den Ordner
-   `Minecraft_Toki-main` auswählen – oder einfach deinen geklonten Repo-Ordner.
-2. **Nur das Spiel ohne Quellcode:** Branch `toki`
-   (https://github.com/DasLeon08/Minecraft_Toki/archive/refs/heads/toki.zip), entpackt `Minecraft_Toki-toki`.
+**Von Hand hochladen:** Branch `toki` als ZIP laden
+(https://github.com/DasLeon08/Minecraft_Toki/archive/refs/heads/toki.zip) und dieses ZIP bei Toki
+ablegen. Der Hauptordner von `main` enthält denselben Export direkt neben dem Quellcode – damit geht es
+auch, es wird dann aber unnötig der ganze Quellcode mit hochgeladen (Toki-Grenze: 100 MB, 3000 Dateien).
 
-Der Branch `toki` enthält nur das fertige Spiel (`index.html` im Root, `assets/`, `sw.js`,
-`favicon.svg`). Die GitHub Action `.github/workflows/toki.yml` baut ihn bei jedem Push auf
-`main` automatisch neu (oder manuell über «Actions → Toki-Build → Run workflow»).
-Bitte nichts von Hand in `toki` ändern – der Branch wird jedes Mal überschrieben.
+### Was das Spiel mit Toki austauscht
 
-Falls Toki keinen Branch auswählen lässt: In GitHub unter *Settings → Branches* den
-Standard-Branch auf `toki` stellen. Render bleibt davon unberührt (`render.yaml` nutzt `main`).
+| Funktion | Verhalten |
+|---|---|
+| `toki.json` | Titel, Beschreibung, Bilder, Steuerung und 25 Erfolge für die Spieleseite |
+| Erfolge | Erreichte Ziele werden mit `toki.achievement(id)` gemeldet |
+| Freunde einladen | Ist ein Raum offen, kennt Toki den Code (`toki.room`). Einladungen öffnen das Spiel mit `?room=CODE` und führen direkt in den Raum. Nur wenn `VITE_SERVER_URL` gesetzt ist. |
+| Name | Der Toki-Name wird im Mehrspieler-Menü vorgeschlagen |
+
+Ausserhalb von Toki passiert nichts davon. Der Code dazu steht in `apps/client/src/net/toki.ts`.
+
+Toki liefert Spiele unter `https://<spiel>.playtoki.app` aus. Darum erlaubt der Multiplayer-Server
+`https://*.playtoki.app` (`ALLOWED_ORIGINS` in `render.yaml`).
 
 Der Build ist eine normale Webseite mit `index.html` als Einstieg und nur relativen
 Pfaden. Er funktioniert auf jedem Host und in iframes.
 
-## Falls du das Spiel selbst per iframe einbettest
-
-Toki liefert die Dateien aus dem Branch `toki` aus. Bettest du das Spiel anderswo ein, zeigt das
-iframe auf die Adresse, unter der diese Dateien liegen (nicht auf Render – Render ist nur der
-Multiplayer-Server):
+## Einbettung in andere Seiten
 
 ```html
-<iframe
-  src="https://<adresse-des-spiels>/"
-  width="1280" height="720"
-  style="border:0; width:100%; aspect-ratio:16/9"
-  allow="fullscreen; pointer-lock; gamepad"
-  allowfullscreen>
-</iframe>
+<iframe src="https://<adresse-des-spiels>/" style="border:0; width:100%; aspect-ratio:16/9"
+  allow="fullscreen; autoplay; gamepad; clipboard-write" allowfullscreen></iframe>
 ```
 
-- **`pointer-lock`** ist nötig, damit die Maus zur Kamerasteuerung eingefangen werden kann.
-- Falls das iframe ein `sandbox`-Attribut hat, braucht es zusätzlich:
-  `sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads"`
-  (`allow-same-origin` für IndexedDB/Spielstände, `allow-downloads` für den Welt-Export).
+- Mit einem `sandbox`-Attribut läuft das Spiel ebenfalls, am besten mit
+  `sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads"`.
+  - Ohne `allow-pointer-lock` wechselt es in den **freien Modus**: Die Maus wird nicht eingefangen,
+    die Kamera dreht am Rand des Spielfelds weiter.
+  - Ohne `allow-same-origin` gibt es keinen Speicher, Welten gehen beim Schliessen verloren
+    (das Spiel weist darauf hin).
 - Der Spiel-Host darf keinen `X-Frame-Options: DENY`-Header senden.
+- `tests/e2e/toki.spec.ts` prüft die normale und die strengste Einbettung.
 
 ## Wichtig zu Spielständen
 
 Browser trennen den Speicher von iframes nach einbettender Seite («Storage Partitioning»).
 Spielstände auf Toki sind daher getrennt von Spielständen, die unter einer anderen Adresse
 entstehen. Mit **Exportieren/Importieren** in der Weltauswahl lassen sie sich übertragen.
+Tokis automatische Sicherung kopiert nur `localStorage` (Einstellungen, Name). Welten sind dafür zu
+gross und liegen in IndexedDB auf dem jeweiligen Gerät.
 
 ## Statische Dateien von Hand
 

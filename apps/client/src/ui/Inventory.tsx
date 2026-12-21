@@ -1,9 +1,11 @@
 /** Fenster für Inventar, Werktisch, Schmelze und Truhe sowie der Kreativ-Katalog. */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { CATALOG_ITEMS, getItem, maxDurability, SMELT_TICKS, TIER_NAMES, type Slot, type WindowSnapshot } from '@blockcraft/shared';
+import { CATALOG_ITEMS, getItem, maxDurability, runeLabel, SMELT_TICKS, TIER_NAMES, type Slot, type WindowSnapshot } from '@blockcraft/shared';
 import { currentGame } from './controller';
 import { itemIcon } from './icons';
 import { PixelText } from './PixelText';
+import { RecipeBook } from './RecipeBook';
+import { AnvilInfo, RuneOffers, TradeList } from './SpecialWindows';
 import { playerState, selectedSlot, textureVersion, windowState } from './state';
 
 function Durability({ stack }: { stack: NonNullable<Slot> }) {
@@ -23,23 +25,25 @@ export function ItemView({ stack }: { stack: Slot }) {
   const def = getItem(stack.id);
   return (
     <>
-      <img src={itemIcon(stack.id)} alt={def?.name ?? ''} draggable={false} />
+      <img class={stack.runes?.length ? 'runed' : ''} src={itemIcon(stack.id)} alt={def?.name ?? ''} draggable={false} />
       {stack.count > 1 && <span class="count">{stack.count}</span>}
       <Durability stack={stack} />
     </>
   );
 }
 
-function tooltipFor(stack: Slot): string {
+export function tooltipFor(stack: Slot): string {
   if (!stack) return '';
   const def = getItem(stack.id);
   if (!def) return '';
   let t = def.name;
-  if (def.tool) t += ` · Stufe ${TIER_NAMES[def.tool.tier]}`;
+  if (def.tool && ['spitzhacke', 'schaufel', 'axt', 'schwert', 'hacke'].includes(def.tool.type)) t += ` · Stufe ${TIER_NAMES[def.tool.tier]}`;
+  if (def.tool && def.tool.attack > 1) t += ` · Schaden ${def.tool.attack}`;
   if (def.armor) t += ` · Rüstung +${def.armor.points}`;
   if (def.food) t += ` · Nahrung +${def.food.hunger}`;
   const max = maxDurability(stack.id);
   if (max) t += ` · ${max - (stack.damage ?? 0)}/${max}`;
+  if (stack.runes?.length) t += `\n${stack.runes.map(runeLabel).join(' · ')}`;
   return t;
 }
 
@@ -52,8 +56,9 @@ interface SlotProps {
 
 let dragButton: number | null = null;
 const dragged = new Set<number>();
+const lastClick = { index: -1, at: 0 };
 
-function SlotBox({ index, stack, onHover, kind }: SlotProps) {
+export function SlotBox({ index, stack, onHover, kind }: SlotProps) {
   return (
     <div
       class={`slot ${kind ?? ''}`}
@@ -64,6 +69,15 @@ function SlotBox({ index, stack, onHover, kind }: SlotProps) {
         dragButton = e.button;
         dragged.clear();
         dragged.add(index);
+        // Doppelklick mit Item an der Maus: gleiche Items einsammeln
+        const now = performance.now();
+        if (button === 0 && !e.shiftKey && playerState.value?.cursor && lastClick.index === index && now - lastClick.at < 280) {
+          lastClick.at = 0;
+          currentGame()?.windowCollect();
+          return;
+        }
+        lastClick.index = index;
+        lastClick.at = now;
         currentGame()?.windowClick(index, button, e.shiftKey);
       }}
       onMouseEnter={() => {
@@ -176,6 +190,42 @@ function WindowBody({ w, onHover }: { w: WindowSnapshot; onHover: SlotProps['onH
         </>
       );
     }
+    case 'runes':
+      return (
+        <>
+          <div class="win-top center">
+            <div class="rune-slots">
+              <SlotBox index={0} stack={s[0]} onHover={onHover} kind="rune-slot" />
+              <SlotBox index={1} stack={s[1]} onHover={onHover} kind="crystal-slot" />
+            </div>
+            <RuneOffers w={w} />
+          </div>
+          <PlayerGrid from={2} slots={s} onHover={onHover} />
+        </>
+      );
+    case 'anvil':
+      return (
+        <>
+          <div class="win-top center">
+            <div class="craft-row">
+              <SlotBox index={0} stack={s[0]} onHover={onHover} />
+              <PixelText text="+" px={3} />
+              <SlotBox index={1} stack={s[1]} onHover={onHover} />
+              <Arrow />
+              <SlotBox index={2} stack={s[2]} onHover={onHover} kind="output big" />
+            </div>
+          </div>
+          <AnvilInfo w={w} />
+          <PlayerGrid from={3} slots={s} onHover={onHover} />
+        </>
+      );
+    case 'trade':
+      return (
+        <>
+          <TradeList w={w} />
+          <PlayerGrid from={0} slots={s} onHover={onHover} />
+        </>
+      );
     case 'chest':
       return (
         <>
@@ -192,6 +242,9 @@ const TITLES: Record<WindowSnapshot['kind'], string> = {
   crafting: 'Werktisch',
   furnace: 'Schmelze',
   chest: 'Truhe',
+  runes: 'Runentisch',
+  anvil: 'Amboss',
+  trade: 'Handel',
 };
 
 function CreativeCatalog({ onHover }: { onHover: (stack: Slot) => void }) {
@@ -271,7 +324,7 @@ export function InventoryScreen() {
     >
       <div class={`panel window win-${w.kind} ${creative ? 'creative' : ''}`}>
         <h2 class="title">
-          <PixelText text={creative ? 'Kreativ-Inventar' : TITLES[w.kind]} px={3} />
+          <PixelText text={creative ? 'Kreativ-Inventar' : (w.title ?? TITLES[w.kind])} px={3} />
         </h2>
         {creative ? (
           <>
@@ -280,7 +333,12 @@ export function InventoryScreen() {
             <PlayerGrid from={9} slots={w.slots} onHover={(index, stack) => setHover({ index, stack })} />
           </>
         ) : (
-          <WindowBody w={w} onHover={(index, stack) => setHover({ index, stack })} />
+          <div class="win-cols">
+            <div>
+              <WindowBody w={w} onHover={(index, stack) => setHover({ index, stack })} />
+            </div>
+            {(w.kind === 'inventory' || w.kind === 'crafting') && <RecipeBook size={w.kind === 'crafting' ? 3 : 2} onHover={(stack) => setHover({ index: null, stack })} />}
+          </div>
         )}
         <p class="hint">Shift-Klick verschiebt · Rechtsklick halbiert · Zahlentasten tauschen mit der Hotbar · Esc oder Inventar-Taste schliesst</p>
       </div>

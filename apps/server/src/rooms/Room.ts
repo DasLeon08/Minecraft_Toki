@@ -22,8 +22,12 @@ import {
   type AnyServerEvent,
   type ClientMessage,
   type GameMode,
+  type ItemEntitySnapshot,
+  type MobSave,
   type PlayerPersist,
   type RemotePlayer,
+  type SavedItemEntity,
+  type WorldRules,
   stripControlChars,
 } from '@blockcraft/shared';
 import type { GenPool } from '../gen/GenPool';
@@ -58,6 +62,12 @@ export interface RoomOptions {
   viewDistance: number;
   maxPlayers: number;
   dayLengthTicks: number;
+  rules?: WorldRules;
+  genVersion: number;
+  mobs?: MobSave[];
+  items?: SavedItemEntity[];
+  /** Obergrenze feindlicher Kreaturen pro Spieler. */
+  maxMobs: number;
   gen: GenPool;
   log: Logger;
 }
@@ -66,6 +76,9 @@ const CHUNKS_PER_TICK = 4;
 const MAX_BUFFER = 1.5 * 1024 * 1024;
 const SYNC_EVERY_TICKS = 30 * TICKS_PER_SECOND;
 const MAX_SPEED_PER_TICK = 6;
+/** Klänge und Partikel gehen nur an Spieler in der Nähe. */
+const EFFECT_RANGE = 48;
+const ITEM_RANGE = 56;
 const GUEST_OFFSETS: [number, number][] = [
   [2, 1],
   [-2, 1],
@@ -106,12 +119,49 @@ export class Room {
       dayLengthTicks: opts.dayLengthTicks,
       mode: opts.mode,
       seed: opts.seed,
+      rules: opts.rules,
+      maxMobs: opts.maxMobs,
     });
     this.sim.spawn = { ...opts.spawn };
+    this.sim.loadItems(opts.items);
+    this.sim.mobs.load(opts.mobs);
     this.sim.onEvent((ev, to) => {
-      if (to === null) this.broadcast(ev);
-      else this.members.get(to)?.conn.send(ev);
+      if (to !== null) {
+        this.members.get(to)?.conn.send(ev);
+        return;
+      }
+      if (ev.t === 'items') {
+        this.latestItems = ev.list;
+        return;
+      }
+      if (ev.t === 'sound' || ev.t === 'particles') {
+        for (const m of this.members.values()) if (this.near(m.id, ev.x, ev.z, EFFECT_RANGE)) m.conn.send(ev);
+        return;
+      }
+      this.broadcast(ev);
     });
+  }
+
+  /** Zuletzt gemeldete Items (werden gebündelt und nur in der Nähe verschickt). */
+  private latestItems: ItemEntitySnapshot[] | null = null;
+  private readonly hadItems = new Set<number>();
+
+  private near(id: number, x: number, z: number, range: number): boolean {
+    const p = this.sim.getPlayer(id);
+    return !!p && Math.abs(p.x - x) < range && Math.abs(p.z - z) < range;
+  }
+
+  private sendItems(): void {
+    const list = this.latestItems;
+    if (!list) return;
+    this.latestItems = null;
+    for (const m of this.members.values()) {
+      const near = list.filter((i) => this.near(m.id, i.x, i.z, ITEM_RANGE));
+      if (near.length === 0 && !this.hadItems.has(m.id)) continue;
+      if (near.length) this.hadItems.add(m.id);
+      else this.hadItems.delete(m.id);
+      m.conn.send({ t: 'items', list: near });
+    }
   }
 
   get playerCount(): number {
@@ -169,6 +219,9 @@ export class Room {
       position: pos,
       viewDistance: this.opts.viewDistance,
       worldName: this.opts.worldName,
+      rules: this.sim.rules,
+      genVersion: this.opts.genVersion,
+      weather: this.sim.weather,
     });
     this.broadcast({ t: 'chat', from: '', text: `${m.name} ist beigetreten.`, system: true });
     this.opts.log.info(`Raum ${this.code}: ${m.name} beigetreten (${this.members.size} Spieler)`);
@@ -197,10 +250,10 @@ export class Room {
   handle(id: number, msg: ClientMessage): void {
     const m = this.members.get(id);
     if (!m) return;
-    if (msg.t === 'setMode' && !m.host) return; // nur der Host darf den Spielmodus ändern
+    if ((msg.t === 'setMode' || msg.t === 'setRules') && !m.host) return; // nur der Host darf Spielmodus und Regeln ändern
     if (msg.t === 'playerState') {
       const p = this.sim.getPlayer(id);
-      if (p && !p.dead && Math.hypot(msg.x - p.x, msg.y - p.y, msg.z - p.z) > MAX_SPEED_PER_TICK * 3) {
+      if (p && !p.dead && !p.sleeping && Math.hypot(msg.x - p.x, msg.y - p.y, msg.z - p.z) > MAX_SPEED_PER_TICK * 3) {
         // Unplausibler Sprung: Client auf die Server-Position zurücksetzen
         m.conn.send({ t: 'teleport', x: p.x, y: p.y, z: p.z });
         return;
@@ -227,7 +280,10 @@ export class Room {
     this.ticks++;
     this.sim.tick();
     this.streamChunks();
-    if (this.ticks % 2 === 0) this.broadcastPlayers();
+    if (this.ticks % 2 === 0) {
+      this.broadcastPlayers();
+      this.sendItems();
+    }
     if (this.ticks % SYNC_EVERY_TICKS === 0) {
       for (const m of this.members.values()) if (m.host) this.syncToHost(m);
     }
@@ -239,7 +295,22 @@ export class Room {
     for (const m of this.members.values()) {
       const p = this.sim.getPlayer(m.id);
       if (!p || p.dead) continue;
-      list.push({ id: m.id, name: m.name, color: m.color, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch });
+      const r = (v: number): number => Math.round(v * 1000) / 1000;
+      list.push({
+        id: m.id,
+        name: m.name,
+        color: m.color,
+        x: r(p.x),
+        y: r(p.y),
+        z: r(p.z),
+        yaw: r(p.yaw),
+        pitch: r(p.pitch),
+        held: p.heldId() ?? 0,
+        armor: p.inventory.armor.slots.map((s) => s?.id ?? 0),
+        sneak: p.sneaking || undefined,
+        sleeping: p.sleeping ? true : undefined,
+        act: Math.max(0, p.lastAttack),
+      });
     }
     this.broadcast({ t: 'players', list });
   }
@@ -320,7 +391,7 @@ export class Room {
     this.loading.add(k);
     const saved = this.overrides.get(k);
     const decoded = saved ? decodeColumnFull(saved) : null;
-    const task = decoded ? this.opts.gen.run({ op: 'light', blocks: decoded.blocks }) : this.opts.gen.run({ op: 'gen', seed: this.opts.seed, cx, cz });
+    const task = decoded ? this.opts.gen.run({ op: 'light', blocks: decoded.blocks }) : this.opts.gen.run({ op: 'gen', seed: this.opts.seed, version: this.opts.genVersion, cx, cz });
     task
       .then((res) => {
         this.loading.delete(k);
@@ -357,7 +428,7 @@ export class Room {
     }
     this.pendingSync.clear();
     const p = this.sim.getPlayer(host.id);
-    if (p) host.conn.send({ t: 'hostState', player: p.persist(), position: { x: p.x, y: p.y, z: p.z }, time: this.sim.time });
+    if (p) host.conn.send({ t: 'hostState', player: p.persist(), position: { x: p.x, y: p.y, z: p.z }, time: this.sim.time, mobs: this.sim.mobs.serialize(), items: this.sim.serializeItems(), rules: this.sim.rules });
     host.conn.send({ t: 'syncDone', count: n });
     return n;
   }

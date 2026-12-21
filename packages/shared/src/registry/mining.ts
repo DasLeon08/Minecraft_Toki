@@ -2,9 +2,66 @@
  * Abbauzeiten und Drops. Abbauzeit in Ticks nach dem bewährten Schema:
  * Fortschritt pro Tick = Tempo / Härte / (abbaubar ? 30 : 100).
  */
-import { AIR, BIRCH_LEAVES, BERRY_BUSH, COAL_ORE, DIRT, getBlock, GLASS, GRASS, LUMIT_ORE, OAK_LEAVES, SNOWY_GRASS, SPRUCE_LEAVES, STONE, COBBLESTONE, TALL_GRASS, FURNACE_LIT, FURNACE, SWAMP_LEAVES, DRY_SHRUB, isWater } from './blocks';
-import { APPLE, BERRIES, COAL, getItem, LUMIT, STICK } from './items';
+import {
+  ACACIA_LEAVES,
+  AIR,
+  BERRY_BUSH,
+  BIRCH_LEAVES,
+  BLAST_BARREL,
+  BOOKSHELF,
+  CARROTS,
+  CLAY,
+  COAL_ORE,
+  COBBLESTONE,
+  COPPER_ORE,
+  DEEP_GOLD_ORE,
+  DEEP_LUMIT_ORE,
+  DEEP_RUNE_ORE,
+  defs,
+  DIRT,
+  DRY_SHRUB,
+  FERN,
+  getBlock,
+  GLASS,
+  GOLD_ORE,
+  GRASS,
+  GRAVEL,
+  GUARD_STONE,
+  isLava,
+  isWater,
+  JUNGLE_LEAVES,
+  LOOT_CHEST,
+  LUMIT_ORE,
+  OAK_LEAVES,
+  PATH,
+  PUMPKIN_STEM,
+  RUNE_ORE,
+  SAPLINGS,
+  Shape,
+  SNOW_LAYER,
+  SNOWY_GRASS,
+  SPAWNER,
+  SPRUCE_LEAVES,
+  STONE,
+  STONE_BRICKS,
+  SWAMP_LEAVES,
+  TALL_GRASS,
+  VILLAGE_STONE,
+  WHEAT,
+} from './blocks';
+import { APPLE, BERRIES, BOOK, CARROT, COAL, FLINT, getItem, LUMIT, PUMPKIN_SEEDS, RUNE_CRYSTAL, SHEARS, STICK, WHEAT_ITEM, WHEAT_SEEDS } from './items';
 import type { ItemStack } from '../sim/inventory';
+
+/** Laubart → Setzling (Index in SAPLINGS). */
+const LEAF_SAPLING = new Map<number, number>([
+  [OAK_LEAVES, 0],
+  [BIRCH_LEAVES, 1],
+  [SPRUCE_LEAVES, 2],
+  [ACACIA_LEAVES, 3],
+  [JUNGLE_LEAVES, 4],
+  [SWAMP_LEAVES, 0],
+]);
+export const isLeaves = (id: number): boolean => LEAF_SAPLING.has(id);
 
 /** Kann der Block mit diesem Item (oder der Hand) geerntet werden? */
 export function canHarvest(blockId: number, toolItem: number | null): boolean {
@@ -20,49 +77,146 @@ export function miningSpeed(blockId: number, toolItem: number | null): number {
   const tool = toolItem !== null ? getItem(toolItem)?.tool : undefined;
   if (tool && tool.type === b.tool) return tool.speed;
   // Schwerter schneiden Laub und Pflanzen schneller
-  if (tool && tool.type === 'schwert' && (b.id === OAK_LEAVES || b.id === BIRCH_LEAVES || b.id === SPRUCE_LEAVES || b.id === SWAMP_LEAVES)) return 1.5;
+  if (tool && tool.type === 'schwert' && isLeaves(b.id)) return 1.5;
+  if (tool && tool.type === 'schere' && (isLeaves(b.id) || b.key.startsWith('bc:wolle'))) return tool.speed;
+  if (tool && tool.type === 'hacke' && isLeaves(b.id)) return tool.speed;
   return 1;
 }
 
+/** Umstände, die das Abbauen beeinflussen. */
+export interface MiningContext {
+  /** Stufe der Rune «Flinkheit». */
+  haste?: number;
+  /** Kopf unter Wasser bzw. nicht am Boden: jeweils fünfmal langsamer. */
+  underwater?: boolean;
+  airborne?: boolean;
+}
+
 /** Abbauzeit in Ticks (0 = sofort, Infinity = unzerstörbar). */
-export function breakTicks(blockId: number, toolItem: number | null): number {
+export function breakTicks(blockId: number, toolItem: number | null, ctx: MiningContext = {}): number {
   const b = getBlock(blockId);
   if (b.hardness < 0) return Infinity;
   if (b.hardness === 0) return 0;
-  const perTick = miningSpeed(blockId, toolItem) / b.hardness / (canHarvest(blockId, toolItem) ? 30 : 100);
-  return Math.ceil(1 / perTick);
+  let speed = miningSpeed(blockId, toolItem);
+  if (speed > 1 && ctx.haste) speed += ctx.haste * ctx.haste + 1;
+  if (ctx.underwater) speed /= 5;
+  if (ctx.airborne) speed /= 5;
+  const perTick = speed / b.hardness / (canHarvest(blockId, toolItem) ? 30 : 100);
+  return perTick >= 1 ? 0 : Math.ceil(1 / perTick);
 }
 
+export interface DropContext {
+  /** Stufe der Rune «Glücksgriff». */
+  fortune?: number;
+  /** Rune «Sanfte Hand». */
+  silk?: boolean;
+}
+
+/** Blöcke, die nie als sie selbst droppen (auch nicht mit sanfter Hand). */
+const NEVER_SILK = new Set<number>([SPAWNER, LOOT_CHEST, VILLAGE_STONE[0], VILLAGE_STONE[1], GUARD_STONE[0], GUARD_STONE[1]]);
+
 /** Drops eines abgebauten Blocks. `rand` liefert Zahlen in [0, 1). */
-export function blockDrops(blockId: number, toolItem: number | null, rand: () => number): ItemStack[] {
-  if (blockId === AIR || isWater(blockId)) return [];
+export function blockDrops(blockId: number, toolItem: number | null, rand: () => number, ctx: DropContext = {}): ItemStack[] {
+  if (blockId === AIR || isWater(blockId) || isLava(blockId)) return [];
   if (!canHarvest(blockId, toolItem)) return [];
+  const def = getBlock(blockId);
+  const one = (id: number, count = 1): ItemStack[] => (count > 0 ? [{ id, count }] : []);
+  const range = (a: number, b: number): number => a + Math.floor(rand() * (b - a + 1));
+  const shears = toolItem === SHEARS;
+  if (ctx.silk && !NEVER_SILK.has(blockId) && def.shape === Shape.Cube && def.kind !== 'crop') return one(def.item);
+  // Glücksgriff: im Schnitt mehr Rohstoffe
+  const lucky = (n: number): number => (ctx.fortune ? n * Math.max(1, Math.floor(rand() * (ctx.fortune + 2))) : n);
+
+  if (isLeaves(blockId)) {
+    if (shears) return one(blockId);
+    const out: ItemStack[] = [];
+    if (rand() < 0.05) out.push({ id: SAPLINGS[LEAF_SAPLING.get(blockId)!], count: 1 });
+    if (blockId === OAK_LEAVES && rand() < 0.05) out.push({ id: APPLE, count: 1 });
+    if (rand() < 0.04) out.push({ id: STICK, count: range(1, 2) });
+    return out;
+  }
+  switch (def.kind) {
+    case 'door':
+      return def.state >= 8 ? [] : one(def.item);
+    case 'bed':
+      return def.state >= 4 ? [] : one(def.item);
+    case 'farmland':
+      return one(DIRT);
+    case 'crop': {
+      const ripe = def.state === (def.base === WHEAT[0] ? 7 : 3);
+      if (def.base === WHEAT[0]) return ripe ? [{ id: WHEAT_ITEM, count: 1 }, ...one(WHEAT_SEEDS, range(1, 3 + (ctx.fortune ?? 0)))] : one(WHEAT_SEEDS);
+      if (def.base === CARROTS[0]) return one(CARROT, ripe ? range(2, 4 + (ctx.fortune ?? 0)) : 1);
+      return one(PUMPKIN_SEEDS, def.base === PUMPKIN_STEM[0] && rand() < 0.5 ? 1 : 0);
+    }
+    default:
+      break;
+  }
   switch (blockId) {
     case GRASS:
     case SNOWY_GRASS:
-      return [{ id: DIRT, count: 1 }];
+    case PATH:
+      return one(DIRT);
     case STONE:
-      return [{ id: COBBLESTONE, count: 1 }];
+      return one(COBBLESTONE);
     case COAL_ORE:
-      return [{ id: COAL, count: 1 }];
+      return one(COAL, lucky(1));
     case LUMIT_ORE:
-      return [{ id: LUMIT, count: 1 }];
-    case FURNACE_LIT:
-      return [{ id: FURNACE, count: 1 }];
+    case DEEP_LUMIT_ORE:
+      return one(LUMIT, lucky(1));
+    case RUNE_ORE:
+    case DEEP_RUNE_ORE:
+      return one(RUNE_CRYSTAL, lucky(range(2, 4)));
+    case COPPER_ORE:
+    case GOLD_ORE:
+    case DEEP_GOLD_ORE:
+      return one(def.item, 1);
+    case GRAVEL:
+      return rand() < 0.1 + 0.08 * (ctx.fortune ?? 0) ? one(FLINT) : one(GRAVEL);
+    case CLAY:
+      return one(CLAY);
     case GLASS:
-    case TALL_GRASS:
+    case SPAWNER:
+    case LOOT_CHEST:
+    case SNOW_LAYER:
       return [];
+    case VILLAGE_STONE[0]:
+    case VILLAGE_STONE[1]:
+    case GUARD_STONE[0]:
+    case GUARD_STONE[1]:
+      return one(STONE_BRICKS);
+    case TALL_GRASS:
+    case FERN:
+      if (shears) return one(blockId);
+      return rand() < 0.14 ? one(WHEAT_SEEDS) : [];
+    case BOOKSHELF:
+      return one(BOOK, 3);
     case DRY_SHRUB:
-      return rand() < 0.5 ? [{ id: STICK, count: 1 + Math.floor(rand() * 2) }] : [];
+      return rand() < 0.5 ? one(STICK, range(1, 2)) : [];
     case BERRY_BUSH:
-      return [{ id: BERRIES, count: 1 + Math.floor(rand() * 3) }];
-    case OAK_LEAVES:
-      return rand() < 0.05 ? [{ id: APPLE, count: 1 }] : rand() < 0.04 ? [{ id: STICK, count: 1 }] : [];
-    case BIRCH_LEAVES:
-    case SPRUCE_LEAVES:
-    case SWAMP_LEAVES:
-      return rand() < 0.04 ? [{ id: STICK, count: 1 }] : [];
+      return one(BERRIES, range(1, 3));
+    case BLAST_BARREL:
+      return one(BLAST_BARREL);
     default:
-      return [{ id: blockId, count: 1 }];
+      return defs[blockId] ? one(def.item) : [];
+  }
+}
+
+/** Erfahrung beim Abbauen (Erze). */
+export function blockXp(blockId: number, rand: () => number, silk: boolean): number {
+  if (silk) return 0;
+  const r = (a: number, b: number): number => a + Math.floor(rand() * (b - a + 1));
+  switch (blockId) {
+    case COAL_ORE:
+      return r(0, 2);
+    case LUMIT_ORE:
+    case DEEP_LUMIT_ORE:
+      return r(3, 7);
+    case RUNE_ORE:
+    case DEEP_RUNE_ORE:
+      return r(2, 5);
+    case SPAWNER:
+      return r(15, 40);
+    default:
+      return 0;
   }
 }

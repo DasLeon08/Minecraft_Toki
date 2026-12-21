@@ -315,6 +315,8 @@ export class ChunkStreamer {
     const cz = Math.floor(pz) >> 4;
     for (let dz = -r; dz <= r; dz++)
       for (let dx = -r; dx <= r; dx++) {
+        // Kreis statt Quadrat: die Ecken lägen bei kleiner Sichtweite ausserhalb des Laderadius
+        if (dx * dx + dz * dz > r * r) continue;
         const key = columnKey(cx + dx, cz + dz);
         if (!this.meshable.has(key)) return false;
         for (let sy = 0; sy < 16; sy++) {
@@ -337,6 +339,7 @@ export class ChunkStreamer {
     let done = 0;
     for (let dz = -r; dz <= r; dz++)
       for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dz * dz > r * r) continue;
         total += 2;
         const key = columnKey(cx + dx, cz + dz);
         if (this.world.columns.has(key)) done++;

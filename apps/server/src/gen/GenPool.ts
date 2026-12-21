@@ -9,7 +9,7 @@ import { Worker } from 'node:worker_threads';
 import { handleGen, type GenRequest, type GenResponse } from './genWorker';
 
 type Job = { req: GenRequest; resolve: (r: GenResponse) => void; reject: (e: unknown) => void };
-type Payload = { op: 'gen'; seed: number; cx: number; cz: number } | { op: 'light'; blocks: Uint16Array };
+type Payload = { op: 'gen'; seed: number; version: number; cx: number; cz: number } | { op: 'light'; blocks: Uint16Array };
 
 export class GenPool {
   private readonly workers: { w: Worker; job: Job | null }[] = [];

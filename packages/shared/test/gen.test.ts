@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { TerrainGenerator } from '../src/gen/terrain';
+import { createGenerator, TerrainGenerator } from '../src/gen/terrain';
+import { TerrainGeneratorV2 } from '../src/gen/terrainV2';
 import { hashString, mix32, seedFromInput } from '../src/util/hash';
 import { AIR, BEDROCK, WATER } from '../src/registry/blocks';
 import { SEA_LEVEL } from '../src/constants';
@@ -33,6 +34,16 @@ describe('Weltgenerierung', () => {
   });
 
   it('Golden Hash bleibt stabil (Änderung = bewusste Formatänderung)', () => {
+    const gen = new TerrainGeneratorV2(hashString('BENCH'));
+    const hashes = [
+      [0, 0],
+      [1, 0],
+      [-5, 9],
+    ].map(([cx, cz]) => hashColumn(gen.generateColumn(cx, cz)));
+    expect(hashes).toMatchSnapshot();
+  });
+
+  it('Golden Hash (Generator 3) bleibt stabil – jede Änderung reisst Kanten in bestehende Welten', () => {
     const gen = new TerrainGenerator(hashString('BENCH'));
     const hashes = [
       [0, 0],
@@ -40,6 +51,11 @@ describe('Weltgenerierung', () => {
       [-5, 9],
     ].map(([cx, cz]) => hashColumn(gen.generateColumn(cx, cz)));
     expect(hashes).toMatchSnapshot();
+  });
+
+  it('alte Welten bekommen den alten Generator, neue den neuen', () => {
+    expect(createGenerator(1, 2).version).toBe(2);
+    expect(createGenerator(1).version).toBe(3);
   });
 
   it('hat Urgestein am Boden und kein Wasser über dem Meeresspiegel', () => {

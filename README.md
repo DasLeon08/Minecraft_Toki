@@ -38,13 +38,13 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 | W A S D | bewegen |
 | Leertaste | springen · 2× = fliegen (Kreativ) |
 | Shift | schleichen · im Flug: sinken |
-| Strg oder 2× W | sprinten |
+| R oder 2× W | sprinten |
 | Linksklick (halten) | abbauen |
 | Rechtsklick | platzieren · Werktisch/Schmelze/Truhe öffnen · essen (halten) |
 | Mittelklick | anvisierten Block wählen |
 | 1–9, Mausrad | Hotbar-Platz wählen |
 | E | Inventar (im Kreativmodus mit Katalog) |
-| Q (Strg+Q) | Item (Stapel) fallen lassen |
+| Q (Shift+Q) | Item (Stapel) fallen lassen |
 | T | Chat (im Mehrspieler) · Enter senden |
 | Tab (halten) | Spielerliste (im Mehrspieler) |
 | F3 | Debug-Anzeige |
@@ -104,7 +104,7 @@ Multiplayer identisch auf dem Server (autoritativ, Räume mit Code).
 5. Die Action `Toki-Build` einmal manuell starten (*Actions → Toki-Build → Run workflow*) – danach
    verbindet sich das Spiel auf Toki mit diesem Server.
 6. `ALLOWED_ORIGINS` (in `render.yaml` bzw. im Render-Dashboard) muss die Domain enthalten, unter
-   der Toki das Spiel ausliefert (Standard: `https://toki-ashy.vercel.app`, mehrere kommagetrennt).
+   der Toki das Spiel ausliefert (Standard: `https://*.playtoki.app`, mehrere kommagetrennt).
 
 **Spielen:** Hauptmenü → «Mehrspieler» → Namen eingeben → eigene Welt wählen → «Raum erstellen».
 Den Code (Pausemenü, «Code kopieren») an Freunde schicken; sie geben ihn unter «Beitreten» ein.
@@ -121,11 +121,9 @@ Lokal testen: `pnpm build && pnpm start` startet Server und Client zusammen unte
 
 Einbettung (z. B. Toki): siehe [docs/EMBEDDING.md](docs/EMBEDDING.md).
 
-**Upload auf Toki:** Im Hauptordner des Repos liegt der fertige Web-Export (`index.html`,
-`assets/`, `sw.js`, `favicon.svg`) – diesen Ordner (bzw. das entpackte ZIP von `main`) bei Toki
-auswählen. Er wird von der Action `Toki-Build` automatisch aktuell gehalten (lokal: `pnpm export:web`).
-Alternativ enthält der Branch **`toki`** nur den Web-Export ohne Quellcode. Der Branch enthält nur
-den fertigen Build und wird von der Action `Toki-Build` bei jedem Push auf `main` erneuert.
+**Auf Toki veröffentlichen:** Bei Toki «Von GitHub» wählen, dieses Repository und den Branch
+**`toki`** (nur das fertige Spiel, wird von der Action `Toki-Build` bei jedem Push auf `main` erneuert).
+Alternativ den Branch als ZIP hochladen. Details: [docs/EMBEDDING.md](docs/EMBEDDING.md).
 Bilder und Texte für die Spieleseite: [docs/toki/](docs/toki/README.md).
 
 ## Branches

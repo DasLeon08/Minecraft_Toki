@@ -2,7 +2,7 @@
  * Prozedurale Klänge (WebAudio): Rauschen + Hüllkurven + Filter, nichts wird
  * aus Dateien geladen. Dazu leise, generative Ambient-Musik.
  */
-import { getBlock, SAND, GRAVEL, GLASS, isWater, Shape, OAK_LEAVES, BIRCH_LEAVES, SPRUCE_LEAVES, SWAMP_LEAVES, type SoundName } from '@blockcraft/shared';
+import { getBlock, SAND, GRAVEL, GLASS, isLeaves, isWater, MOBS, MobType, Shape, type SoundName } from '@blockcraft/shared';
 import { settings } from '../settings';
 
 type Material = 'stone' | 'wood' | 'dirt' | 'sand' | 'grass' | 'glass' | 'water';
@@ -12,9 +12,9 @@ function materialOf(block: number | undefined): Material {
   if (isWater(block)) return 'water';
   if (block === SAND || block === GRAVEL) return 'sand';
   if (block === GLASS) return 'glass';
-  if ([OAK_LEAVES, BIRCH_LEAVES, SPRUCE_LEAVES, SWAMP_LEAVES].includes(block)) return 'grass';
+  if (isLeaves(block)) return 'grass';
   const def = getBlock(block);
-  if (def.shape === Shape.Cross) return 'grass';
+  if (def.shape === Shape.Cross || def.shape === Shape.Crop || def.key.startsWith('bc:wolle') || def.key === 'bc:strohballen') return 'grass';
   if (def.tool === 'spitzhacke') return 'stone';
   if (def.tool === 'axt') return 'wood';
   return 'dirt';
@@ -140,9 +140,166 @@ export class Sound {
     o.stop(t + len + 0.05);
   }
 
-  play(name: SoundName, x?: number, y?: number, z?: number, block?: number): void {
+  /**
+   * Stimme einer Kreatur: Grundton mit Verlauf, durch zwei «Mundstellungen» gefiltert.
+   * `glide` = Verlauf der Tonhöhe, `wobble` = Zittern in Hz.
+   */
+  private voice(o: { freq: number; len: number; glide: [number, number]; type: OscillatorType; form: [number, number]; wobble?: number; noise?: number; vol?: number }, x?: number, y?: number, z?: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.fx || !this.noise) return;
+    const { gain, pan } = this.spatial(x, y, z);
+    if (gain <= 0.01) return;
+    const t = ctx.currentTime;
+    const jitter = 0.94 + Math.random() * 0.12;
+    const osc = ctx.createOscillator();
+    osc.type = o.type;
+    osc.frequency.setValueAtTime(o.freq * jitter, t);
+    osc.frequency.linearRampToValueAtTime(o.freq * o.glide[0] * jitter, t + o.len * 0.4);
+    osc.frequency.linearRampToValueAtTime(Math.max(20, o.freq * o.glide[1] * jitter), t + o.len);
+    if (o.wobble) {
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
+      lfo.frequency.value = o.wobble;
+      depth.gain.value = o.freq * 0.12;
+      lfo.connect(depth).connect(osc.frequency);
+      lfo.start(t);
+      lfo.stop(t + o.len);
+    }
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 2.2;
+    f.frequency.setValueAtTime(o.form[0], t);
+    f.frequency.linearRampToValueAtTime(o.form[1], t + o.len);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime((o.vol ?? 0.5) * gain, t + 0.03);
+    g.gain.setValueAtTime((o.vol ?? 0.5) * gain, t + o.len * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + o.len);
+    const p = ctx.createStereoPanner();
+    p.pan.value = pan;
+    osc.connect(f);
+    if (o.noise) {
+      const n = ctx.createBufferSource();
+      n.buffer = this.noise;
+      const ng = ctx.createGain();
+      ng.gain.value = o.noise;
+      n.connect(ng).connect(f);
+      n.start(t, Math.random() * 0.4, o.len);
+    }
+    f.connect(g).connect(p).connect(this.fx);
+    osc.start(t);
+    osc.stop(t + o.len + 0.05);
+  }
+
+  private mobVoice(mob: number, kind: 'idle' | 'hurt' | 'death', x?: number, y?: number, z?: number): void {
+    const k = kind === 'idle' ? 1 : kind === 'hurt' ? 1.35 : 0.8;
+    const len = kind === 'hurt' ? 0.22 : kind === 'death' ? 0.7 : 0.45;
+    const end = kind === 'death' ? 0.45 : 0.85;
+    const v = (freq: number, type: OscillatorType, form: [number, number], extra: { wobble?: number; noise?: number; vol?: number; glide?: number } = {}): void =>
+      this.voice({ ...extra, freq: freq * k, len, glide: [extra.glide ?? 1.15, end], type, form }, x, y, z);
+    switch (mob as MobType) {
+      case MobType.Wollbock:
+        return v(260, 'sawtooth', [900, 700], { wobble: 17 });
+      case MobType.Grunzel:
+        return v(110, 'square', [500, 320], { noise: 0.35, wobble: 24 });
+      case MobType.Hornrind:
+        return v(88, 'sawtooth', [320, 520], { glide: 1.25, vol: 0.6 });
+      case MobType.Pickhuhn:
+        for (let i = 0; i < (kind === 'idle' ? 3 : 1); i++) setTimeout(() => this.voice({ freq: 620 * k, len: 0.09, glide: [1.5, 0.9], type: 'square', form: [1700, 1300], vol: 0.3 }, x, y, z), i * 120);
+        return;
+      case MobType.Moderling:
+        return v(70, 'sawtooth', [260, 420], { noise: 0.5, wobble: 7, glide: 0.85 });
+      case MobType.Dornling:
+        return v(330, 'triangle', [1200, 2400], { noise: 0.6, wobble: 31, vol: 0.4 });
+      case MobType.Krabbler:
+        for (let i = 0; i < 5; i++) setTimeout(() => this.burst('stone', 0.16, x, y, z, 1.8 + Math.random() * 0.8), i * 45);
+        return;
+      case MobType.Sporling:
+        return v(180, 'sine', [500, 900], { wobble: 5, vol: 0.45 });
+      case MobType.Steinhueter:
+        this.burst('stone', 0.7, x, y, z, 0.35);
+        return v(46, 'sawtooth', [150, 220], { noise: 0.8, vol: 0.8, glide: 0.8 });
+      case MobType.Siedler:
+        return v(MOBS[mob].pitch * 150, 'sawtooth', [600, 1000], { glide: 1.3, vol: 0.35 });
+    }
+  }
+
+  /** Klopfen beim Abbauen. */
+  dig(block: number, x: number, y: number, z: number): void {
+    this.burst(materialOf(block), 0.2, x, y, z, 0.95);
+  }
+
+  play(name: SoundName, x?: number, y?: number, z?: number, block?: number, mob?: number): void {
     if (!this.ctx) return;
     switch (name) {
+      case 'mobIdle':
+        return this.mobVoice(mob ?? 0, 'idle', x, y, z);
+      case 'mobHurt':
+        return this.mobVoice(mob ?? 0, 'hurt', x, y, z);
+      case 'mobDeath':
+        return this.mobVoice(mob ?? 0, 'death', x, y, z);
+      case 'door':
+        this.burst('wood', 0.5, x, y, z, 0.7);
+        this.tone(210, 150, 0.12, 0.14, 'sawtooth', x, y, z);
+        break;
+      case 'hoe':
+        this.burst('dirt', 0.6, x, y, z, 0.8);
+        break;
+      case 'bucket':
+        this.burst('water', 0.5, x, y, z, block !== undefined && !isWater(block) ? 0.5 : 1);
+        break;
+      case 'bow':
+        this.tone(240, 90, 0.16, 0.25, 'triangle', x, y, z);
+        this.burst('grass', 0.2, x, y, z, 2);
+        break;
+      case 'hit':
+        this.burst('dirt', 0.6, x, y, z, 1.5);
+        break;
+      case 'arrowHit':
+        this.burst('wood', 0.4, x, y, z, 1.7);
+        break;
+      case 'explosion':
+        this.burst('water', 1, x, y, z, 0.35);
+        this.burst('dirt', 1, x, y, z, 0.4);
+        this.tone(90, 28, 0.9, 0.7, 'sine', x, y, z);
+        break;
+      case 'fuse':
+        this.burst('sand', 0.4, x, y, z, 0.9);
+        this.tone(500, 1400, 1.2, 0.08, 'sawtooth', x, y, z);
+        break;
+      case 'fizz':
+        this.burst('sand', 0.35, x, y, z, 1.4);
+        break;
+      case 'xp':
+        this.tone(900 + Math.random() * 500, 1500 + Math.random() * 400, 0.12, 0.12, 'sine', x, y, z);
+        break;
+      case 'levelUp':
+        [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, f, 0.35, 0.16, 'triangle'), i * 90));
+        break;
+      case 'rune':
+        [392, 587, 880].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.01, 0.6, 0.14, 'sine', x, y, z), i * 70));
+        break;
+      case 'anvil':
+        this.tone(1250, 900, 0.5, 0.3, 'triangle', x, y, z);
+        this.burst('glass', 0.4, x, y, z, 0.6);
+        break;
+      case 'shear':
+        this.burst('glass', 0.3, x, y, z, 1.5);
+        setTimeout(() => this.burst('glass', 0.3, x, y, z, 1.7), 110);
+        break;
+      case 'thunder':
+        this.burst('water', 0.9, undefined, undefined, undefined, 0.18);
+        this.tone(60, 24, 2, 0.5, 'sawtooth');
+        break;
+      case 'trade':
+        this.tone(1200, 1600, 0.1, 0.16, 'triangle', x, y, z);
+        setTimeout(() => this.tone(1500, 1900, 0.12, 0.16, 'triangle', x, y, z), 90);
+        break;
+      case 'stomp':
+      case 'burst':
+        this.burst('stone', 1, x, y, z, 0.3);
+        this.tone(70, 30, 0.5, 0.6, 'sine', x, y, z);
+        break;
       case 'break':
         this.burst(materialOf(block), 0.5, x, y, z, 0.8);
         this.burst(materialOf(block), 0.3, x, y, z, 1.2);
@@ -179,10 +336,51 @@ export class Sound {
     this.burst(materialOf(block), sprinting ? 0.16 : 0.11, undefined, undefined, undefined, 1.3);
   }
 
-  /** Generative Ambient-Musik (pentatonische Motive über weichen Flächen). */
-  update(dt: number, daylight: number): void {
+  private rainSrc: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private nextCave = 25;
+
+  /** Regenrauschen als Dauerklang, Lautstärke folgt der Regenstärke. */
+  private rainLevel(v: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.fx || !this.noise) return;
+    if (v < 0.02) {
+      if (this.rainSrc) {
+        this.rainSrc.src.stop();
+        this.rainSrc = null;
+      }
+      return;
+    }
+    if (!this.rainSrc) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise;
+      src.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 1500;
+      f.Q.value = 0.35;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(f).connect(gain).connect(this.fx);
+      src.start();
+      this.rainSrc = { src, gain };
+    }
+    this.rainSrc.gain.gain.setTargetAtTime(v * 0.1, ctx.currentTime, 0.5);
+  }
+
+  /** Generative Ambient-Musik (pentatonische Motive über weichen Flächen), Regen und Höhlenklänge. */
+  update(dt: number, daylight: number, rain = 0, cave = 0): void {
     if (!this.ctx || !this.music) return;
+    this.rainLevel(rain * (cave ? 0 : 1));
     this.elapsed += dt;
+    if (cave) {
+      this.nextCave -= dt;
+      if (this.nextCave <= 0) {
+        this.nextCave = 35 + Math.random() * 60;
+        const f = 70 + Math.random() * 60;
+        this.tone(f, f * (0.6 + Math.random() * 0.7), 3.5, 0.13, 'sine');
+        setTimeout(() => this.tone(f * 1.5, f * 1.2, 2.6, 0.06, 'triangle'), 700);
+      }
+    }
     if (this.elapsed < this.nextMusic) return;
     this.nextMusic = this.elapsed + 60 + Math.random() * 90;
     if (settings.value.volumeMusic <= 0) return;
@@ -222,6 +420,7 @@ export class Sound {
 
   dispose(): void {
     this.unsub?.();
+    this.rainSrc = null;
     void this.ctx?.close();
     this.ctx = null;
   }

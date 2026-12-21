@@ -1,5 +1,8 @@
 import { keybindings, type Action } from './keybindings';
 
+/** Tasten, mit denen der Browser sonst die (einbettende) Seite scrollt oder den Fokus verschiebt. */
+const SCROLL_KEYS = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']);
+
 function isTextField(t: EventTarget | null): boolean {
   if (!(t instanceof HTMLElement)) return false;
   return t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable;
@@ -17,7 +20,15 @@ export class Input {
   wheel = 0;
   readonly buttons = new Set<number>();
   readonly clicked = new Set<number>();
+  /** Maus steuert das Spiel (eingefangen oder im freien Modus). */
   locked = false;
+  /** Freier Modus: Der Browser erlaubt kein Einfangen, die Maus steuert trotzdem die Kamera. */
+  free = false;
+  onLockChange: ((locked: boolean) => void) | null = null;
+  private everLocked = false;
+  /** Mausposition im Spielfeld (−1 … 1) für das Weiterdrehen am Rand. */
+  private edgeX = 0;
+  private edgeY = 0;
   private readonly cleanup: (() => void)[] = [];
 
   constructor(private readonly element: HTMLElement) {
@@ -28,10 +39,11 @@ export class Input {
     on(document, 'keydown', (e) => {
       // Tippen in Textfeldern (Chat, Namen, Suche) steuert nicht das Spiel
       if (isTextField(e.target)) return;
+      if (this.locked && SCROLL_KEYS.has(e.code)) e.preventDefault(); // auch bei gehaltener Taste
       if (e.repeat) return;
       this.down.add(e.code);
       this.pressedOnce.add(e.code);
-      if (this.locked && (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow') || e.code === 'F3' || e.ctrlKey)) e.preventDefault();
+      if (this.locked && (e.code === 'F3' || e.ctrlKey)) e.preventDefault();
     });
     on(document, 'keyup', (e) => {
       this.down.delete(e.code);
@@ -43,8 +55,17 @@ export class Input {
     on(window, 'blur', () => {
       this.down.clear();
       this.buttons.clear();
+      if (this.free) this.setLocked(false);
+    });
+    on(document, 'mouseleave', () => {
+      this.edgeX = this.edgeY = 0;
     });
     on(document, 'mousemove', (e) => {
+      if (this.free) {
+        const r = this.element.getBoundingClientRect();
+        this.edgeX = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
+        this.edgeY = ((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1;
+      }
       if (!this.locked) return;
       this.mouseDX += e.movementX;
       this.mouseDY += e.movementY;
@@ -72,12 +93,31 @@ export class Input {
       if (this.locked) e.preventDefault();
     });
     on(document, 'pointerlockchange', () => {
-      this.locked = document.pointerLockElement === this.element;
-      if (!this.locked) {
-        this.buttons.clear();
-        this.down.clear();
+      const locked = document.pointerLockElement === this.element;
+      if (locked) {
+        this.everLocked = true;
+        this.free = false;
       }
+      this.setLocked(locked);
     });
+  }
+
+  private setLocked(locked: boolean): void {
+    this.locked = locked;
+    if (!locked) {
+      this.buttons.clear();
+      this.down.clear();
+    }
+    this.element.style.cursor = locked && this.free ? 'none' : '';
+    this.onLockChange?.(locked);
+  }
+
+  /** Pro Frame: Im freien Modus dreht die Kamera weiter, solange die Maus am Rand steht. */
+  update(dt: number): void {
+    if (!this.free || !this.locked) return;
+    const push = (v: number): number => (Math.abs(v) < 0.75 ? 0 : (Math.sign(v) * (Math.abs(v) - 0.75)) / 0.25);
+    this.mouseDX += push(this.edgeX) * dt * 900;
+    this.mouseDY += push(this.edgeY) * dt * 500;
   }
 
   isDown(action: Action): boolean {
@@ -105,21 +145,56 @@ export class Input {
     this.wheel = 0;
   }
 
-  async lock(): Promise<boolean> {
-    try {
-      const r = this.element.requestPointerLock() as unknown;
-      if (r instanceof Promise) await r;
-      return true;
-    } catch {
-      return false;
+  /**
+   * Fängt die Maus ein. `gesture` = Aufruf nach einem Klick: Verweigert der Browser das Einfangen dann
+   * grundsätzlich (z. B. iframe ohne Erlaubnis), wird in den freien Modus gewechselt.
+   */
+  async lock(gesture = false): Promise<'locked' | 'free' | 'failed'> {
+    // Tastatur ins Spiel holen: im iframe gehen Tasten sonst an die einbettende Seite (und scrollen sie)
+    window.focus();
+    this.element.focus({ preventScroll: true });
+    if (this.free) {
+      this.setLocked(true);
+      return 'free';
     }
+    if (await this.request()) return 'locked';
+    // Nach Esc sperrt der Browser das Einfangen kurz – dann nicht umschalten
+    if (!gesture || this.everLocked) return 'failed';
+    this.free = true;
+    this.setLocked(true);
+    return 'free';
+  }
+
+  private request(): Promise<boolean> {
+    return new Promise((resolve) => {
+      const done = (ok: boolean): void => {
+        clearTimeout(timer);
+        document.removeEventListener('pointerlockchange', onChange);
+        document.removeEventListener('pointerlockerror', onError);
+        resolve(ok);
+      };
+      const onChange = (): void => done(document.pointerLockElement === this.element);
+      const onError = (): void => done(false);
+      // Ältere Browser liefern kein Promise, sondern nur Ereignisse
+      const timer = setTimeout(() => done(document.pointerLockElement === this.element), 1500);
+      document.addEventListener('pointerlockchange', onChange);
+      document.addEventListener('pointerlockerror', onError);
+      try {
+        const r = this.element.requestPointerLock() as unknown;
+        if (r instanceof Promise) r.then(() => done(true), () => done(false));
+      } catch {
+        done(false);
+      }
+    });
   }
 
   unlock(): void {
-    if (document.pointerLockElement) document.exitPointerLock();
+    if (this.free) this.setLocked(false);
+    else if (document.pointerLockElement) document.exitPointerLock();
   }
 
   dispose(): void {
+    this.onLockChange = null;
     for (const c of this.cleanup) c();
     this.unlock();
   }

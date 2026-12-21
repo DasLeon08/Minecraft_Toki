@@ -2,7 +2,7 @@
  * Icons aus der prozeduralen Pixel-Art: Blöcke isometrisch, Items flach,
  * dazu HUD-Symbole (Herz, Hunger, Rüstung, Luft) als eigene Mini-Sprites.
  */
-import { BLOCKS, getItem, paintTexture, Shape, TEXTURE_NAMES, TEXTURE_SIZE, type TextureName } from '@blockcraft/shared';
+import { BLOCKS, getItem, paintTexture, renderBoxes, Shape, stateOf, type BlockDef, TEXTURE_NAMES, TEXTURE_SIZE, type TextureName } from '@blockcraft/shared';
 
 const urlCache = new Map<number, string>();
 const canvasCache = new Map<number, HTMLCanvasElement>();
@@ -35,6 +35,41 @@ function texCanvas(layer: number, brightness: number): HTMLCanvasElement {
   return c;
 }
 
+/** Zeichnet einen Block aus Quadern isometrisch (hinten nach vorn). */
+function drawBoxes(ctx: CanvasRenderingContext2D, block: BlockDef): void {
+  // Zaun und Mauer als kurzes Stück mit Verbindungen links und rechts
+  const id = block.id;
+  const boxes = block.kind === 'fence' || block.kind === 'wall' ? renderBoxes(block, 0, id, 0, id) : (block.boxes ?? []);
+  const u = 20 / 16;
+  const h = 22 / 16;
+  // Weltpunkt (x, y, z) in 1/16 → Bildpunkt; gleiche Lage wie beim vollen Würfel (+Z links, +X rechts)
+  const at = (x: number, y: number, z: number): [number, number] => [24 + (x - z) * u, 4 + ((x + z) * 10) / 16 + (16 - y) * h];
+  const sorted = [...boxes].sort((a, b) => a[1] - b[1] || a[0] + a[5] - (b[0] + b[5]));
+  for (const [x0, y0, z0, x1, y1, z1] of sorted) {
+    // Oben
+    const face = (layer: number, bright: number, a: [number, number], ux: number, uy: number, vx: number, vy: number, sx: number, sy: number, sw: number, sh: number): void => {
+      if (sw <= 0 || sh <= 0) return;
+      ctx.setTransform(ux / sw, uy / sw, vx / sh, vy / sh, a[0], a[1]);
+      ctx.drawImage(texCanvas(layer, bright), sx, sy, sw, sh, 0, 0, sw, sh);
+    };
+    const p = (x: number, y: number, z: number): [number, number] => at(x, y, z);
+    const t0 = p(x0, y1, z1);
+    const t1 = p(x1, y1, z1);
+    const t2 = p(x0, y1, z0);
+    face(block.faces[2], 1, t2, t1[0] - t0[0], t1[1] - t0[1], t0[0] - t2[0], t0[1] - t2[1], x0, z0, x1 - x0, z1 - z0);
+    // Vorderseite (+Z) links, Seite (+X) rechts
+    const f0 = p(x0, y1, z1);
+    const f1 = p(x1, y1, z1);
+    const f2 = p(x0, y0, z1);
+    face(block.faces[4], 0.78, f0, f1[0] - f0[0], f1[1] - f0[1], f2[0] - f0[0], f2[1] - f0[1], x0, 16 - y1, x1 - x0, y1 - y0);
+    const r0 = p(x1, y1, z1);
+    const r1 = p(x1, y1, z0);
+    const r2 = p(x1, y0, z1);
+    face(block.faces[0], 0.62, r0, r1[0] - r0[0], r1[1] - r0[1], r2[0] - r0[0], r2[1] - r0[1], 16 - z1, 16 - y1, z1 - z0, y1 - y0);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
 /** Icon als Canvas (48×48). */
 export function itemIconCanvas(id: number): HTMLCanvasElement {
   const hit = canvasCache.get(id);
@@ -49,8 +84,14 @@ export function itemIconCanvas(id: number): HTMLCanvasElement {
   const block = def?.block !== undefined ? BLOCKS[def.block] : undefined;
   if (!def) {
     // unbekannt: leer
-  } else if (!block || block.shape === Shape.Cross || block.shape === Shape.Torch) {
+  } else if (!block || id >= 256 || block.shape === Shape.Cross || block.shape === Shape.Torch || block.shape === Shape.Crop || block.kind === 'ladder') {
     ctx.drawImage(texCanvas(def.icon, 1), 4, 4, 40, 40);
+  } else if (block.kind === 'door') {
+    // Beide Hälften übereinander, schmal wie eine Tür
+    ctx.drawImage(texCanvas(BLOCKS[stateOf(block.id, 8)]!.faces[0], 1), 13, 3, 22, 21);
+    ctx.drawImage(texCanvas(block.faces[0], 1), 13, 24, 22, 21);
+  } else if (block.shape === Shape.Box) {
+    drawBoxes(ctx, block);
   } else {
     ctx.setTransform(20 * k, -10 * k, 20 * k, 10 * k, 4, 14);
     ctx.drawImage(texCanvas(block.faces[2], 1), 0, 0);
@@ -107,6 +148,10 @@ const HUD_MASKS: Record<string, { rows: string[]; pal: Record<string, string> }>
   armorEmpty: {
     rows: ['ddddddddd', 'dgggggggd', 'dgggggggd', 'dgggggggd', 'dgggggggd', '.dgggggd.', '..dgggd..', '...ddd...'],
     pal: { d: '#1a1418', g: '#3b3540' },
+  },
+  heartRegen: {
+    rows: ['.dd...dd.', 'drrd.drrd', 'drlrrrrrd', 'drrrrrrrd', '.drrrrrd.', '..drrrd..', '...drd...', '....d....'],
+    pal: { d: '#5a3a08', r: '#f0b83a', l: '#fff0a8' },
   },
   bubble: {
     rows: ['..ddddd..', '.dbbbbbd.', 'dbllbbbbd', 'dblbbbbbd', 'dbbbbbbbd', 'dbbbbbbbd', '.dbbbbbd.', '..ddddd..'],

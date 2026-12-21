@@ -5,11 +5,16 @@ import { SimplexNoise } from '@blockcraft/shared';
  * Himmel mit Tag-Nacht-Zyklus: Farbverlauf, eigene Sonne (Scheibe mit Ring),
  * Mond mit Kratern, Sterne und prozedurale Wolken.
  */
-const DAY = new THREE.Color(0x86c3ef);
-const DUSK = new THREE.Color(0xf09a62);
-const NIGHT = new THREE.Color(0x0a0f22);
+const DAY_TOP = new THREE.Color(0x4a94de);
+const DAY_LOW = new THREE.Color(0xa9d6f2);
+const DUSK_TOP = new THREE.Color(0x5a5a9c);
+const DUSK_LOW = new THREE.Color(0xf79a58);
+const NIGHT_TOP = new THREE.Color(0x05081a);
+const NIGHT_LOW = new THREE.Color(0x121a36);
+const STORM = new THREE.Color(0x5a6370);
 const DAY_TINT = new THREE.Color(1, 1, 1);
-const NIGHT_TINT = new THREE.Color(0.62, 0.7, 1.0);
+const DUSK_TINT = new THREE.Color(1, 0.84, 0.7);
+const NIGHT_TINT = new THREE.Color(0.55, 0.66, 1.0);
 
 export interface SkyState {
   /** 0–1: Anteil Tageslicht für den Chunk-Shader. */
@@ -26,10 +31,16 @@ export class Sky {
   private readonly stars: THREE.Points;
   private readonly clouds: THREE.Mesh;
   private readonly cloudMat: THREE.ShaderMaterial;
+  private readonly dome: THREE.Mesh;
+  private readonly domeMat: THREE.ShaderMaterial;
+  private readonly moonMat: THREE.ShaderMaterial;
+  /** 0–1: Bewölkung bei Regen; Blitz hellt kurz auf. */
+  rain = 0;
+  flash = 0;
   readonly state: SkyState = {
     daylight: 1,
-    skyColor: DAY.clone(),
-    fogColor: DAY.clone(),
+    skyColor: DAY_LOW.clone(),
+    fogColor: DAY_LOW.clone(),
     tint: DAY_TINT.clone(),
   };
 
@@ -39,10 +50,10 @@ export class Sky {
         transparent: true,
         depthWrite: false,
         fog: false,
-        uniforms: { uKind: { value: kind } },
+        uniforms: { uKind: { value: kind }, uPhase: { value: 0 }, uAlpha: { value: 1 } },
         vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
         fragmentShader: `
-          varying vec2 vUv; uniform int uKind;
+          varying vec2 vUv; uniform int uKind; uniform float uPhase; uniform float uAlpha;
           void main(){
             vec2 p = (vUv - 0.5) * 2.0;
             float d = length(p);
@@ -59,16 +70,44 @@ export class Sky {
                 c = vec4(0.86, 0.88, 0.96, 1.0);
                 vec2 a = q - vec2(0.12, 0.08); vec2 b = q + vec2(0.14, -0.12); vec2 e = q + vec2(-0.05, 0.18);
                 if (length(a) < 0.08 || length(b) < 0.06 || length(e) < 0.05) c.rgb *= 0.8;
+                // Mondphase: ein Schatten wandert über die Scheibe
+                float edge = cos(uPhase * 6.2831853);
+                float lim = sqrt(max(0.0, 0.36 - q.y * q.y * 4.0)) * 0.5;
+                float side = uPhase < 0.5 ? q.x : -q.x;
+                if (side < -lim * edge) c.rgb *= 0.16;
               }
             }
-            if (c.a <= 0.0) discard;
+            c.a *= uAlpha;
+            if (c.a <= 0.01) discard;
             gl_FragColor = c;
           }`,
       });
+    // Himmelskuppel: Verlauf vom Horizont zum Scheitel, in Pixelstufen; Abendrot nur auf der Sonnenseite
+    this.domeMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      depthTest: false,
+      uniforms: { uTop: { value: new THREE.Color() }, uLow: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uGlowDir: { value: new THREE.Vector3(1, 0, 0) }, uGlowAmount: { value: 0 } },
+      vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }`,
+      fragmentShader: `varying vec3 vDir; uniform vec3 uTop; uniform vec3 uLow; uniform vec3 uGlow; uniform vec3 uGlowDir; uniform float uGlowAmount;
+        void main(){
+          vec3 d = normalize(vDir);
+          float h = clamp(d.y * 1.5, 0.0, 1.0);
+          h = floor(h * 40.0) / 40.0;
+          vec3 c = mix(uLow, uTop, pow(h, 0.65));
+          float side = clamp(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-4), uGlowDir) * 0.5 + 0.5, 0.0, 1.0);
+          float g = uGlowAmount * pow(side, 2.5) * pow(1.0 - clamp(abs(d.y) * 2.2, 0.0, 1.0), 1.6);
+          gl_FragColor = vec4(mix(c, uGlow, floor(g * 24.0) / 24.0), 1.0);
+        }`,
+    });
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), this.domeMat);
+    this.dome.renderOrder = -12;
+    this.dome.frustumCulled = false;
     const plane = new THREE.PlaneGeometry(1, 1);
     this.sun = new THREE.Mesh(plane, discMat(0));
     this.sun.scale.setScalar(90);
-    this.moon = new THREE.Mesh(plane, discMat(1));
+    this.moonMat = discMat(1);
+    this.moon = new THREE.Mesh(plane, this.moonMat);
     this.moon.scale.setScalar(60);
     for (const m of [this.sun, this.moon]) {
       m.renderOrder = -10;
@@ -141,40 +180,59 @@ export class Sky {
     this.clouds.renderOrder = 5;
     this.clouds.frustumCulled = false;
 
-    this.group.add(this.stars, this.sun, this.moon, this.clouds);
+    this.group.add(this.dome, this.stars, this.sun, this.moon, this.clouds);
   }
 
   /**
    * Aktualisiert den Himmel. `dayFraction`: 0 = Sonnenaufgang, 0.25 = Mittag,
    * 0.5 = Sonnenuntergang, 0.75 = Mitternacht.
    */
-  update(dayFraction: number, camera: THREE.Camera, totalSeconds: number): void {
+  update(dayFraction: number, camera: THREE.Camera, totalSeconds: number, day = 0): void {
     const angle = dayFraction * Math.PI * 2;
     const sunY = Math.sin(angle);
-    const daylight = THREE.MathUtils.clamp(sunY * 2.2 + 0.45, 0.16, 1);
-    this.state.daylight = daylight;
+    const wet = this.rain;
+    this.flash = Math.max(0, this.flash - 0.06);
+    this.state.daylight = Math.max(THREE.MathUtils.clamp(sunY * 2.2 + 0.45, 0.13, 1) * (1 - wet * 0.32), this.flash);
 
-    // Himmelsfarbe: Nacht → Dämmerung → Tag
-    const dusk = Math.max(0, 1 - Math.abs(sunY) * 3.2);
+    // Nacht → Dämmerung → Tag
+    const dusk = Math.max(0, 1 - Math.abs(sunY + 0.02) * 3.1);
     const dayAmount = THREE.MathUtils.clamp(sunY * 2 + 0.5, 0, 1);
-    this.state.skyColor.copy(NIGHT).lerp(DAY, dayAmount).lerp(DUSK, dusk * 0.55);
-    this.state.fogColor.copy(this.state.skyColor);
-    this.state.tint.copy(NIGHT_TINT).lerp(DAY_TINT, dayAmount);
+    const u = this.domeMat.uniforms;
+    const top = (u.uTop.value as THREE.Color).copy(NIGHT_TOP).lerp(DAY_TOP, dayAmount).lerp(DUSK_TOP, dusk * 0.6);
+    const low = (u.uLow.value as THREE.Color).copy(NIGHT_LOW).lerp(DAY_LOW, dayAmount).lerp(DUSK_LOW, dusk * 0.42);
+    const grey = STORM.clone().multiplyScalar(0.18 + 0.82 * dayAmount);
+    top.lerp(grey, wet * 0.85);
+    low.lerp(grey, wet * 0.8);
+    if (this.flash > 0) {
+      top.lerp(DAY_TINT, this.flash * 0.6);
+      low.lerp(DAY_TINT, this.flash * 0.6);
+    }
+    (u.uGlow.value as THREE.Color).copy(DUSK_LOW);
+    u.uGlowAmount.value = dusk * (1 - wet);
+    (u.uGlowDir.value as THREE.Vector3).set(Math.cos(angle), 0, 0.25).normalize();
+    // Der Nebel verschmilzt mit dem Horizont
+    this.state.fogColor.copy(low);
+    this.state.skyColor.copy(low);
+    this.state.tint.copy(NIGHT_TINT).lerp(DAY_TINT, dayAmount).lerp(DUSK_TINT, dusk * 0.55 * (1 - wet));
 
     const cam = camera.position;
     const dir = new THREE.Vector3(Math.cos(angle), Math.sin(angle), 0.25).normalize();
-    this.sun.position.copy(cam).addScaledVector(dir, 400);
+    this.dome.position.copy(cam);
+    this.sun.position.copy(cam).addScaledVector(dir, 380);
     this.sun.lookAt(cam);
-    this.moon.position.copy(cam).addScaledVector(dir, -400);
+    this.moon.position.copy(cam).addScaledVector(dir, -380);
     this.moon.lookAt(cam);
+    this.moonMat.uniforms.uPhase.value = (((day % 8) + 8) % 8) / 8;
+    this.moonMat.uniforms.uAlpha.value = 1 - wet;
+    (this.sun.material as THREE.ShaderMaterial).uniforms.uAlpha.value = 1 - wet;
     this.stars.position.copy(cam);
     this.stars.rotation.z = angle;
-    (this.stars.material as THREE.PointsMaterial).opacity = THREE.MathUtils.clamp(1 - dayAmount * 1.6, 0, 1);
+    (this.stars.material as THREE.PointsMaterial).opacity = THREE.MathUtils.clamp(1 - dayAmount * 1.6, 0, 1) * (1 - wet);
 
     this.clouds.position.set(cam.x, 150, cam.z);
     this.cloudMat.uniforms.uOffset.value.set(totalSeconds * 0.0006, 0);
-    const cloudBright = 0.35 + 0.65 * dayAmount;
-    (this.cloudMat.uniforms.uColor.value as THREE.Color).setRGB(cloudBright, cloudBright, cloudBright * 1.02).lerp(DUSK, dusk * 0.3);
+    const cloudBright = (0.3 + 0.7 * dayAmount) * (1 - wet * 0.42);
+    (this.cloudMat.uniforms.uColor.value as THREE.Color).setRGB(cloudBright, cloudBright, cloudBright * 1.03).lerp(DUSK_LOW, dusk * 0.35 * (1 - wet));
     (this.cloudMat.uniforms.uFogColor.value as THREE.Color).copy(this.state.fogColor);
   }
 

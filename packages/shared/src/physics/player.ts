@@ -3,9 +3,10 @@
  * Die Werte sind auf ein vertrautes, präzises Sandbox-Gefühl abgestimmt:
  * Gehen ≈ 4,3 m/s, Sprinten ≈ 5,6 m/s, Sprunghöhe ≈ 1,25 Blöcke.
  */
-import { IS_SOLID, getBlock } from '../registry/blocks';
+import { CLIMBABLE, FLUID_KIND } from '../registry/blocks';
 import type { World } from '../world/World';
 import { AABB } from './aabb';
+import { collides, moveBox } from './move';
 
 export const PLAYER_HALF_WIDTH = 0.3;
 export const PLAYER_HEIGHT = 1.8;
@@ -22,6 +23,8 @@ const SPRINT = 0.13;
 const JUMP = 0.42;
 const SNEAK_FACTOR = 0.3;
 const STEP_CHECK = 0.6;
+/** Höhe, die beim Laufen automatisch erklommen wird (Stufen, Treppen). */
+export const STEP_HEIGHT = 0.6;
 
 export interface MoveInput {
   /** −1 … 1 (vorwärts positiv) */
@@ -33,6 +36,8 @@ export interface MoveInput {
   sprint: boolean;
   /** Blickrichtung in Radiant (0 = −Z). */
   yaw: number;
+  /** Tempo-Faktor (z. B. beim Bogenspannen oder in Sporen), Standard 1. */
+  speed?: number;
 }
 
 export interface PhysicsEvents {
@@ -55,6 +60,8 @@ export class PlayerBody {
   onGround = false;
   inWater = false;
   eyesInWater = false;
+  inLava = false;
+  onLadder = false;
   flying = false;
   sneaking = false;
   sprinting = false;
@@ -94,7 +101,7 @@ export class PlayerBody {
     const wantSneak = input.sneak && !this.flying;
     if (!wantSneak && this.sneaking) {
       const standing = AABB.fromFeet(this.x, this.y, this.z, PLAYER_HALF_WIDTH, PLAYER_HEIGHT);
-      if (!this.collides(world, standing)) this.sneaking = false;
+      if (!collides(world, standing)) this.sneaking = false;
     } else {
       this.sneaking = wantSneak;
     }
@@ -111,7 +118,13 @@ export class PlayerBody {
       strafe *= SNEAK_FACTOR;
     }
 
-    this.updateWater(world);
+    const speedFactor = input.speed ?? 1;
+    forward *= speedFactor;
+    strafe *= speedFactor;
+    if (speedFactor < 0.7) this.sprinting = false;
+
+    this.updateFluids(world);
+    this.onLadder = CLIMBABLE[world.getBlock(Math.floor(this.x), Math.floor(this.y), Math.floor(this.z))] === 1;
 
     if (this.flying) {
       const accel = this.sprinting ? 0.1 : 0.05;
@@ -124,19 +137,20 @@ export class PlayerBody {
       this.vy *= 0.6;
       if (this.onGround) this.flying = false;
       this.fallDistance = 0;
-    } else if (this.inWater) {
+    } else if (this.inWater || this.inLava) {
+      const drag = this.inLava ? 0.5 : 0.8;
       this.moveRelative(forward, strafe, 0.02, input.yaw);
       if (input.jump) this.vy += 0.04;
       const startY = this.y;
       this.move(world, this.vx, this.vy, this.vz, false);
-      this.vx *= 0.8;
+      this.vx *= drag;
       this.vy *= 0.8;
-      this.vz *= 0.8;
+      this.vz *= drag;
       this.vy -= 0.02;
       // Aus dem Wasser an Kanten hochklettern
       if (this.horizontalCollision && input.jump) {
         const test = this.box().offset(this.vx, this.vy + 0.6 - this.y + startY, this.vz);
-        if (!this.collides(world, test)) this.vy = 0.3;
+        if (!collides(world, test)) this.vy = 0.3;
       }
       this.fallDistance = 0;
     } else {
@@ -153,7 +167,15 @@ export class PlayerBody {
       }
       this.moveRelative(forward, strafe, accel, input.yaw);
       const wasGround = this.onGround;
+      if (this.onLadder) {
+        const lim = 0.15;
+        this.vx = Math.max(-lim, Math.min(lim, this.vx));
+        this.vz = Math.max(-lim, Math.min(lim, this.vz));
+        this.vy = Math.max(this.vy, input.sneak ? 0 : -lim);
+        this.fallDistance = 0;
+      }
       this.move(world, this.vx, this.vy, this.vz, this.sneaking && wasGround);
+      if (this.onLadder && (this.horizontalCollision || input.jump)) this.vy = 0.2;
       this.vy = (this.vy - GRAVITY) * AIR_DRAG;
       this.vx *= slip;
       this.vz *= slip;
@@ -184,49 +206,27 @@ export class PlayerBody {
     this.vz += -cos * fw - sin * st;
   }
 
-  private updateWater(world: World): void {
+  private updateFluids(world: World): void {
     const b = this.box();
     this.inWater = false;
+    this.inLava = false;
     const minX = Math.floor(b.minX + 0.001);
     const maxX = Math.floor(b.maxX - 0.001);
     const minY = Math.floor(b.minY + 0.4);
     const maxY = Math.floor(b.maxY - 0.001);
     const minZ = Math.floor(b.minZ + 0.001);
     const maxZ = Math.floor(b.maxZ - 0.001);
-    for (let y = minY; y <= maxY && !this.inWater; y++)
-      for (let z = minZ; z <= maxZ && !this.inWater; z++)
+    for (let y = minY; y <= maxY; y++)
+      for (let z = minZ; z <= maxZ; z++)
         for (let x = minX; x <= maxX; x++) {
-          if (getBlock(world.getBlock(x, y, z)).liquid) {
-            this.inWater = true;
-            break;
-          }
+          const k = FLUID_KIND[world.getBlock(x, y, z)];
+          if (k === 1) this.inWater = true;
+          else if (k === 2) this.inLava = true;
         }
     const eyeY = this.y + this.eyeHeight;
     const eyeBlock = world.getBlock(Math.floor(this.x), Math.floor(eyeY), Math.floor(this.z));
     // Wasseroberfläche liegt 2/16 unter der Blockoberkante
-    this.eyesInWater = getBlock(eyeBlock).liquid && eyeY - Math.floor(eyeY) < 0.875;
-  }
-
-  private solidBoxes(world: World, area: AABB): AABB[] {
-    const out: AABB[] = [];
-    const minX = Math.floor(area.minX);
-    const maxX = Math.floor(area.maxX);
-    const minY = Math.floor(area.minY);
-    const maxY = Math.floor(area.maxY);
-    const minZ = Math.floor(area.minZ);
-    const maxZ = Math.floor(area.maxZ);
-    for (let y = minY; y <= maxY; y++)
-      for (let z = minZ; z <= maxZ; z++)
-        for (let x = minX; x <= maxX; x++) {
-          const id = world.getBlockOrUnloaded(x, y, z);
-          if (id < 0 || IS_SOLID[id]) out.push(new AABB(x, y, z, x + 1, y + 1, z + 1));
-        }
-    return out;
-  }
-
-  private collides(world: World, box: AABB): boolean {
-    for (const b of this.solidBoxes(world, box)) if (b.intersects(box)) return true;
-    return false;
+    this.eyesInWater = FLUID_KIND[eyeBlock] === 1 && eyeY - Math.floor(eyeY) < 0.875;
   }
 
   /** Bewegt mit Kollision (Y, dann X, dann Z). */
@@ -236,7 +236,7 @@ export class PlayerBody {
     if (edgeGuard) {
       // Beim Schleichen nicht über Kanten fallen
       const step = 0.05;
-      const unsupported = (ox: number, oz: number): boolean => !this.collides(world, box.offset(ox, -STEP_CHECK, oz));
+      const unsupported = (ox: number, oz: number): boolean => !collides(world, box.offset(ox, -STEP_CHECK, oz));
       while (dx !== 0 && unsupported(dx, 0)) {
         if (Math.abs(dx) < step) dx = 0;
         else dx -= Math.sign(dx) * step;
@@ -253,28 +253,18 @@ export class PlayerBody {
       }
     }
 
-    const ox = dx;
-    const oy = dy;
-    const oz = dz;
-    const boxes = this.solidBoxes(world, box.expandTowards(dx, dy, dz));
-
-    for (const b of boxes) dy = box.clipY(b, dy);
-    box = box.offset(0, dy, 0);
-    for (const b of boxes) dx = box.clipX(b, dx);
-    box = box.offset(dx, 0, 0);
-    for (const b of boxes) dz = box.clipZ(b, dz);
-    box = box.offset(0, 0, dz);
-
+    const step = this.flying || this.inWater ? 0 : STEP_HEIGHT;
+    const r = moveBox(world, box, dx, dy, dz, step, this.onGround);
+    box = r.box;
     this.x = (box.minX + box.maxX) / 2;
     this.y = box.minY;
     this.z = (box.minZ + box.maxZ) / 2;
 
-    this.horizontalCollision = ox !== dx || oz !== dz;
-    const verticalCollision = oy !== dy;
-    this.onGround = verticalCollision && oy < 0;
-    if (ox !== dx) this.vx = 0;
-    if (oz !== dz) this.vz = 0;
-    if (verticalCollision) this.vy = 0;
-    if (!this.onGround && dy < 0) this.fallDistance -= dy;
+    this.horizontalCollision = r.hitX || r.hitZ;
+    this.onGround = r.onGround;
+    if (r.hitX) this.vx = 0;
+    if (r.hitZ) this.vz = 0;
+    if (r.hitY) this.vy = 0;
+    if (!this.onGround && r.dy < 0) this.fallDistance -= r.dy;
   }
 }

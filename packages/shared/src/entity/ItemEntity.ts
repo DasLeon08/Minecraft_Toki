@@ -1,6 +1,7 @@
 /** Ein fallengelassenes Item in der Welt (Schwerkraft, Kollision, Aufsammeln). */
-import { IS_SOLID, isWater } from '../registry/blocks';
+import { isWater } from '../registry/blocks';
 import { AABB } from '../physics/aabb';
+import { solidBoxes } from '../physics/move';
 import type { World } from '../world/World';
 import type { ItemStack } from '../sim/inventory';
 
@@ -60,13 +61,7 @@ export class ItemEntity {
     let dy = this.vy;
     let dz = this.vz;
     const area = box.expandTowards(dx, dy, dz);
-    const boxes: AABB[] = [];
-    for (let y = Math.floor(area.minY); y <= Math.floor(area.maxY); y++)
-      for (let z = Math.floor(area.minZ); z <= Math.floor(area.maxZ); z++)
-        for (let x = Math.floor(area.minX); x <= Math.floor(area.maxX); x++) {
-          const id = world.getBlockOrUnloaded(x, y, z);
-          if (id < 0 || IS_SOLID[id]) boxes.push(new AABB(x, y, z, x + 1, y + 1, z + 1));
-        }
+    const boxes = solidBoxes(world, area);
     // Steckt das Item in einem Block, nach oben schieben
     if (boxes.some((b) => b.intersects(box))) {
       this.y = Math.floor(this.y) + 1;

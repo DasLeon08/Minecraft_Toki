@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { ChunkColumn, decodeColumnFull, decodeFrame, encodeColumn, encodeFrame, Frame, STONE, BRICKS, AIR, type AnyServerEvent } from '@blockcraft/shared';
+import { PROTOCOL_VERSION, ChunkColumn, decodeColumnFull, decodeFrame, encodeColumn, encodeFrame, Frame, STONE, BRICKS, AIR, type AnyServerEvent } from '@blockcraft/shared';
 import { loadConfig } from '../src/config';
 import { createLogger } from '../src/log';
 import { RateLimiter } from '../src/rooms/RoomManager';
@@ -60,7 +60,7 @@ class Client {
         return true;
       });
     });
-    this.ready = new Promise<void>((resolve) => this.ws.on('open', () => resolve())).then(() => this.send({ t: 'hello', version: 1, name }));
+    this.ready = new Promise<void>((resolve) => this.ws.on('open', () => resolve())).then(() => this.send({ t: 'hello', version: PROTOCOL_VERSION, name }));
   }
   ready: Promise<void>;
 

@@ -1,32 +1,51 @@
 /**
- * Prozedurale Weltgenerierung. Alle Funktionen sind rein und deterministisch:
+ * Weltgenerierung (Generator 3). Alle Funktionen sind rein und deterministisch:
  * gleicher Seed + gleiche Koordinaten → gleiche Blöcke (Client wie Server).
  */
 import { CHUNK_SIZE, COLUMN_VOLUME, SEA_LEVEL, WORLD_HEIGHT } from '../constants';
 import {
+  ACACIA_LEAVES,
   AIR,
   BEDROCK,
-  BIRCH_LEAVES,
-  BIRCH_LOG,
   BERRY_BUSH,
+  BIRCH_LEAVES,
+  BROWN_MUSHROOM,
   CACTUS,
   CLAY,
   COAL_ORE,
+  COPPER_ORE,
+  DAISY,
+  DEEP_GOLD_ORE,
+  DEEP_IRON_ORE,
+  DEEP_LUMIT_ORE,
+  DEEP_RUNE_ORE,
+  DEEPSTONE,
   DIRT,
   DRY_SHRUB,
   EMBER_POPPY,
+  FERN,
+  GOLD_ORE,
   GRASS,
   GRAVEL,
   IRON_ORE,
+  JUNGLE_LEAVES,
+  LAVA,
+  LAVENDER,
+  LILY_PAD,
   LUMIT_ORE,
+  MOSSY_COBBLE,
   OAK_LEAVES,
-  OAK_LOG,
+  PUMPKIN,
+  REED,
+  RUNE_ORE,
   SAND,
   SANDSTONE,
   SNOW,
+  SNOW_LAYER,
   SNOWY_GRASS,
+  SPOT_MUSHROOM,
   SPRUCE_LEAVES,
-  SPRUCE_LOG,
+  STAR_FLOWER,
   STONE,
   SUNCUP,
   SWAMP_LEAVES,
@@ -34,19 +53,20 @@ import {
   WATER,
 } from '../registry/blocks';
 import { hashInts, Rng } from '../util/hash';
-import { Biome } from './biomes';
+import { Biome, GENERATOR_VERSION } from './biomes';
+import type { ColumnSample, WorldGenerator } from './generator';
 import { SimplexNoise } from './noise';
+import { StructurePlanner } from './structures';
+import { TerrainGeneratorV2 } from './terrainV2';
+import { buildTree, type TreeKind } from './trees';
 
-export interface ColumnSample {
-  height: number;
-  biome: Biome;
-  continentalness: number;
-}
+export type { ColumnSample, WorldGenerator } from './generator';
 
 const idx = (x: number, y: number, z: number): number => (y << 8) | (z << 4) | x;
 
-/** Pflanzen, die von Bäumen überschrieben werden dürfen. */
-const SOFT = new Set([TALL_GRASS, SUNCUP, EMBER_POPPY, DRY_SHRUB, BERRY_BUSH]);
+/** Pflanzen, die von Bäumen und Bauwerken überschrieben werden dürfen. */
+const SOFT = new Set([TALL_GRASS, SUNCUP, EMBER_POPPY, DRY_SHRUB, BERRY_BUSH, FERN, LAVENDER, STAR_FLOWER, DAISY, BROWN_MUSHROOM, SPOT_MUSHROOM, SNOW_LAYER, REED]);
+const LEAVES = new Set([OAK_LEAVES, BIRCH_LEAVES, SPRUCE_LEAVES, SWAMP_LEAVES, ACACIA_LEAVES, JUNGLE_LEAVES]);
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -61,15 +81,15 @@ function smoothstep(e0: number, e1: number, x: number): number {
 
 /** Stützpunkte: Kontinentalität → Grundhöhe. */
 const HEIGHT_SPLINE: [number, number][] = [
-  [-1.0, 30],
-  [-0.45, 40],
-  [-0.28, 54],
-  [-0.18, 61],
-  [-0.12, 64],
-  [0.05, 68],
-  [0.3, 76],
-  [0.6, 86],
-  [1.0, 96],
+  [-1.0, 24],
+  [-0.5, 38],
+  [-0.3, 52],
+  [-0.2, 60],
+  [-0.13, 64],
+  [0.02, 67],
+  [0.25, 73],
+  [0.55, 82],
+  [1.0, 94],
 ];
 
 function spline(points: [number, number][], x: number): number {
@@ -84,7 +104,16 @@ function spline(points: [number, number][], x: number): number {
   return points[points.length - 1][1];
 }
 
-export class TerrainGenerator {
+/** Erweiterte Stichprobe für die Generierung. */
+export interface TerrainSample extends ColumnSample {
+  /** 0–1: wie gebirgig (für Überhänge und Fels). */
+  mountain: number;
+  /** 0–1: Nähe zum Flusslauf. */
+  river: number;
+}
+
+export class TerrainGenerator implements WorldGenerator {
+  readonly version = GENERATOR_VERSION;
   private readonly continental: SimplexNoise;
   private readonly erosion: SimplexNoise;
   private readonly detail: SimplexNoise;
@@ -94,53 +123,79 @@ export class TerrainGenerator {
   private readonly cheese: SimplexNoise;
   private readonly spaghettiA: SimplexNoise;
   private readonly spaghettiB: SimplexNoise;
+  private readonly riverNoise: SimplexNoise;
+  private readonly variety: SimplexNoise;
+  private readonly cliff: SimplexNoise;
+  readonly structures: StructurePlanner;
 
   constructor(readonly seed: number) {
-    this.continental = new SimplexNoise(hashInts(seed, 1));
-    this.erosion = new SimplexNoise(hashInts(seed, 2));
-    this.detail = new SimplexNoise(hashInts(seed, 3));
-    this.ridge = new SimplexNoise(hashInts(seed, 4));
-    this.temperature = new SimplexNoise(hashInts(seed, 5));
-    this.humidity = new SimplexNoise(hashInts(seed, 6));
-    this.cheese = new SimplexNoise(hashInts(seed, 7));
-    this.spaghettiA = new SimplexNoise(hashInts(seed, 8));
-    this.spaghettiB = new SimplexNoise(hashInts(seed, 9));
+    const n = (salt: number): SimplexNoise => new SimplexNoise(hashInts(seed, salt));
+    this.continental = n(1);
+    this.erosion = n(2);
+    this.detail = n(3);
+    this.ridge = n(4);
+    this.temperature = n(5);
+    this.humidity = n(6);
+    this.cheese = n(7);
+    this.spaghettiA = n(8);
+    this.spaghettiB = n(9);
+    this.riverNoise = n(10);
+    this.variety = n(11);
+    this.cliff = n(12);
+    this.structures = new StructurePlanner(this);
   }
 
-  /** Höhe und Biom an einer Weltposition (rein, ohne Höhlen). */
-  sample(x: number, z: number): ColumnSample {
-    const c = this.continental.fbm2(x / 720, z / 720, 4);
-    const e = this.erosion.fbm2(x / 380, z / 380, 3);
-    const d = this.detail.fbm2(x / 96, z / 96, 4);
+  /** Höhe, Biom und Zusatzwerte an einer Weltposition (rein, ohne Höhlen und Überhänge). */
+  sample(x: number, z: number): TerrainSample {
+    const c = this.continental.fbm2(x / 760, z / 760, 4);
+    const e = this.erosion.fbm2(x / 420, z / 420, 3);
+    const d = this.detail.fbm2(x / 110, z / 110, 4);
     const base = spline(HEIGHT_SPLINE, c * 1.6);
-    const r = 1 - Math.abs(this.ridge.fbm2(x / 260, z / 260, 3));
-    const mountain = smoothstep(0.05, 0.4, c) * smoothstep(0.15, -0.35, e) * r * r * 78;
-    const hills = d * (3 + 9 * smoothstep(-0.1, 0.5, c));
-    let raw = base + hills + mountain;
+    const r = 1 - Math.abs(this.ridge.fbm2(x / 300, z / 300, 4));
+    const mountain = smoothstep(0.02, 0.32, c) * smoothstep(0.12, -0.3, e);
+    // Scharfe Grate: hohe Potenz des Kammrauschens
+    const peaks = mountain * (r * r * 34 + Math.pow(r, 7) * 92);
+    const hills = d * (3 + 10 * smoothstep(-0.1, 0.5, c)) * (1 - mountain * 0.4);
+    let raw = base + hills + peaks;
 
-    const t = this.temperature.fbm2(x / 900, z / 900, 3);
-    const h = this.humidity.fbm2(x / 700, z / 700, 3);
+    const t = this.temperature.fbm2(x / 950, z / 950, 3);
+    const h = this.humidity.fbm2(x / 760, z / 760, 3);
 
-    // Sumpf: feucht, gemässigt und tief gelegen → Gelände wird flach um den Meeresspiegel gezogen
+    // Sumpf: feucht, gemässigt und tief gelegen → flach um den Meeresspiegel
     const swampness = smoothstep(0.3, 0.42, h) * smoothstep(-0.2, -0.08, t) * smoothstep(0.32, 0.2, t) * smoothstep(SEA_LEVEL + 16, SEA_LEVEL + 6, raw);
     if (swampness > 0) raw = lerp(raw, SEA_LEVEL - 0.4 + d * 2.2, swampness);
-    const height = Math.max(4, Math.min(WORLD_HEIGHT - 20, Math.floor(raw)));
+
+    // Flüsse folgen den Nulllinien eines eigenen Rauschens und schneiden Täler ins Land
+    const rv = Math.abs(this.riverNoise.fbm2(x / 520, z / 520, 2)) + Math.abs(d) * 0.006;
+    const land = smoothstep(-0.17, -0.1, c * 1.6) * (1 - smoothstep(0.35, 0.8, mountain)) * (1 - swampness);
+    const valley = smoothstep(0.12, 0.03, rv) * land;
+    const river = smoothstep(0.034, 0.018, rv) * land;
+    if (valley > 0) raw = lerp(raw, Math.min(raw, SEA_LEVEL + 2 + (raw - SEA_LEVEL) * 0.18), valley);
+    if (river > 0) raw = lerp(raw, SEA_LEVEL - 4.5 + d * 1.5, river);
+    const height = Math.max(4, Math.min(WORLD_HEIGHT - 24, Math.floor(raw)));
 
     let biome: Biome;
-    if (swampness > 0.5 && height >= SEA_LEVEL - 3) biome = Biome.Swamp;
+    if (river > 0.5 && height < SEA_LEVEL) biome = Biome.River;
+    else if (swampness > 0.5 && height >= SEA_LEVEL - 3) biome = Biome.Swamp;
     else if (height < SEA_LEVEL - 1) biome = Biome.Ocean;
     else if (height <= SEA_LEVEL + 2 && c * 1.6 < -0.1) biome = Biome.Beach;
-    else if (height > 104) biome = Biome.Mountains;
-    else if (t > 0.22 && h < 0.08) biome = Biome.Desert;
-    else if (t < -0.38) biome = Biome.Snowfields;
-    else if (t < -0.16 && h > -0.15) biome = Biome.Taiga;
-    else if (h > 0.08) biome = Biome.Forest;
-    else biome = Biome.Plains;
-
-    return { height, biome, continentalness: c };
+    else if (height > 102 || (mountain > 0.75 && height > 94)) biome = Biome.Mountains;
+    else if (t > 0.2) biome = h < -0.06 ? Biome.Desert : h < 0.16 ? Biome.Savanna : Biome.Jungle;
+    else if (t < -0.36) biome = Biome.Snowfields;
+    else if (t < -0.15 && h > -0.2) biome = Biome.Taiga;
+    else {
+      const v = this.variety.fbm2(x / 340, z / 340, 2);
+      if (h > 0.04) biome = v > 0.24 ? Biome.BirchGrove : Biome.Forest;
+      else biome = v > 0.18 ? Biome.Meadow : Biome.Plains;
+    }
+    return { height, biome, continentalness: c, mountain, river };
   }
 
-  /** Erzeugt die Blöcke einer kompletten Spalte als zusammenhängendes Array. */
+  /** Bereiche, in denen Höhlen bis an die Oberfläche reichen dürfen (dort stehen keine Bäume). */
+  private entrance(x: number, z: number): number {
+    return this.variety.noise2(x / 90 + 500, z / 90 - 300);
+  }
+
   generateColumn(cx: number, cz: number): Uint16Array {
     const out = new Uint16Array(COLUMN_VOLUME);
     const heights = new Int16Array(256);
@@ -150,194 +205,214 @@ export class TerrainGenerator {
     let maxHeight = 0;
 
     // 1) Grundgelände + Oberfläche
-    for (let z = 0; z < 16; z++) {
+    for (let z = 0; z < 16; z++)
       for (let x = 0; x < 16; x++) {
         const s = this.sample(x0 + x, z0 + z);
         const i2 = (z << 4) | x;
-        heights[i2] = s.height;
         biomes[i2] = s.biome;
-        if (s.height > maxHeight) maxHeight = s.height;
-        this.fillColumn(out, x, z, s.height, s.biome, x0 + x, z0 + z);
+        heights[i2] = this.fillColumn(out, x, z, s, x0 + x, z0 + z);
+        if (heights[i2] > maxHeight) maxHeight = heights[i2];
       }
-    }
 
-    // 2) Höhlen
+    // 2) Höhlen, 3) Erze und Taschen
     this.carveCaves(out, cx, cz, heights, biomes, maxHeight);
-
-    // 3) Erze und Taschen
     this.placeOres(out, cx, cz);
 
     // 4) Wasser bis zum Meeresspiegel
-    for (let z = 0; z < 16; z++) {
-      for (let x = 0; x < 16; x++) {
-        const hgt = heights[(z << 4) | x];
-        for (let y = hgt + 1; y <= SEA_LEVEL; y++) {
+    for (let z = 0; z < 16; z++)
+      for (let x = 0; x < 16; x++)
+        for (let y = heights[(z << 4) | x] + 1; y <= SEA_LEVEL; y++) {
           const i = idx(x, y, z);
           if (out[i] === AIR) out[i] = WATER;
         }
-      }
-    }
 
-    // 5) Pflanzen
+    // 5) Unterirdische Bauwerke, 6) Pflanzen, 7) Bäume, 8) Dörfer
+    const put = this.writer(out, cx, cz);
+    this.structures.applyUnderground(put, cx, cz);
     this.placePlants(out, cx, cz, heights, biomes);
-
-    // 6) Bäume/Kakteen (auch aus Nachbarspalten, nur eigene Blöcke werden geschrieben)
-    for (let nz = cz - 1; nz <= cz + 1; nz++) {
-      for (let nx = cx - 1; nx <= cx + 1; nx++) {
-        this.placeTrees(out, cx, cz, nx, nz);
-      }
-    }
-
+    for (let nz = cz - 1; nz <= cz + 1; nz++) for (let nx = cx - 1; nx <= cx + 1; nx++) this.placeTrees(out, cx, cz, nx, nz);
+    this.structures.applySurface(put, cx, cz);
     return out;
   }
 
-  private fillColumn(out: Uint16Array, x: number, z: number, height: number, biome: Biome, wx: number, wz: number): void {
+  /** Schreibt Weltkoordinaten, sofern sie in dieser Spalte liegen. */
+  private writer(out: Uint16Array, cx: number, cz: number): BlockWriter {
+    const x0 = cx * 16;
+    const z0 = cz * 16;
+    return {
+      x0,
+      z0,
+      set: (x, y, z, id) => {
+        const lx = x - x0;
+        const lz = z - z0;
+        if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || y < 1 || y >= WORLD_HEIGHT) return;
+        out[idx(lx, y, lz)] = id;
+      },
+      get: (x, y, z) => {
+        const lx = x - x0;
+        const lz = z - z0;
+        if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || y < 0 || y >= WORLD_HEIGHT) return -1;
+        return out[idx(lx, y, lz)];
+      },
+    };
+  }
+
+  /** Füllt eine Säule und gibt die tatsächliche Oberkante zurück. */
+  private fillColumn(out: Uint16Array, x: number, z: number, s: TerrainSample, wx: number, wz: number): number {
     const local = hashInts(this.seed, wx, wz, 101);
-    // Urgestein am Boden
+    const { height, biome } = s;
     out[idx(x, 0, z)] = BEDROCK;
-    for (let y = 1; y <= 3; y++) {
-      if (((local >>> (y * 3)) & 7) < 4 - y) out[idx(x, y, z)] = BEDROCK;
-      else out[idx(x, y, z)] = STONE;
-    }
     const underwater = height < SEA_LEVEL;
-    let top: number;
-    let filler: number;
+    let top = GRASS;
+    let filler = DIRT;
     let fillerDepth = 3 + (local & 1);
     let deep = STONE;
     let deepDepth = 0;
     switch (biome) {
       case Biome.Ocean:
         top = height > 48 ? SAND : (local & 3) === 0 ? CLAY : GRAVEL;
-        filler = top === CLAY ? CLAY : top;
+        filler = top;
+        fillerDepth = 2;
+        break;
+      case Biome.River:
+        top = height > SEA_LEVEL - 3 ? SAND : (local & 7) === 0 ? CLAY : GRAVEL;
+        filler = top;
         fillerDepth = 2;
         break;
       case Biome.Beach:
-        top = SAND;
-        filler = SAND;
+        top = filler = SAND;
         deep = SANDSTONE;
         deepDepth = 2;
         break;
       case Biome.Desert:
-        top = SAND;
-        filler = SAND;
+        top = filler = SAND;
         fillerDepth = 4;
         deep = SANDSTONE;
-        deepDepth = 4;
+        deepDepth = 5;
         break;
-      case Biome.Mountains:
-        top = height > 120 ? SNOW : STONE;
-        filler = STONE;
-        fillerDepth = 1;
+      case Biome.Mountains: {
+        // Hoch oben Schnee, an Hängen Fels, in flachen Lagen Gras
+        const snowline = 124 + (local & 3) - 2;
+        top = height > snowline ? SNOW : height > 112 || (local & 7) > 4 ? STONE : GRASS;
+        filler = top === GRASS ? DIRT : top === SNOW ? SNOW : STONE;
+        fillerDepth = top === SNOW ? 1 : 2;
         break;
+      }
       case Biome.Snowfields:
-        top = underwater ? GRAVEL : SNOWY_GRASS;
-        filler = DIRT;
+      case Biome.Taiga:
+        top = underwater ? GRAVEL : biome === Biome.Snowfields ? SNOWY_GRASS : GRASS;
         break;
       case Biome.Swamp:
         top = underwater ? ((local & 3) === 0 ? CLAY : DIRT) : GRASS;
-        filler = DIRT;
         break;
       default:
-        top = underwater ? (height < SEA_LEVEL - 3 ? GRAVEL : SAND) : GRASS;
-        filler = underwater ? top : DIRT;
+        if (underwater) top = filler = height < SEA_LEVEL - 3 ? GRAVEL : SAND;
         break;
     }
-    for (let y = 4; y <= height; y++) {
-      const depth = height - y;
-      let id: number;
-      if (depth === 0) id = top;
-      else if (depth <= fillerDepth) id = filler;
-      else if (depth <= fillerDepth + deepDepth) id = deep;
-      else id = STONE;
-      out[idx(x, y, z)] = id;
+    // Überhänge und Felsvorsprünge im Gebirge
+    const rough = s.mountain > 0.35 && height > 84 ? smoothstep(0.35, 0.8, s.mountain) : 0;
+    let surface = height;
+    if (rough > 0) {
+      const reach = Math.round(16 * rough);
+      for (let y = height + reach; y > height - reach; y--) {
+        const n = this.cliff.noise3(wx / 26, y / 17, wz / 26) + this.cliff.noise3(wx / 11, y / 9, wz / 11) * 0.35;
+        if ((height - y) / (12 * rough) + n > 0.08) {
+          surface = y;
+          break;
+        }
+      }
     }
+    const deepLine = 22 + ((local >>> 8) & 3) + Math.round(this.variety.noise2(wx / 60, wz / 60) * 3);
+    let run = 0;
+    for (let y = surface; y >= 1; y--) {
+      if (rough > 0 && y < surface && y > height - 16 * rough) {
+        const n = this.cliff.noise3(wx / 26, y / 17, wz / 26) + this.cliff.noise3(wx / 11, y / 9, wz / 11) * 0.35;
+        if ((height - y) / (12 * rough) + n <= 0.08) {
+          run = 0;
+          continue;
+        }
+      }
+      let id: number;
+      if (y <= 3 && ((local >>> (y * 3)) & 7) < 4 - y) id = BEDROCK;
+      else if (run === 0) id = top;
+      else if (run <= fillerDepth) id = filler;
+      else if (run <= fillerDepth + deepDepth) id = deep;
+      else id = y < deepLine ? DEEPSTONE : STONE;
+      out[idx(x, y, z)] = id;
+      run++;
+    }
+    return surface;
   }
 
-  private carveCaves(
-    out: Uint16Array,
-    cx: number,
-    cz: number,
-    heights: Int16Array,
-    biomes: Uint8Array,
-    maxHeight: number,
-  ): void {
+  private carveCaves(out: Uint16Array, cx: number, cz: number, heights: Int16Array, biomes: Uint8Array, maxHeight: number): void {
     const STEP = 4;
     const NX = 16 / STEP + 1;
-    const NY = Math.min(WORLD_HEIGHT, maxHeight + 8) / STEP + 1;
-    const ny = Math.ceil(NY);
+    const ny = Math.ceil(Math.min(WORLD_HEIGHT, maxHeight + 8) / STEP + 1);
     const grid = new Float32Array(NX * NX * ny * 2);
     const x0 = cx * 16;
     const z0 = cz * 16;
-    for (let gy = 0; gy < ny; gy++) {
-      for (let gz = 0; gz < NX; gz++) {
+    for (let gy = 0; gy < ny; gy++)
+      for (let gz = 0; gz < NX; gz++)
         for (let gx = 0; gx < NX; gx++) {
           const wx = x0 + gx * STEP;
           const wy = gy * STEP;
           const wz = z0 + gz * STEP;
           const g = ((gy * NX + gz) * NX + gx) * 2;
-          grid[g] = this.cheese.noise3(wx / 52, wy / 30, wz / 52);
-          const a = this.spaghettiA.noise3(wx / 70, wy / 44, wz / 70);
-          const b = this.spaghettiB.noise3(wx / 70, wy / 44, wz / 70);
+          grid[g] = this.cheese.noise3(wx / 64, wy / 34, wz / 64);
+          const a = this.spaghettiA.noise3(wx / 74, wy / 46, wz / 74);
+          const b = this.spaghettiB.noise3(wx / 74, wy / 46, wz / 74);
           grid[g + 1] = a * a + b * b;
         }
-      }
-    }
+    const at = (gx: number, gy: number, gz: number, ch: number): number => grid[((gy * NX + gz) * NX + gx) * 2 + ch];
     const sampleGrid = (x: number, y: number, z: number, ch: number): number => {
-      const fx = x / STEP;
-      const fy = y / STEP;
-      const fz = z / STEP;
-      const ix = Math.min(NX - 2, Math.floor(fx));
-      const iy = Math.min(ny - 2, Math.floor(fy));
-      const iz = Math.min(NX - 2, Math.floor(fz));
-      const tx = fx - ix;
-      const ty = fy - iy;
-      const tz = fz - iz;
-      const at = (gx: number, gy: number, gz: number): number => grid[((gy * NX + gz) * NX + gx) * 2 + ch];
-      const c00 = lerp(at(ix, iy, iz), at(ix + 1, iy, iz), tx);
-      const c10 = lerp(at(ix, iy + 1, iz), at(ix + 1, iy + 1, iz), tx);
-      const c01 = lerp(at(ix, iy, iz + 1), at(ix + 1, iy, iz + 1), tx);
-      const c11 = lerp(at(ix, iy + 1, iz + 1), at(ix + 1, iy + 1, iz + 1), tx);
+      const ix = Math.min(NX - 2, x >> 2);
+      const iy = Math.min(ny - 2, y >> 2);
+      const iz = Math.min(NX - 2, z >> 2);
+      const tx = x / STEP - ix;
+      const ty = y / STEP - iy;
+      const tz = z / STEP - iz;
+      const c00 = lerp(at(ix, iy, iz, ch), at(ix + 1, iy, iz, ch), tx);
+      const c10 = lerp(at(ix, iy + 1, iz, ch), at(ix + 1, iy + 1, iz, ch), tx);
+      const c01 = lerp(at(ix, iy, iz + 1, ch), at(ix + 1, iy, iz + 1, ch), tx);
+      const c11 = lerp(at(ix, iy + 1, iz + 1, ch), at(ix + 1, iy + 1, iz + 1, ch), tx);
       return lerp(lerp(c00, c10, ty), lerp(c01, c11, ty), tz);
     };
 
-    for (let z = 0; z < 16; z++) {
+    for (let z = 0; z < 16; z++)
       for (let x = 0; x < 16; x++) {
         const i2 = (z << 4) | x;
         const h = heights[i2];
         const biome = biomes[i2] as Biome;
-        const nearWater = biome === Biome.Ocean || biome === Biome.Beach || h < SEA_LEVEL + 4;
-        const spaghettiTop = nearWater ? h - 6 : h;
-        const cheeseTop = h - 10;
-        for (let y = 5; y <= spaghettiTop; y++) {
+        const nearWater = biome === Biome.Ocean || biome === Biome.River || biome === Biome.Beach || biome === Biome.Swamp || h < SEA_LEVEL + 4;
+        const open = !nearWater && this.entrance(x0 + x, z0 + z) > 0.42;
+        const spaghettiTop = nearWater ? h - 7 : open ? h : h - 5;
+        const cheeseTop = h - 12;
+        for (let y = 4; y <= spaghettiTop; y++) {
           const i = idx(x, y, z);
           const id = out[i];
-          if (id === AIR || id === BEDROCK || id === WATER) continue;
-          let carve = false;
-          if (y <= cheeseTop) {
-            // Käsehöhlen werden in der Tiefe grösser.
-            const threshold = 0.6 - smoothstep(50, 10, y) * 0.12;
-            if (sampleGrid(x, y, z, 0) > threshold) carve = true;
-          }
-          if (!carve && sampleGrid(x, y, z, 1) < 0.0035) carve = true;
-          if (carve) {
-            out[i] = AIR;
-            // Gras unter neuer Öffnung bleibt Gras; Erde über Höhle bleibt.
-          }
+          if (id === AIR || id === BEDROCK) continue;
+          // Grosse Hallen werden nach unten weiter und höher
+          const hall = y <= cheeseTop && sampleGrid(x, y, z, 0) > 0.56 - smoothstep(56, 10, y) * 0.16;
+          if (!hall && sampleGrid(x, y, z, 1) >= 0.0042) continue;
+          out[i] = y <= 9 ? LAVA : AIR;
         }
-        // Freigelegte Erde direkt unter Oberfläche, deren Gras weggefressen wurde, bleibt Erde.
       }
-    }
   }
 
   private placeOres(out: Uint16Array, cx: number, cz: number): void {
-    const veins: [id: number, count: number, minY: number, maxY: number, minSize: number, maxSize: number, salt: number][] = [
-      [COAL_ORE, 18, 5, 128, 5, 12, 201],
-      [IRON_ORE, 11, 5, 64, 4, 8, 202],
-      [LUMIT_ORE, 2, 5, 16, 2, 5, 205],
-      [GRAVEL, 6, 5, 100, 10, 22, 203],
-      [DIRT, 6, 5, 100, 10, 22, 204],
+    // [Erz, Variante im Tiefenstein, Adern, minY, maxY, min. Grösse, max. Grösse, Salz]
+    const veins: [number, number, number, number, number, number, number, number][] = [
+      [COAL_ORE, 0, 18, 24, 136, 5, 13, 201],
+      [COPPER_ORE, 0, 11, 26, 96, 5, 11, 206],
+      [IRON_ORE, DEEP_IRON_ORE, 13, 5, 76, 4, 9, 202],
+      [GOLD_ORE, DEEP_GOLD_ORE, 4, 5, 34, 4, 8, 207],
+      [LUMIT_ORE, DEEP_LUMIT_ORE, 3, 5, 18, 2, 6, 205],
+      [RUNE_ORE, DEEP_RUNE_ORE, 4, 5, 26, 3, 6, 208],
+      [GRAVEL, GRAVEL, 5, 5, 100, 10, 24, 203],
+      [DIRT, 0, 6, 24, 100, 10, 24, 204],
+      [MOSSY_COBBLE, 0, 1, 24, 60, 6, 14, 209],
     ];
-    for (const [id, count, minY, maxY, minSize, maxSize, salt] of veins) {
+    for (const [id, deepId, count, minY, maxY, minSize, maxSize, salt] of veins) {
       const rng = new Rng(hashInts(this.seed, cx, cz, salt));
       for (let v = 0; v < count; v++) {
         let x = rng.next() * 16;
@@ -351,6 +426,7 @@ export class TerrainGenerator {
           if (bx >= 0 && bx < 16 && bz >= 0 && bz < 16 && by > 0 && by < WORLD_HEIGHT) {
             const i = idx(bx, by, bz);
             if (out[i] === STONE) out[i] = id;
+            else if (out[i] === DEEPSTONE && deepId) out[i] = deepId;
           }
           x += rng.next() * 2 - 1;
           y += rng.next() * 1.4 - 0.7;
@@ -361,101 +437,149 @@ export class TerrainGenerator {
   }
 
   private placePlants(out: Uint16Array, cx: number, cz: number, heights: Int16Array, biomes: Uint8Array): void {
-    for (let z = 0; z < 16; z++) {
+    const x0 = cx * 16;
+    const z0 = cz * 16;
+    for (let z = 0; z < 16; z++)
       for (let x = 0; x < 16; x++) {
         const i2 = (z << 4) | x;
         const h = heights[i2];
         if (h + 1 >= WORLD_HEIGHT) continue;
         const ground = out[idx(x, h, z)];
         const above = idx(x, h + 1, z);
-        if (out[above] !== AIR) continue;
-        const r = hashInts(this.seed, cx * 16 + x, cz * 16 + z, 301) / 4294967296;
         const biome = biomes[i2] as Biome;
-        if (ground === GRASS) {
-          const grassChance = biome === Biome.Plains ? 0.14 : biome === Biome.Swamp ? 0.1 : 0.07;
-          if ((biome === Biome.Forest || biome === Biome.Taiga) && r > 0.994) out[above] = BERRY_BUSH;
-          else if (r < grassChance) out[above] = TALL_GRASS;
-          else if (r < grassChance + 0.012) out[above] = SUNCUP;
-          else if (r < grassChance + 0.022) out[above] = EMBER_POPPY;
-        } else if (ground === SAND && biome === Biome.Desert) {
-          if (r < 0.008) out[above] = DRY_SHRUB;
+        const r = hashInts(this.seed, x0 + x, z0 + z, 301) / 4294967296;
+        // Schneedecke in kalten Biomen und auf Bergen
+        if (out[above] === AIR && (biome === Biome.Snowfields || (biome === Biome.Taiga && r > 0.35) || (biome === Biome.Mountains && h > 116))) {
+          if (ground === SNOWY_GRASS || ground === GRASS || ground === STONE) out[above] = SNOW_LAYER;
         }
+        if (biome === Biome.Swamp && out[idx(x, SEA_LEVEL, z)] === WATER && r < 0.07) {
+          if (out[idx(x, SEA_LEVEL + 1, z)] === AIR) out[idx(x, SEA_LEVEL + 1, z)] = LILY_PAD;
+          continue;
+        }
+        if (out[above] !== AIR) continue;
+        // Schilf direkt am Wasser
+        if ((ground === GRASS || ground === SAND || ground === DIRT) && h === SEA_LEVEL && r > 0.72 && biome !== Biome.Snowfields) {
+          const wet = [
+            [x - 1, z],
+            [x + 1, z],
+            [x, z - 1],
+            [x, z + 1],
+          ].some(([a, b]) => a >= 0 && a < 16 && b >= 0 && b < 16 && out[idx(a, h, b)] === WATER);
+          if (wet) {
+            const n = 1 + ((hashInts(this.seed, x0 + x, z0 + z, 302) >>> 4) % 3);
+            for (let k = 0; k < n; k++) out[idx(x, h + 1 + k, z)] = REED;
+            continue;
+          }
+        }
+        if (ground === SAND) {
+          if (biome === Biome.Desert && r < 0.01) out[above] = DRY_SHRUB;
+          continue;
+        }
+        if (ground !== GRASS) continue;
+        // Blumen wachsen in Gruppen: ein eigenes Rauschen bestimmt Art und Dichte
+        const patch = this.variety.noise2((x0 + x) / 22 + 90, (z0 + z) / 22 + 90);
+        const flower = patch > 0.3 ? SUNCUP : patch > 0 ? DAISY : patch > -0.3 ? EMBER_POPPY : STAR_FLOWER;
+        out[above] = this.plantFor(biome, r, flower, patch);
       }
+    // Kürbisfeld, selten
+    const rng = new Rng(hashInts(this.seed, cx, cz, 303));
+    if (rng.next() < 0.018) {
+      for (let k = 0; k < 9; k++) {
+        const x = rng.int(3, 12);
+        const z = rng.int(3, 12);
+        const h = heights[(z << 4) | x];
+        const i = idx(x, h + 1, z);
+        if (out[idx(x, h, z)] === GRASS && (out[i] === AIR || SOFT.has(out[i]))) out[i] = PUMPKIN;
+      }
+    }
+  }
+
+  private plantFor(biome: Biome, r: number, flower: number, patch: number): number {
+    switch (biome) {
+      case Biome.Meadow:
+        return r < 0.2 ? TALL_GRASS : r < 0.36 ? flower : r < 0.4 && patch > 0.1 ? LAVENDER : AIR;
+      case Biome.Plains:
+        return r < 0.17 ? TALL_GRASS : r < 0.195 ? flower : AIR;
+      case Biome.Savanna:
+        return r < 0.26 ? TALL_GRASS : r > 0.997 ? DRY_SHRUB : AIR;
+      case Biome.BirchGrove:
+        return r < 0.09 ? TALL_GRASS : r < 0.13 ? LAVENDER : r < 0.145 ? flower : AIR;
+      case Biome.Forest:
+        return r < 0.08 ? TALL_GRASS : r < 0.13 ? FERN : r < 0.145 ? flower : r > 0.994 ? BERRY_BUSH : r > 0.989 ? BROWN_MUSHROOM : AIR;
+      case Biome.Taiga:
+        return r < 0.16 ? FERN : r < 0.18 ? TALL_GRASS : r > 0.99 ? BERRY_BUSH : r > 0.982 ? BROWN_MUSHROOM : AIR;
+      case Biome.Jungle:
+        return r < 0.24 ? TALL_GRASS : r < 0.4 ? FERN : r < 0.412 ? flower : AIR;
+      case Biome.Swamp:
+        return r < 0.1 ? TALL_GRASS : r < 0.13 ? BROWN_MUSHROOM : r < 0.15 ? SPOT_MUSHROOM : AIR;
+      case Biome.Mountains:
+        return r < 0.06 ? TALL_GRASS : r < 0.07 ? STAR_FLOWER : AIR;
+      default:
+        return r < 0.05 ? TALL_GRASS : AIR;
     }
   }
 
   private placeTrees(out: Uint16Array, cx: number, cz: number, ox: number, oz: number): void {
     const rng = new Rng(hashInts(this.seed, ox, oz, 401));
-    const attempts = 14;
-    for (let a = 0; a < attempts; a++) {
+    const placed: [number, number][] = [];
+    for (let a = 0; a < 18; a++) {
       const wx = ox * 16 + rng.int(0, 15);
       const wz = oz * 16 + rng.int(0, 15);
       const roll = rng.next();
-      const shapeRoll = rng.next();
-      const heightRoll = rng.next();
+      const pick = rng.next();
+      const treeSeed = hashInts(this.seed, wx, wz, 402);
+      if (placed.some(([x, z]) => Math.abs(x - wx) < 3 && Math.abs(z - wz) < 3)) continue;
       const s = this.sample(wx, wz);
-      if (s.height < SEA_LEVEL || s.height > WORLD_HEIGHT - 12) continue;
-      let kind: 'oak' | 'birch' | 'cactus' | 'spruce' | 'swamp' | null = null;
+      if (s.height < SEA_LEVEL || s.height > WORLD_HEIGHT - 40 || s.river > 0.2) continue;
+      let kind: TreeKind | 'cactus' | null = null;
       switch (s.biome) {
         case Biome.Forest:
-          if (roll < 0.5) kind = shapeRoll < 0.3 ? 'birch' : 'oak';
+          if (roll < 0.62) kind = pick < 0.2 ? 'birch' : pick > 0.9 ? 'bigoak' : 'oak';
+          break;
+        case Biome.BirchGrove:
+          if (roll < 0.5) kind = pick < 0.92 ? 'birch' : 'oak';
           break;
         case Biome.Plains:
-          if (roll < 0.035) kind = 'oak';
+          if (roll < 0.03) kind = pick < 0.35 ? 'bigoak' : 'oak';
+          break;
+        case Biome.Meadow:
+          if (roll < 0.018) kind = pick < 0.5 ? 'bigoak' : 'birch';
           break;
         case Biome.Snowfields:
-          if (roll < 0.06) kind = shapeRoll < 0.5 ? 'spruce' : 'birch';
+          if (roll < 0.05) kind = 'spruce';
           break;
         case Biome.Taiga:
-          if (roll < 0.45) kind = shapeRoll < 0.85 ? 'spruce' : 'birch';
+          if (roll < 0.52) kind = 'spruce';
           break;
         case Biome.Swamp:
-          if (roll < 0.12 && s.height >= SEA_LEVEL) kind = 'swamp';
+          if (roll < 0.2 && s.height >= SEA_LEVEL) kind = 'swamp';
+          break;
+        case Biome.Savanna:
+          if (roll < 0.09) kind = 'acacia';
+          break;
+        case Biome.Jungle:
+          if (roll < 0.85) kind = pick < 0.45 ? 'bush' : 'jungle';
           break;
         case Biome.Desert:
-          if (roll < 0.07) kind = 'cactus';
+          if (roll < 0.08) kind = 'cactus';
           break;
         case Biome.Mountains:
-          if (roll < 0.02 && s.height < 112) kind = 'oak';
+          if (roll < 0.06 && s.height < 112 && s.mountain < 0.35) kind = 'spruce';
           break;
         default:
           break;
       }
-      if (!kind) continue;
+      if (!kind || s.mountain > 0.35 || (kind !== 'cactus' && this.entrance(wx, wz) > 0.36) || this.structures.blocksTrees(wx, wz)) continue;
+      placed.push([wx, wz]);
       const lx = wx - cx * 16;
       const lz = wz - cz * 16;
       const base = s.height + 1;
       if (kind === 'cactus') {
-        const hgt = 1 + Math.floor(heightRoll * 3);
-        for (let y = 0; y < hgt; y++) this.put(out, lx, base + y, lz, CACTUS, true);
+        const n = 1 + (treeSeed % 3);
+        for (let y = 0; y < n; y++) this.put(out, lx, base + y, lz, CACTUS, true);
         continue;
       }
-      if (kind === 'spruce') {
-        this.placeSpruce(out, lx, base, lz, 6 + Math.floor(heightRoll * 4), wx, wz);
-        continue;
-      }
-      const log = kind === 'birch' ? BIRCH_LOG : OAK_LOG;
-      const leaves = kind === 'birch' ? BIRCH_LEAVES : kind === 'swamp' ? SWAMP_LEAVES : OAK_LEAVES;
-      const trunk = kind === 'oak' ? 4 + Math.floor(heightRoll * 3) : 5 + Math.floor(heightRoll * 3);
-      const top = base + trunk - 1;
-      // Laubkrone
-      const leafRng = new Rng(hashInts(this.seed, wx, wz, 402));
-      for (let dy = -2; dy <= 1; dy++) {
-        const radius = dy >= 0 ? 1 : 2;
-        for (let dz = -radius; dz <= radius; dz++) {
-          for (let dx = -radius; dx <= radius; dx++) {
-            const corner = Math.abs(dx) === radius && Math.abs(dz) === radius;
-            const keep = !corner || (dy < 0 && leafRng.next() < 0.45);
-            if (dy === 1 && corner) continue;
-            if (!keep) continue;
-            this.put(out, lx + dx, top + dy, lz + dz, leaves, false);
-          }
-        }
-      }
-      if (kind === 'birch') this.put(out, lx, top + 2, lz, leaves, false);
-      // Stamm (überschreibt Laub)
-      for (let y = base; y <= top; y++) this.put(out, lx, y, lz, log, true);
-      // Boden unter dem Stamm wird Erde
+      buildTree(kind, new Rng(treeSeed), (dx, dy, dz, id, log) => this.put(out, lx + dx, base + dy, lz + dz, id, log));
       if (lx >= 0 && lx < 16 && lz >= 0 && lz < 16) {
         const g = idx(lx, base - 1, lz);
         if (out[g] === GRASS || out[g] === SNOWY_GRASS) out[g] = DIRT;
@@ -463,44 +587,17 @@ export class TerrainGenerator {
     }
   }
 
-  /** Fichte: kegelförmige Krone aus Nadeln. */
-  private placeSpruce(out: Uint16Array, lx: number, base: number, lz: number, trunk: number, wx: number, wz: number): void {
-    const top = base + trunk - 1;
-    const rng = new Rng(hashInts(this.seed, wx, wz, 403));
-    this.put(out, lx, top + 1, lz, SPRUCE_LEAVES, false);
-    for (let i = 0; i <= trunk - 3; i++) {
-      const y = top - i;
-      const radius = i === 0 ? 1 : i % 2 === 1 ? Math.min(3, 1 + (i >> 1)) : Math.max(1, Math.min(3, (i >> 1)));
-      for (let dz = -radius; dz <= radius; dz++)
-        for (let dx = -radius; dx <= radius; dx++) {
-          if (Math.abs(dx) + Math.abs(dz) > radius + (radius >= 2 ? 1 : 0)) continue;
-          if (radius >= 2 && Math.abs(dx) === radius && Math.abs(dz) === radius) continue;
-          if (Math.abs(dx) + Math.abs(dz) === radius + 1 && rng.next() < 0.4) continue;
-          this.put(out, lx + dx, y, lz + dz, SPRUCE_LEAVES, false);
-        }
-    }
-    for (let y = base; y <= top; y++) this.put(out, lx, y, lz, SPRUCE_LOG, true);
-    if (lx >= 0 && lx < 16 && lz >= 0 && lz < 16) {
-      const g = idx(lx, base - 1, lz);
-      if (out[g] === GRASS || out[g] === SNOWY_GRASS) out[g] = DIRT;
-    }
-  }
-
-  /** Schreibt einen Block, sofern er in der aktuellen Spalte liegt. */
+  /** Schreibt einen Baumblock, sofern er in der aktuellen Spalte liegt. */
   private put(out: Uint16Array, x: number, y: number, z: number, id: number, force: boolean): void {
     if (x < 0 || x > 15 || z < 0 || z > 15 || y <= 0 || y >= WORLD_HEIGHT) return;
     const i = idx(x, y, z);
     const cur = out[i];
-    if (cur === BEDROCK) return;
-    if (force) {
-      if (cur === AIR || SOFT.has(cur) || cur === OAK_LEAVES || cur === BIRCH_LEAVES || cur === SPRUCE_LEAVES || cur === SWAMP_LEAVES || cur === WATER) out[i] = id;
-      return;
-    }
-    if (cur === AIR || SOFT.has(cur)) out[i] = id;
+    if (cur === AIR || SOFT.has(cur) || (force && (LEAVES.has(cur) || cur === WATER))) out[i] = id;
   }
 
   /** Sucht eine trockene Startposition in der Nähe des Ursprungs. */
   findSpawn(): { x: number; y: number; z: number } {
+    const good = new Set([Biome.Plains, Biome.Forest, Biome.Meadow, Biome.BirchGrove, Biome.Savanna]);
     for (let r = 0; r < 64; r++) {
       const steps = r === 0 ? 1 : r * 8;
       for (let i = 0; i < steps; i++) {
@@ -508,12 +605,23 @@ export class TerrainGenerator {
         const x = Math.round(Math.cos(angle) * r * 24);
         const z = Math.round(Math.sin(angle) * r * 24);
         const s = this.sample(x, z);
-        if ((s.biome === Biome.Plains || s.biome === Biome.Forest) && s.height > SEA_LEVEL) {
-          return { x: x + 0.5, y: s.height + 1, z: z + 0.5 };
-        }
+        if (good.has(s.biome) && s.height > SEA_LEVEL && s.mountain < 0.3 && this.entrance(x, z) < 0.3 && !this.structures.blocksTrees(x, z)) return { x: x + 0.5, y: s.height + 1, z: z + 0.5 };
       }
     }
     const s = this.sample(0, 0);
     return { x: 0.5, y: Math.max(s.height, SEA_LEVEL) + 1, z: 0.5 };
   }
+}
+
+/** Zugriff auf die gerade erzeugte Spalte in Weltkoordinaten (ausserhalb: −1 bzw. ohne Wirkung). */
+export interface BlockWriter {
+  readonly x0: number;
+  readonly z0: number;
+  set(x: number, y: number, z: number, id: number): void;
+  get(x: number, y: number, z: number): number;
+}
+
+/** Erstellt den passenden Generator; Welten vor Version 3 behalten ihre alte Landschaft. */
+export function createGenerator(seed: number, version: number | undefined = GENERATOR_VERSION): WorldGenerator {
+  return version < 3 ? new TerrainGeneratorV2(seed) : new TerrainGenerator(seed);
 }

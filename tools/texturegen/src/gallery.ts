@@ -53,7 +53,7 @@ interface PixelStyleRow {
 
 const blockTextures = TEXTURE_NAMES.filter((n) => !n.startsWith('risse'));
 for (const style of PIXEL_STYLES) {
-  const { w, h, data } = sheet(blockTextures, 11, 6, [{ style }]);
+  const { w, h, data } = sheet(blockTextures, 20, 5, [{ style }]);
   const file = join(OUT, `texturen-pixel-${style}.png`);
   writeFileSync(file, encodePng(w, h, data));
   console.log('geschrieben:', file);

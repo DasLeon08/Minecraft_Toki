@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import type { PlayerSnapshot, WindowSnapshot } from '@blockcraft/shared';
+import type { PlayerSnapshot, WindowSnapshot, WorldRules } from '@blockcraft/shared';
 
 export type Screen =
   | 'boot'
@@ -13,6 +13,7 @@ export type Screen =
   | 'paused'
   | 'inventory'
   | 'dead'
+  | 'goals'
   | 'multiplayer'
   | 'chat'
   | 'error';
@@ -92,3 +93,18 @@ export const roomInfo = signal<RoomInfo | null>(null);
 export const mpStatus = signal('');
 /** Tab gehalten: Spielerliste anzeigen. */
 export const tabHeld = signal(false);
+/** Vorausgefüllter Name (Toki) und Raumcode (Einladung) im Mehrspieler-Menü. */
+export const suggestedName = signal('');
+export const invitedCode = signal('');
+/** Stärke des nächsten Schlags 0–1 (Anzeige am Fadenkreuz; 1 = voll). */
+export const attackCharge = signal(1);
+/** Kreatur oder Mitspieler im Fadenkreuz. */
+export const aiming = signal(false);
+/** Schläft gerade: Zahl der Schlafenden / aller Spieler. */
+export const sleepInfo = signal<{ sleeping: number; total: number } | null>(null);
+export const worldRules = signal<WorldRules | null>(null);
+/** Gerade erreichtes Ziel (Einblendung). */
+export const goalToast = signal<string | null>(null);
+export const burning = signal(false);
+/** Zeitpunkt des letzten Treffers (für den roten Rand). */
+export const hurtAt = signal(0);

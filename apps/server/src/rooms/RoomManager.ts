@@ -76,7 +76,7 @@ export class RoomManager {
     return this.rooms.size < this.config.MAX_ROOMS;
   }
 
-  create(opts: Omit<RoomOptions, 'code' | 'hostToken' | 'viewDistance' | 'maxPlayers' | 'gen' | 'log' | 'dayLengthTicks'> & { dayLengthTicks?: number }): Room {
+  create(opts: Omit<RoomOptions, 'code' | 'hostToken' | 'viewDistance' | 'maxPlayers' | 'gen' | 'log' | 'maxMobs' | 'dayLengthTicks'> & { dayLengthTicks?: number }): Room {
     const room = new Room({
       ...opts,
       code: this.newCode(),
@@ -84,6 +84,7 @@ export class RoomManager {
       viewDistance: this.config.MAX_VIEW_DISTANCE,
       maxPlayers: this.config.MAX_PLAYERS_PER_ROOM,
       dayLengthTicks: opts.dayLengthTicks ?? 1200 * TICKS_PER_SECOND,
+      maxMobs: this.config.MAX_MOBS_PER_PLAYER,
       gen: this.gen,
       log: this.log,
     });

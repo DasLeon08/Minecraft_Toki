@@ -1,21 +1,25 @@
 /** Verbindet die Menüs mit Speicher und Spielsitzung. */
 import { signal } from '@preact/signals';
 import {
+  cleanRules,
+  createGenerator,
   encodeFrame,
   Frame,
+  GENERATOR_VERSION,
   getItemByKey,
   isValidItem,
   maxStack,
   normalizeRoomCode,
   seedFromInput,
-  TerrainGenerator,
   type GameMode,
+  type WorldRules,
 } from '@blockcraft/shared';
 import { wakeServer, WsTransport } from '../net/WsTransport';
-import { benchMode, testMode } from '../config/env';
+import { invitedRoom, onTokiHost, onTokiName, tokiRoom } from '../net/toki';
+import { benchMode, env, testMode } from '../config/env';
 import { Game, type GameOptions, type JoinedInfo } from '../game/Game';
 import { WorldStore, type WorldMeta } from '../storage/WorldStore';
-import { chatLog, errorText, mpStatus, playerState, roomInfo, screen, showNotice, windowState } from './state';
+import { chatLog, errorText, invitedCode, mpStatus, playerState, roomInfo, screen, showNotice, suggestedName, windowState, worldRules } from './state';
 
 export const worlds = signal<WorldMeta[]>([]);
 export const worldSizes = signal<Record<string, number>>({});
@@ -62,6 +66,56 @@ export async function boot(): Promise<void> {
   exposeTestHooks();
   await refreshWorlds();
   screen.value = 'menu';
+  connectToki();
+}
+
+/** Einladungen, Spielername und Raumcode mit Toki austauschen (ausserhalb von Toki ohne Wirkung). */
+function connectToki(): void {
+  let last: string | null = null;
+  roomInfo.subscribe((r) => {
+    const code = r?.code ?? null;
+    if (code !== last) tokiRoom(code);
+    last = code;
+  });
+  onTokiName((n) => (suggestedName.value = n));
+  if (env.VITE_SERVER_URL) {
+    onTokiHost(() => {
+      if (roomInfo.value || mpBusy) return;
+      void openRoomForFriends();
+    });
+  }
+  // Einladungs-Link: `?room=CODE` führt direkt in den Raum
+  const code = invitedRoom();
+  if (!code) return;
+  invitedCode.value = normalizeRoomCode(code);
+  screen.value = 'multiplayer';
+  const join = (): void => {
+    const name = savedPlayerName() || suggestedName.value;
+    if (name && screen.value === 'multiplayer' && invitedCode.value) {
+      const c = invitedCode.value;
+      invitedCode.value = '';
+      void joinRoom(c, name);
+    }
+  };
+  if (savedPlayerName()) join();
+  else {
+    const off = suggestedName.subscribe(() => join());
+    setTimeout(() => off(), 10_000);
+  }
+}
+
+/** Öffnet die laufende bzw. zuletzt gespielte Welt als Raum (Einladung von Toki aus). */
+async function openRoomForFriends(): Promise<void> {
+  const current = game?.meta.id;
+  if (game) await quitGame(false);
+  await refreshWorlds();
+  let meta = worlds.value.find((w) => w.id === current) ?? worlds.value[0];
+  if (!meta && store) {
+    meta = await store.createWorld('Gemeinsame Welt', seedFromInput(''), '', 'survival');
+    await refreshWorlds();
+  }
+  screen.value = 'multiplayer';
+  if (meta) await hostWorld(meta, savedPlayerName() || suggestedName.value || 'Gastgeber');
 }
 
 export async function refreshWorlds(): Promise<void> {
@@ -99,12 +153,13 @@ function memoryMeta(name: string, seed: number, mode: GameMode): WorldMeta {
     lastPlayed: Date.now(),
     time: 1000,
     version: 1,
+    genVersion: GENERATOR_VERSION,
   };
 }
 
-export async function createWorld(name: string, seedText: string, mode: GameMode): Promise<void> {
+export async function createWorld(name: string, seedText: string, mode: GameMode, rules?: Partial<WorldRules>): Promise<void> {
   const seed = seedFromInput(seedText);
-  const meta = store ? await store.createWorld(name, seed, seedText.trim() || String(seed), mode) : memoryMeta(name, seed, mode);
+  const meta = store ? await store.createWorld(name, seed, seedText.trim() || String(seed), mode, rules) : { ...memoryMeta(name, seed, mode), rules: cleanRules(rules) };
   await playWorld(meta);
 }
 
@@ -167,7 +222,8 @@ export async function hostWorld(meta: WorldMeta, name: string): Promise<void> {
     rememberName(name);
     t = await connect(name);
     const save = await store?.loadPlayer(meta.id);
-    const spawn = new TerrainGenerator(meta.seed).findSpawn();
+    const genVersion = meta.genVersion ?? 2;
+    const spawn = createGenerator(meta.seed, genVersion).findSpawn();
     t.sendAny({
       t: 'createRoom',
       seed: meta.seed,
@@ -177,6 +233,10 @@ export async function hostWorld(meta: WorldMeta, name: string): Promise<void> {
       spawn,
       player: save?.state,
       position: save ? { x: save.x, y: save.y, z: save.z } : spawn,
+      rules: cleanRules(meta.rules),
+      genVersion,
+      mobs: await store?.loadMobs(meta.id),
+      items: await store?.loadItems(meta.id),
     });
     await t.waitFor('roomCreated');
     // Veränderte Chunks der eigenen Welt hochladen (mit Gegendruck)
@@ -231,6 +291,8 @@ export async function joinRoom(codeInput: string, name: string): Promise<void> {
       lastPlayed: Date.now(),
       time: joined.time,
       version: 1,
+      genVersion: joined.genVersion,
+      rules: joined.rules,
     };
     await startGame(meta, { remote: { transport: t, joined } });
   } catch (err) {
@@ -418,7 +480,7 @@ function exposeTestHooks(): void {
     input() {
       if (!game) return null;
       const t = game.player.target;
-      return { locked: game.input.locked, target: t ? { x: t.x, y: t.y, z: t.z, id: t.id } : null, held: game.player.held()?.id ?? null };
+      return { locked: game.input.locked, free: game.input.free, yaw: game.player.yaw, target: t ? { x: t.x, y: t.y, z: t.z, id: t.id } : null, held: game.player.held()?.id ?? null };
     },
     stats() {
       return game
@@ -447,8 +509,46 @@ function exposeTestHooks(): void {
       const meta = worlds.value.find((w2) => w2.id === id);
       return meta ? playWorld(meta) : Promise.reject(new Error('unbekannte Welt'));
     },
-    create(name: string, seed: string, mode: GameMode = 'creative') {
-      return createWorld(name, seed, mode);
+    create(name: string, seed: string, mode: GameMode = 'creative', rules?: Partial<WorldRules>) {
+      return createWorld(name, seed, mode, rules);
+    },
+    /** Kreaturen: Liste, erzeugen, natürliches Spawnen abschalten. */
+    mobs() {
+      if (game?.remote) return game.renderer.mobs.list();
+      return game ? [...game.sim.mobs.list.values()].map((m) => ({ id: m.id, type: m.def.type, x: m.x, y: m.y, z: m.z, health: m.health, baby: m.baby, love: m.love, dying: m.dying })) : [];
+    },
+    spawnMob(type: number, x: number, y: number, z: number, init: Record<string, unknown> = {}) {
+      return game?.sim.mobs.add(type, x, y, z, init).id ?? -1;
+    },
+    mobSpawning(on: boolean) {
+      if (!game) return;
+      game.sim.mobs.spawning = on;
+      if (!on) game.sim.mobs.list.clear();
+    },
+    weather(kind: 0 | 1 | 2) {
+      game?.sim.setWeather(kind, 1e9);
+    },
+    addXp(points: number) {
+      game?.simPlayer.addXp(points);
+    },
+    structures() {
+      const g = game?.generator;
+      return g && 'structures' in g ? g.structures : null;
+    },
+    biomeAt(x: number, z: number) {
+      return game?.generator.sample(x, z).biome ?? -1;
+    },
+    surface(x: number, z: number) {
+      return game?.sim.mobs.surface(x, z) ?? -1;
+    },
+    goals() {
+      return playerState.value?.goals ?? [];
+    },
+    get rules() {
+      return worldRules.value;
+    },
+    aim() {
+      return game?.player.entity ?? null;
     },
   };
 }

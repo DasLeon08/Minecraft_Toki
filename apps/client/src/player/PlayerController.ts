@@ -1,34 +1,59 @@
 /**
  * Lokaler Spieler: Eingaben → Physik (20 TPS), Kamera (interpoliert),
- * Abbauen mit Fortschritt, Platzieren, Benutzen, Essen per Raycast.
+ * Abbauen, Platzieren, Kämpfen, Benutzen, Essen und Bogen per Fadenkreuz.
  */
 import * as THREE from 'three';
 import {
   AABB,
+  ARROW,
+  blockItem,
   breakTicks,
-  FURNACE,
-  FURNACE_LIT,
+  collisionBoxes,
+  COMPOST,
+  FARMLAND,
   getBlock,
   getItem,
+  GRASS,
   PLAYER_HALF_WIDTH,
   PlayerBody,
   raycast,
+  rayBox,
   REACH_CREATIVE,
   REACH_SURVIVAL,
+  resolvePlacement,
+  Rune,
+  runeLevel,
+  TICKS_PER_SECOND,
+  type Cell,
   type ClientMessage,
   type MoveInput,
   type PhysicsEvents,
+  type PlaceHit,
   type PlayerSnapshot,
   type RayHit,
   type World,
 } from '@blockcraft/shared';
 import type { Input } from '../input/Input';
+import type { MobRenderer } from '../render/MobRenderer';
+import type { PlayerRenderer } from '../render/PlayerRenderer';
 
 const CREATIVE_BREAK_DELAY = 0.25;
 const BREAK_COOLDOWN = 0.25;
 const PLACE_DELAY = 0.2;
 const EAT_SECONDS = 1.6;
 const DOUBLE_TAP = 0.3;
+const ENTITY_REACH = 3.2;
+
+export interface EntityTarget {
+  kind: 'mob' | 'player';
+  id: number;
+  type: number;
+}
+
+/** Trefferdaten für Nachrichten an die Simulation. */
+function hitOf(t: RayHit): PlaceHit {
+  return { x: t.x, y: t.y, z: t.z, nx: t.nx, ny: t.ny, nz: t.nz, hx: t.hx, hy: t.hy, hz: t.hz };
+}
 
 export class PlayerController {
   readonly body = new PlayerBody();
@@ -36,51 +61,87 @@ export class PlayerController {
   pitch = 0;
   creative = true;
   target: RayHit | null = null;
+  /** Kreatur oder Mitspieler im Fadenkreuz (näher als der Block). */
+  entity: EntityTarget | null = null;
   /** Abbau-Fortschritt 0–1 (für das Riss-Overlay). */
   breakProgress = 0;
   /** Ess-Fortschritt 0–1. */
   eatProgress = 0;
+  /** Bogenspannung 0–1. */
+  drawProgress = 0;
   /** Letzter Snapshot aus der Simulation (Inventar, Leben …). */
   state: PlayerSnapshot | null = null;
   selected = 0;
+  /** Sichtfeld-Faktor (Sprinten weitet, Bogen zoomt). */
+  fovScale = 1;
+  /** Neigung der Kamera nach einem Treffer. */
+  roll = 0;
+  bobPhase = 0;
+  moving = 0;
+  onSwing: (() => void) | null = null;
+  onLook: ((dYaw: number, dPitch: number) => void) | null = null;
+  onChip: ((t: RayHit) => void) | null = null;
+  /** Vorhersage gesetzter Zellen (Mehrspieler). */
+  onPredict: ((cells: Cell[]) => void) | null = null;
   private eye = 1.62;
+  private stepOffset = 0;
   private breakCooldown = 0;
   private placeCooldown = 0;
+  private chipTimer = 0;
+  private lastAttack = -10;
   private breaking: { x: number; y: number; z: number } | null = null;
   private lastJumpTap = -10;
   private lastForwardTap = -10;
   private sprintToggle = false;
   private clock = 0;
   private seq = 0;
-  private bobPhase = 0;
   private lastEvents: PhysicsEvents = { landedFrom: 0, jumped: false };
 
   constructor(
     private readonly world: World,
     private readonly input: Input,
     private readonly send: (msg: ClientMessage) => void,
+    private readonly mobs: MobRenderer,
+    private readonly players: PlayerRenderer,
   ) {}
+
+  get sleeping(): boolean {
+    return !!this.state?.sleeping;
+  }
 
   /** Ein Simulationstick (50 ms). Gibt den Zustand für die Simulation zurück. */
   tick(dead: boolean): void {
     const inp = this.input;
-    const active = !dead;
+    const active = !dead && !this.sleeping;
     const forward = active ? (inp.isDown('forward') ? 1 : 0) - (inp.isDown('back') ? 1 : 0) : 0;
     const strafe = active ? (inp.isDown('right') ? 1 : 0) - (inp.isDown('left') ? 1 : 0) : 0;
     if (forward <= 0) this.sprintToggle = false;
+    const slow = (this.state?.slow ? 0.45 : 1) * (this.drawProgress > 0 || this.eatProgress > 0 ? 0.35 : 1);
+    const fed = this.creative || (this.state?.hunger ?? 20) > 6;
     const move: MoveInput = {
       forward,
       strafe,
       jump: active && inp.isDown('jump'),
       sneak: active && inp.isDown('sneak'),
-      sprint: active && (inp.isDown('sprint') || this.sprintToggle),
+      sprint: active && fed && (inp.isDown('sprint') || this.sprintToggle),
       yaw: this.yaw,
+      speed: slow,
     };
     this.body.canFly = this.creative;
     if (!this.creative) this.body.flying = false;
-    this.lastEvents = this.body.tick(this.world, move);
-    const speed = Math.hypot(this.body.vx, this.body.vz);
+    if (this.sleeping) {
+      this.lastEvents = { landedFrom: 0, jumped: false };
+      this.body.vx = this.body.vy = this.body.vz = 0;
+    } else {
+      const wasGround = this.body.onGround;
+      this.lastEvents = this.body.tick(this.world, move);
+      const dy = this.body.y - this.body.prevY;
+      // Automatisch erklommene Stufen nicht ruckartig zeigen
+      if (wasGround && this.body.onGround && dy > 0.05 && dy <= 0.65) this.stepOffset = Math.min(0.7, this.stepOffset + dy);
+    }
+    const speed = Math.hypot(this.body.x - this.body.prevX, this.body.z - this.body.prevZ);
     if (this.body.onGround && speed > 0.01) this.bobPhase += speed * 2.2;
+    this.moving += ((this.body.onGround ? Math.min(1, speed * 4.5) : 0) - this.moving) * 0.35;
     const b = this.body;
     this.send({
       t: 'playerState',
@@ -94,6 +155,10 @@ export class PlayerController {
       sprinting: b.sprinting,
       jumped: this.lastEvents.jumped,
       landedFrom: this.creative ? 0 : this.lastEvents.landedFrom,
+      onGround: b.onGround,
+      sneaking: b.sneaking,
+      inLava: b.inLava,
+      onLadder: b.onLadder,
     });
   }
 
@@ -101,18 +166,43 @@ export class PlayerController {
     return this.lastEvents;
   }
 
-  held(): { id: number; count: number } | null {
+  /** Schub aus der Simulation (Rückstoss, Explosion). */
+  push(vx: number, vy: number, vz: number): void {
+    const b = this.body;
+    if (b.flying) return;
+    b.vx = b.vx * 0.5 + vx;
+    b.vz = b.vz * 0.5 + vz;
+    b.vy = Math.max(b.vy, 0) * 0.5 + vy;
+    b.onGround = false;
+  }
+
+  /** Kamera kippt weg von der Trefferrichtung. */
+  hurt(yaw: number): void {
+    const side = Math.sin(yaw - this.yaw);
+    this.roll = 0.09 * (Math.abs(side) < 0.25 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(side));
+  }
+
+  held(): PlayerSnapshot['main'][number] {
     return this.state?.main[this.selected] ?? null;
+  }
+
+  /** Stärke des nächsten Schlags (0–1) für die Anzeige am Fadenkreuz. */
+  get attackCharge(): number {
+    const speed = getItem(this.held()?.id ?? 0)?.tool?.attackSpeed ?? 4;
+    return Math.min(1, (this.clock - this.lastAttack) * speed);
   }
 
   /** Pro Frame: Maus, Doppeltipp-Gesten, Interaktion. */
   frame(dt: number, camera: THREE.PerspectiveCamera, alpha: number, sensitivity: number, invertY: boolean, canInteract: boolean): void {
     this.clock += dt;
     const inp = this.input;
-    if (inp.locked) {
-      const k = 0.0022 * (sensitivity / 100);
-      this.yaw -= inp.mouseDX * k;
-      this.pitch -= inp.mouseDY * k * (invertY ? -1 : 1);
+    if (inp.locked && !this.sleeping) {
+      const k = 0.0022 * (sensitivity / 100) * (this.drawProgress > 0.5 ? 0.7 : 1);
+      const dYaw = -inp.mouseDX * k;
+      const dPitch = -inp.mouseDY * k * (invertY ? -1 : 1);
+      this.yaw += dYaw;
+      this.pitch += dPitch;
+      this.onLook?.(dYaw, dPitch);
       const lim = Math.PI / 2 - 0.001;
       this.pitch = Math.max(-lim, Math.min(lim, this.pitch));
       this.yaw = ((this.yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
@@ -134,52 +224,162 @@ export class PlayerController {
     const x = b.prevX + (b.x - b.prevX) * alpha;
     const y = b.prevY + (b.y - b.prevY) * alpha;
     const z = b.prevZ + (b.z - b.prevZ) * alpha;
-    this.eye += (b.eyeHeight - this.eye) * Math.min(1, dt * 14);
-    const bob = b.flying ? 0 : Math.sin(this.bobPhase) * 0.035;
-    camera.position.set(x, y + this.eye + Math.abs(bob), z);
-    camera.rotation.set(this.pitch, this.yaw, 0);
+    this.eye += ((this.sleeping ? 0.35 : b.eyeHeight) - this.eye) * Math.min(1, dt * 14);
+    this.stepOffset *= Math.max(0, 1 - dt * 14);
+    const bobbing = b.flying ? 0 : this.moving;
+    camera.position.set(x, y + this.eye + Math.abs(Math.sin(this.bobPhase)) * 0.045 * bobbing - this.stepOffset, z);
+    this.roll *= Math.max(0, 1 - dt * 7);
+    camera.rotation.set(this.sleeping ? 0.5 : this.pitch, this.yaw, this.roll + Math.sin(this.bobPhase) * 0.004 * bobbing + (this.sleeping ? 0.35 : 0));
+    const wantFov = (b.sprinting ? 1.1 : 1) * (b.flying ? 1.03 : 1) * (this.state?.slow ? 0.94 : 1) * (1 - 0.16 * this.drawProgress);
+    this.fovScale += (wantFov - this.fovScale) * Math.min(1, dt * 9);
 
-    const dir = this.lookDir();
-    const reach = this.creative ? REACH_CREATIVE : REACH_SURVIVAL;
-    this.target = raycast(this.world, camera.position.x, camera.position.y, camera.position.z, dir.x, dir.y, dir.z, reach);
+    this.updateTargets(camera);
 
     this.breakCooldown = Math.max(0, this.breakCooldown - dt);
     this.placeCooldown = Math.max(0, this.placeCooldown - dt);
-    if (!inp.locked || !canInteract) {
+    if (!inp.locked || !canInteract || this.sleeping) {
       this.resetBreak();
+      this.eatProgress = 0;
+      this.cancelDraw();
+      return;
+    }
+    this.primary(dt);
+    this.secondary(dt);
+
+    // Mittelklick: Block wählen
+    if (inp.clicked.has(1) && this.target) this.send({ t: 'pickBlock', id: blockItem(this.target.id) });
+    // Item fallen lassen
+    if (inp.wasPressed('drop')) this.send({ t: 'drop', all: inp.isDown('sneak') });
+  }
+
+  private updateTargets(camera: THREE.PerspectiveCamera): void {
+    const dir = this.lookDir();
+    const o = camera.position;
+    const reach = this.creative ? REACH_CREATIVE : REACH_SURVIVAL;
+    this.target = raycast(this.world, o.x, o.y, o.z, dir.x, dir.y, dir.z, reach);
+    const max = Math.min(this.creative ? REACH_CREATIVE : ENTITY_REACH, this.target?.distance ?? Infinity);
+    const m = this.mobs.pick(o.x, o.y, o.z, dir.x, dir.y, dir.z, max);
+    const p = this.players.pick(o.x, o.y, o.z, dir.x, dir.y, dir.z, m ? m.distance : max, rayBox);
+    this.entity = p ? { kind: 'player', id: p.id, type: -1 } : m ? { kind: 'mob', id: m.id, type: m.type } : null;
+  }
+
+  /** Linke Maustaste: angreifen oder abbauen. */
+  private primary(dt: number): void {
+    const inp = this.input;
+    const click = inp.clicked.has(0);
+    if (click && this.entity) {
+      this.send(this.entity.kind === 'mob' ? { t: 'attack', mob: this.entity.id } : { t: 'attackPlayer', player: this.entity.id });
+      this.lastAttack = this.clock;
+      this.onSwing?.();
+      this.resetBreak();
+      // Erst nach erneutem Klick wieder Blöcke abbauen
+      this.breakCooldown = 0.35;
+      return;
+    }
+    const t = this.entity ? null : this.target;
+    if (inp.buttons.has(0) && t) this.updateBreaking(t, dt, click);
+    else {
+      this.resetBreak();
+      if (click) {
+        this.lastAttack = this.clock;
+        this.onSwing?.();
+      }
+    }
+  }
+
+  /** Rechte Maustaste: Kreatur oder Block benutzen, essen, Bogen spannen, Item anwenden, platzieren. */
+  private secondary(dt: number): void {
+    const inp = this.input;
+    const t = this.target;
+    const held = this.held();
+    const def = held ? getItem(held.id) : undefined;
+    const click = inp.clicked.has(2);
+    const down = inp.buttons.has(2);
+    if (!down) {
+      this.eatProgress = 0;
+      if (this.drawProgress > 0) {
+        this.send({ t: 'releaseBow' });
+        this.drawProgress = 0;
+        this.onSwing?.();
+      }
+      return;
+    }
+    if (click && this.entity?.kind === 'mob') {
+      this.send({ t: 'useMob', mob: this.entity.id });
+      this.onSwing?.();
+      this.placeCooldown = 0.3;
+      return;
+    }
+    if (t && !this.entity && getBlock(t.id).interactive && !inp.isDown('sneak')) {
+      if (click) {
+        this.send({ t: 'useBlock', x: t.x, y: t.y, z: t.z });
+        this.onSwing?.();
+        this.placeCooldown = 0.3;
+      }
       this.eatProgress = 0;
       return;
     }
-
-    // Abbauen
-    const t = this.target;
-    if (inp.buttons.has(0) && t) this.updateBreaking(t, dt, inp.clicked.has(0));
-    else this.resetBreak();
-
-    // Rechtsklick: Benutzen, Essen oder Platzieren
-    const held = this.held();
-    const food = held ? getItem(held.id)?.food : undefined;
-    const sneaking = inp.isDown('sneak');
-    if (inp.buttons.has(2)) {
-      if (t && getBlock(t.id).interactive && !sneaking) {
-        if (inp.clicked.has(2)) this.send({ t: 'useBlock', x: t.x, y: t.y, z: t.z });
+    if (!def || !held) return;
+    // Bogen spannen
+    if (def.bow) {
+      const arrows = this.creative || (this.state?.main.some((s) => s?.id === ARROW) ?? false);
+      if (!arrows) return;
+      if (this.drawProgress === 0) this.send({ t: 'drawBow' });
+      this.drawProgress = Math.min(1, this.drawProgress + dt);
+      return;
+    }
+    this.cancelDraw();
+    const plantable = def.block !== undefined && t && FARMLAND.includes(t.id) && t.ny === 1;
+    const food = def.food;
+    if (food && !plantable && (food.always || this.creative || (this.state?.hunger ?? 20) < 20)) {
+      this.eatProgress += dt / EAT_SECONDS;
+      if (this.eatProgress >= 1) {
+        this.send({ t: 'eat' });
         this.eatProgress = 0;
-      } else if (food && (this.creative || (this.state?.hunger ?? 20) < 20)) {
-        this.eatProgress += dt / EAT_SECONDS;
-        if (this.eatProgress >= 1) {
-          this.send({ t: 'eat' });
-          this.eatProgress = 0;
-        }
-      } else if (t && (inp.clicked.has(2) || this.placeCooldown <= 0)) {
-        if (this.placeBlock(t)) this.placeCooldown = PLACE_DELAY;
-        else if (inp.clicked.has(2)) this.placeCooldown = PLACE_DELAY;
       }
-    } else this.eatProgress = 0;
+      return;
+    }
+    this.eatProgress = 0;
+    if (def.throwable) {
+      if (click || this.placeCooldown <= 0) {
+        this.send({ t: 'throwItem' });
+        this.onSwing?.();
+        this.placeCooldown = 0.25;
+      }
+      return;
+    }
+    if (!click && this.placeCooldown > 0) return;
+    if (def.bucket) {
+      if (!click) return;
+      const d = this.lookDir();
+      const o = { x: this.body.x, y: this.body.y + this.eye, z: this.body.z };
+      const f = def.bucket === 'leer' ? raycast(this.world, o.x, o.y, o.z, d.x, d.y, d.z, REACH_SURVIVAL + 0.5, true) : t;
+      if (f) {
+        this.send({ t: 'useItem', hit: hitOf(f) });
+        this.onSwing?.();
+      }
+      return;
+    }
+    if (!t || this.entity) return;
+    const tool = def.tool?.type;
+    if (tool === 'hacke' || (tool === 'schaufel' && t.id === GRASS) || held.id === COMPOST) {
+      if (click || held.id === COMPOST) {
+        this.send({ t: 'useItem', hit: hitOf(t) });
+        this.onSwing?.();
+        this.placeCooldown = PLACE_DELAY;
+      }
+      return;
+    }
+    if (this.placeBlock(t)) {
+      this.placeCooldown = PLACE_DELAY;
+      this.onSwing?.();
+    } else if (click) this.placeCooldown = PLACE_DELAY;
+  }
 
-    // Mittelklick: Block wählen
-    if (inp.clicked.has(1) && t) this.send({ t: 'pickBlock', id: t.id === FURNACE_LIT ? FURNACE : t.id });
-    // Item fallen lassen
-    if (inp.wasPressed('drop')) this.send({ t: 'drop', all: inp.isDown('sprint') });
+  private cancelDraw(): void {
+    if (this.drawProgress <= 0) return;
+    this.drawProgress = 0;
+    this.send({ t: 'releaseBow', cancel: true });
   }
 
   private resetBreak(): void {
@@ -192,6 +392,7 @@ export class PlayerController {
       if (fresh || this.breakCooldown <= 0) {
         this.send({ t: 'breakBlock', seq: ++this.seq, x: t.x, y: t.y, z: t.z });
         this.breakCooldown = CREATIVE_BREAK_DELAY;
+        this.onSwing?.();
       }
       return;
     }
@@ -202,34 +403,41 @@ export class PlayerController {
       this.breakProgress = 0;
       this.send({ t: 'startBreak', x: t.x, y: t.y, z: t.z });
     }
-    const ticks = breakTicks(t.id, this.held()?.id ?? null);
+    this.onSwing?.();
+    const held = this.held();
+    const ticks = breakTicks(t.id, held?.id ?? null, {
+      haste: runeLevel(held, Rune.Flinkheit),
+      underwater: this.body.eyesInWater,
+      airborne: !this.body.onGround && !this.body.onLadder && !this.body.inWater,
+    });
     if (!Number.isFinite(ticks)) return;
-    this.breakProgress += ticks <= 0 ? 1 : (dt * 20) / ticks;
+    this.chipTimer -= dt;
+    if (this.chipTimer <= 0) {
+      this.chipTimer = 0.2;
+      this.onChip?.(t);
+    }
+    this.breakProgress += ticks <= 0 ? 1 : (dt * TICKS_PER_SECOND) / ticks;
     if (this.breakProgress >= 1) {
       this.send({ t: 'breakBlock', seq: ++this.seq, x: t.x, y: t.y, z: t.z });
       this.resetBreak();
-      this.breakCooldown = BREAK_COOLDOWN;
+      // Ganz schnelle Blöcke lassen sich ohne Pause hintereinander abbauen
+      this.breakCooldown = ticks <= 1 ? 0.06 : BREAK_COOLDOWN;
     }
   }
 
-  private placeBlock(hit: RayHit): boolean {
+  private placeBlock(t: RayHit): boolean {
     const held = this.held();
     const id = held ? getItem(held.id)?.block : undefined;
     if (id === undefined) return false;
-    let x = hit.x;
-    let y = hit.y;
-    let z = hit.z;
-    if (!getBlock(hit.id).replaceable) {
-      x += hit.nx;
-      y += hit.ny;
-      z += hit.nz;
-    }
-    if (!getBlock(this.world.getBlock(x, y, z)).replaceable) return false;
-    if (getBlock(id).solid) {
-      const box = new AABB(x, y, z, x + 1, y + 1, z + 1);
-      if (box.intersects(this.body.box())) return false;
-    }
-    this.send({ t: 'placeBlock', seq: ++this.seq, x, y, z, id });
+    const hit = hitOf(t);
+    const cells = resolvePlacement((x, y, z) => this.world.getBlockOrUnloaded(x, y, z), id, hit, this.yaw);
+    if (typeof cells === 'string') return false;
+    const me = this.body.box();
+    for (const c of cells)
+      for (const b of collisionBoxes(c.id, () => 0, c.x, c.y, c.z))
+        if (new AABB(c.x + b[0] / 16, c.y + b[1] / 16, c.z + b[2] / 16, c.x + b[3] / 16, c.y + b[4] / 16, c.z + b[5] / 16).intersects(me)) return false;
+    this.onPredict?.(cells);
+    this.send({ t: 'placeBlock', seq: ++this.seq, x: cells[0].x, y: cells[0].y, z: cells[0].z, id, hit, yaw: this.yaw });
     return true;
   }
 

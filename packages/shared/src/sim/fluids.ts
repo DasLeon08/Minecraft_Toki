@@ -1,12 +1,13 @@
 /**
- * Fliessendes Wasser mit geplanten Updates. Wasser-Stufen sind eigene Block-IDs:
- * Quelle (0), fliessend (1–7), fallend (8).
+ * Fliessende Flüssigkeiten mit geplanten Updates. Stufen sind eigene Block-IDs:
+ * Quelle (0), fliessend (1 …), fallend (8). Wasser und Lava nutzen dieselbe Logik.
  */
 import { WORLD_HEIGHT } from '../constants';
-import { AIR, getBlock, IS_SOLID, isWater, Shape, WATER, WATER_FALLING, WATER_FLOW, WATER_LEVEL } from '../registry/blocks';
+import { AIR, FLUID_KIND, getBlock, IS_SOLID, LAVA, LAVA_FALLING, LAVA_LEVEL, LAVA_LEVELS, Shape, WATER, WATER_FALLING, WATER_FLOW, WATER_LEVEL } from '../registry/blocks';
 import type { World } from '../world/World';
 
 export const WATER_DELAY = 5;
+export const LAVA_DELAY = 25;
 const MAX_UPDATES_PER_TICK = 1500;
 
 const DX = [1, -1, 0, 0];
@@ -16,7 +17,7 @@ export function posKey(x: number, y: number, z: number): number {
   return ((x + 0x100000) * 0x200000 + (z + 0x100000)) * 256 + y;
 }
 
-function keyPos(k: number): [number, number, number] {
+export function keyPos(k: number): [number, number, number] {
   const y = k % 256;
   const rest = (k - y) / 256;
   const z = (rest % 0x200000) - 0x100000;
@@ -24,27 +25,46 @@ function keyPos(k: number): [number, number, number] {
   return [x, y, z];
 }
 
-/** Kann Wasser in diesen Block fliessen (Luft oder weiche Pflanzen)? */
-function canFlowInto(id: number): boolean {
-  if (id === AIR) return true;
-  if (id < 0 || isWater(id) || IS_SOLID[id]) return false;
-  const d = getBlock(id);
-  return d.shape === Shape.Cross || d.shape === Shape.Torch;
+export interface FluidType {
+  /** 1 = Wasser, 2 = Lava (siehe FLUID_KIND). */
+  kind: 1 | 2;
+  source: number;
+  falling: number;
+  /** Fliessende Stufen, Index = Stufe (1 … max). */
+  flow: readonly number[];
+  max: number;
+  levels: Uint8Array;
+  delay: number;
+  /** Zwei Quellen erzeugen eine dritte. */
+  infinite: boolean;
 }
 
-export class WaterSim {
+export const WATER_TYPE: FluidType = { kind: 1, source: WATER, falling: WATER_FALLING, flow: WATER_FLOW, max: 7, levels: WATER_LEVEL, delay: WATER_DELAY, infinite: true };
+export const LAVA_TYPE: FluidType = { kind: 2, source: LAVA, falling: LAVA_FALLING, flow: LAVA_LEVELS, max: 3, levels: LAVA_LEVEL, delay: LAVA_DELAY, infinite: false };
+
+/** Kann eine Flüssigkeit in diesen Block fliessen (Luft oder weiche Pflanzen)? */
+function canFlowInto(id: number): boolean {
+  if (id === AIR) return true;
+  if (id < 0 || FLUID_KIND[id] !== 0 || IS_SOLID[id]) return false;
+  const d = getBlock(id);
+  return d.shape === Shape.Cross || d.shape === Shape.Torch || d.shape === Shape.Crop || d.replaceable;
+}
+
+export class FluidSim {
   private readonly scheduled = new Map<number, number>();
+  private readonly is = (id: number): boolean => id >= 0 && FLUID_KIND[id] === this.type.kind;
 
   constructor(
     private readonly world: World,
     private readonly setBlock: (x: number, y: number, z: number, id: number) => void,
+    private readonly type: FluidType = WATER_TYPE,
   ) {}
 
   get pending(): number {
     return this.scheduled.size;
   }
 
-  schedule(x: number, y: number, z: number, now: number, delay = WATER_DELAY): void {
+  schedule(x: number, y: number, z: number, now: number, delay = this.type.delay): void {
     if (y < 0 || y >= WORLD_HEIGHT) return;
     const k = posKey(x, y, z);
     const due = now + delay;
@@ -52,10 +72,10 @@ export class WaterSim {
     if (cur === undefined || cur > due) this.scheduled.set(k, due);
   }
 
-  /** Plant Updates für eine geänderte Position und angrenzendes Wasser. */
+  /** Plant Updates für eine geänderte Position und angrenzende Flüssigkeit. */
   onBlockChanged(x: number, y: number, z: number, now: number): void {
     const get = (a: number, b: number, c: number): number => this.world.getBlock(a, b, c);
-    if (isWater(get(x, y, z))) this.schedule(x, y, z, now);
+    if (this.is(get(x, y, z))) this.schedule(x, y, z, now);
     const n: [number, number, number][] = [
       [x + 1, y, z],
       [x - 1, y, z],
@@ -64,7 +84,7 @@ export class WaterSim {
       [x, y, z + 1],
       [x, y, z - 1],
     ];
-    for (const [a, b, c] of n) if (isWater(get(a, b, c))) this.schedule(a, b, c, now);
+    for (const [a, b, c] of n) if (this.is(get(a, b, c))) this.schedule(a, b, c, now);
   }
 
   tick(now: number): void {
@@ -90,29 +110,29 @@ export class WaterSim {
   }
 
   private update(x: number, y: number, z: number): void {
+    const { source, falling, flow, max, levels, infinite } = this.type;
     const id = this.get(x, y, z);
-    if (id < 0 || !isWater(id)) return;
-    const level = WATER_LEVEL[id];
+    if (!this.is(id)) return;
+    const level = levels[id];
 
     if (level !== 0) {
-      // Fliessendes/fallendes Wasser: Zustand aus Umgebung bestimmen
+      // Fliessend/fallend: Zustand aus der Umgebung bestimmen
       let target: number;
-      const above = this.get(x, y + 1, z);
-      if (above >= 0 && isWater(above)) target = WATER_FALLING;
+      if (this.is(this.get(x, y + 1, z))) target = falling;
       else {
         let best = 99;
         let sources = 0;
         for (let d = 0; d < 4; d++) {
           const n = this.get(x + DX[d], y, z + DZ[d]);
-          if (n < 0 || !isWater(n)) continue;
-          const nl = WATER_LEVEL[n];
+          if (!this.is(n)) continue;
+          const nl = levels[n];
           if (nl === 0) sources++;
           best = Math.min(best, nl === 8 ? 0 : nl);
         }
         const below = this.get(x, y - 1, z);
-        const belowFirm = below >= 0 && (IS_SOLID[below] === 1 || (isWater(below) && WATER_LEVEL[below] === 0));
-        if (sources >= 2 && belowFirm) target = WATER;
-        else if (best + 1 <= 7) target = WATER_FLOW[best + 1];
+        const belowFirm = below >= 0 && (IS_SOLID[below] === 1 || (this.is(below) && levels[below] === 0));
+        if (infinite && sources >= 2 && belowFirm) target = source;
+        else if (best + 1 <= max) target = flow[best + 1];
         else target = AIR;
       }
       if (target !== id) {
@@ -126,25 +146,22 @@ export class WaterSim {
     let canDown = false;
     if (y > 0 && below >= 0) {
       if (canFlowInto(below)) {
-        this.setBlock(x, y - 1, z, WATER_FALLING);
+        this.setBlock(x, y - 1, z, falling);
         canDown = true;
-      } else if (isWater(below) && WATER_LEVEL[below] !== 0 && WATER_LEVEL[below] !== 8) {
-        this.setBlock(x, y - 1, z, WATER_FALLING);
+      } else if (this.is(below)) {
+        if (levels[below] !== 0 && levels[below] !== 8) this.setBlock(x, y - 1, z, falling);
         canDown = true;
-      } else if (isWater(below)) canDown = true;
+      }
     }
-    const belowIsWater = below >= 0 && isWater(below);
-    if (belowIsWater || (canDown && level !== 0)) return;
+    if (this.is(below) || (canDown && level !== 0)) return;
     const next = level === 0 || level === 8 ? 1 : level + 1;
-    if (next > 7) return;
+    if (next > max) return;
     for (let d = 0; d < 4; d++) {
       const nx = x + DX[d];
       const nz = z + DZ[d];
       const n = this.get(nx, y, nz);
       if (n < 0) continue;
-      if (canFlowInto(n) || (isWater(n) && WATER_LEVEL[n] !== 0 && WATER_LEVEL[n] !== 8 && WATER_LEVEL[n] > next)) {
-        this.setBlock(nx, y, nz, WATER_FLOW[next]);
-      }
+      if (canFlowInto(n) || (this.is(n) && levels[n] !== 0 && levels[n] !== 8 && levels[n] > next)) this.setBlock(nx, y, nz, flow[next]);
     }
   }
 }

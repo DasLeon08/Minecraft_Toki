@@ -1,0 +1,172 @@
+/**
+ * Oberflächen der Kreaturen und Figuren: 16×16-Kacheln, 1 Texel = 1/16 Block.
+ * Eigene Entwürfe – Gesichter liegen in der linken oberen Ecke der Kachel.
+ */
+import { hashString, Rng } from '../util/hash';
+import { Canvas, patches, S, shade, sprite, tileNoise, type Painter } from './canvas';
+
+const hide = (pal: number[], cell = 4): Painter => (c, rng) => patches(c, rng, pal, cell, 0.5);
+
+/** Fell: kurze senkrechte Striche auf ruhigem Grund. */
+const fur = (pal: number[]): Painter => (c, rng) => {
+  patches(c, rng, pal.slice(0, 2), 4, 0.4);
+  for (let i = 0; i < 26; i++) {
+    const x = rng.int(0, 15);
+    const y = rng.int(0, 15);
+    c.set(x, y, pal[2]);
+    c.set(x, y + 1, pal[2]);
+    c.set(x + 1, y + 2, shade(pal[0], 0.88));
+  }
+};
+/** Lockige Wolle: kleine Bögen. Wird mit der Wollfarbe eingefärbt. */
+const curls: Painter = (c) => {
+  c.fill((x, y) => {
+    const u = (x + (Math.floor(y / 4) % 2) * 2) % 4;
+    const v = y % 4;
+    if (v === 3) return 0xb8b4ac;
+    if (v === 0 && (u === 1 || u === 2)) return 0xffffff;
+    return u === 0 || u === 3 ? 0xdad6cc : 0xeeeae0;
+  });
+};
+/** Farbflächen in Rechtecken über einem Grundmuster (für Gesichter). */
+const face = (base: Painter, rows: string[], pal: Record<string, number>): Painter => sprite(rows, pal, base);
+
+const EARTH = [0x54402a, 0x66502f, 0x7a6238];
+const MOSS = [0x3f6a2c, 0x528238, 0x6a9e48];
+const earthMoss: Painter = (c, rng) => {
+  patches(c, rng, EARTH, 4, 0.5);
+  const n = tileNoise(rng, 4);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (n(x, y) > 0.6) c.set(x, y, MOSS[n(x, y) > 0.78 ? 2 : 1]);
+  for (let i = 0; i < 4; i++) {
+    const x = rng.int(0, 15);
+    const y = rng.int(0, 15);
+    for (let k = 0; k < 4; k++) c.set(x + (k >> 1), y + k, 0x33251a);
+  }
+};
+const stem = (a: number, b: number): Painter => (c) => c.fill((x, y) => ((x + (y >> 3)) % 4 === 0 ? b : (x * 3 + y) % 11 === 0 ? shade(a, 1.15) : a));
+const shell: Painter = (c) => {
+  c.fill((x, y) => {
+    const v = (y + Math.abs(x - 7.5) * 0.5) % 6;
+    return v < 1 ? 0x2a1c38 : v < 2 ? 0x7a5aa0 : 0x4a3466;
+  });
+};
+const cap = (a: number, spot: number): Painter => (c, rng) => {
+  patches(c, rng, [shade(a, 0.9), a, shade(a, 1.1)], 4, 0.4);
+  for (const [x, y, r] of [[3, 3, 1], [11, 2, 2], [7, 8, 1], [13, 11, 1], [3, 12, 2], [9, 13, 1]]) for (let dy = 0; dy <= r; dy++) for (let dx = 0; dx <= r; dx++) c.set(x + dx, y + dy, spot);
+};
+const stoneBrick: Painter = (c, rng) => {
+  c.fill((x, y) => {
+    const row = Math.floor(y / 5);
+    if (y % 5 === 4 || (x + row * 4) % 8 === 7) return 0x3a3842;
+    return y % 5 === 0 ? 0x8f8c9a : (x * 7 + y * 3) % 13 === 0 ? 0x6b6876 : 0x7c7988;
+  });
+  const n = tileNoise(rng, 4);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (n(x, y) > 0.72) c.set(x, y, 0x5c7a48);
+};
+const cloth = (a: number, trim: number): Painter => (c) => {
+  c.fill((x, y) => (y % 16 === 15 || y % 16 === 0 ? trim : x % 5 === 2 ? shade(a, 0.9) : (x + y) % 9 === 0 ? shade(a, 1.1) : a));
+};
+const SKIN = 0xd9a27a;
+const skin: Painter = (c) => c.fill((x, y) => ((x * 5 + y * 3) % 17 === 0 ? shade(SKIN, 0.94) : SKIN));
+const plain = (a: number): Painter => (c) => c.fill((x, y) => ((x * 5 + y * 3) % 13 === 0 ? shade(a, 1.1) : a));
+
+const COW = [0x55474a, 0x655659, 0x776669];
+const cowHide: Painter = (c, rng) => {
+  patches(c, rng, COW, 4, 0.4);
+  const n = tileNoise(rng, 8);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (n(x, y) > 0.62) c.set(x, y, (x + y) % 7 ? 0xe2d8c8 : 0xd2c6b2);
+};
+const PIG = [0xa8683e, 0xba7848, 0xcc8a56];
+const BIRD = [0x2f7f86, 0x3b949a, 0x4fabae];
+const birdFeathers: Painter = (c) => c.fill((x, y) => ((x + (y >> 1) * 2) % 4 === 0 && y % 2 === 0 ? 0xe0a050 : y % 4 === 3 ? BIRD[0] : (x + y) % 5 === 0 ? BIRD[2] : BIRD[1]));
+
+const PAINTERS: Record<string, Painter> = {
+  // Wollbock
+  wolle: curls,
+  bock_haut: hide([0xcdb8a0, 0xd8c4ae, 0xe2d0bc]),
+  bock_kopf: hide([0x4c4148, 0x5a4e55, 0x665a61]),
+  bock_gesicht: face(hide([0x4c4148, 0x5a4e55, 0x665a61]), ['.......', '.......', 'yk...ky', 'yk...ky', '.......', '..nnn..', '..nkn..'], { y: 0xf0c850, k: 0x141018, n: 0x8a7a80 }),
+  bock_horn: (c) => c.fill((x, y) => ((x + y) % 4 === 0 ? 0x9a8050 : 0xd6bc82)),
+  bock_bein: hide([0x4c4148, 0x5a4e55]),
+  // Grunzel
+  grunzel: fur(PIG),
+  grunzel_gesicht: face(fur(PIG), ['.........', '.........', '.kw...wk.', '.kk...kk.', '.........', '.........', '.........', '.........'], { k: 0x1c120c, w: 0xf6f0e4 }),
+  grunzel_ruessel: sprite(['nnnnn', 'nknkn', 'nnnnn', 'nnnnn'], { n: 0xe0a88a, k: 0x5a3426 }, plain(0xe0a88a)),
+  zahn: plain(0xf4ecd8),
+  moos: (c, rng) => patches(c, rng, MOSS, 4, 0.5),
+  // Hornrind
+  rind: cowHide,
+  rind_kopf: hide(COW),
+  rind_gesicht: face(hide(COW), ['........', '.wwwwww.', 'k.wwww.k', 'k.wwww.k', '..wwww..', '.nnnnnn.', '.nknnkn.', '.nnnnnn.'], { w: 0xe2d8c8, k: 0x141014, n: 0xb89a94 }),
+  rind_horn: (c) => c.fill((x) => (x < 3 ? 0x6a5a48 : x % 5 === 0 ? 0xc8b48c : 0xece0c4)),
+  // Pickhuhn
+  huhn: birdFeathers,
+  huhn_gesicht: face(birdFeathers, ['....', 'k..k', 'k..k', '....', '....'], { k: 0x101418 }),
+  huhn_schnabel: plain(0xf0a030),
+  huhn_kamm: plain(0xe05a3c),
+  huhn_bein: plain(0xe0a040),
+  // Moderling
+  moderling: earthMoss,
+  moderling_gesicht: face(earthMoss, ['........', '........', '........', 'kaak.aak', 'kaAk.aAk', '........', '.kk.kk.k', '..k..k..'], { k: 0x1c140c, a: 0xf0a030, A: 0xfff0a0 }),
+  moderling_moos: (c, rng) => {
+    patches(c, rng, MOSS, 4, 0.5);
+    for (let i = 0; i < 5; i++) c.set(rng.int(0, 15), rng.int(0, 15), 0xd8e070);
+  },
+  // Dornling
+  dornling: stem(0x4f8a3c, 0x3a6a2c),
+  dornling_kopf: (c, rng) => patches(c, rng, [0x8a2f58, 0xa33c6a, 0xbc4c7e], 4, 0.4),
+  dornling_gesicht: face((c, rng) => patches(c, rng, [0x8a2f58, 0xa33c6a, 0xbc4c7e], 4, 0.4), ['.........', '.........', '.yy...yy.', '.yky.yky.', '..yy.yy..', '.........', '...kkk...', '..kkkkk..', '...kkk...'], { y: 0xf6e070, k: 0x260c18 }),
+  dornling_blatt: (c) => c.fill((x, y) => (x === y || x === 15 - y ? 0x8fc85a : (x + y) % 6 === 0 ? 0x3f7a30 : 0x5fa044)),
+  dornling_dorn: plain(0xe0c080),
+  // Höhlenkrabbler
+  krabbler_panzer: shell,
+  krabbler_kopf: plain(0x2a1c38),
+  krabbler_gesicht: face(plain(0x2a1c38), ['.......', 'gG...Gg', 'gG...Gg', '..g.g..', '.......'], { g: 0x4fe0c8, G: 0xd0fff4 }),
+  krabbler_bein: (c) => c.fill((x) => (x % 5 === 4 ? 0x7a5aa0 : 0x33244a)),
+  krabbler_kristall: (c) => c.fill((x, y) => ((x + y) % 5 < 2 ? 0xc8fff4 : 0x3fc8b4)),
+  // Sporling
+  sporling_stiel: (c, rng) => patches(c, rng, [0xd8c8b0, 0xe6d8c2, 0xf0e6d4], 4, 0.4),
+  sporling_gesicht: face((c, rng) => patches(c, rng, [0xd8c8b0, 0xe6d8c2, 0xf0e6d4], 4, 0.4), ['........', '........', '........', '.kk..kk.', '.kk..kk.', '........', '..k..k..', '...kk...'], { k: 0x3a2430 }),
+  sporling_hut: cap(0xb8406c, 0xffd8e6),
+  sporling_lamellen: (c) => c.fill((x) => (x % 2 ? 0xc89aac : 0x9a6a80)),
+  // Steinhüter
+  hueter: stoneBrick,
+  hueter_gesicht: face(stoneBrick, ['.........', '.........', '.ooo.ooo.', '.oOo.oOo.', '.........', '.kkkkkkk.', '.k.k.k.k.', '.........'], { o: 0xff8a2a, O: 0xffe29a, k: 0x24222a }),
+  hueter_rune: face(stoneBrick, ['', '', '...ooo....ooo...', '...o.oo..oo.o...', '...ooo.oo.ooo...', '......oOOo......', '......oOOo......', '...ooo.oo.ooo...', '...o.oo..oo.o...', '...ooo....ooo...'], { o: 0xff8a2a, O: 0xffe29a }),
+  // Siedler
+  haut: skin,
+  siedler_gesicht: face(skin, ['........', '........', '.w....w.', '.k....k.', '...nn...', '.bbbbbb.', '.b.mm.b.', '.bbbbbb.'], { w: 0xffffff, k: 0x2c3a50, n: 0xc48a64, b: 0x8a5a38, m: 0xa05048 }),
+  siedler_gesicht2: face(skin, ['........', '.r....r.', '.w....w.', '.k....k.', '...nn...', '........', '..mmmm..', '........'], { w: 0xffffff, k: 0x3a5a3a, n: 0xc48a64, r: 0x8a5a38, m: 0xb05a50 }),
+  robe_bauer: cloth(0x7a8a3c, 0xd8c070),
+  robe_schmied: cloth(0x4c4a55, 0xb86a3a),
+  robe_gelehrter: cloth(0x4a4a8c, 0xe0c060),
+  robe_jaeger: cloth(0x6a4a30, 0x3f6a3a),
+  hut_stroh: (c) => c.fill((x, y) => ((x + y) % 3 === 0 ? 0xc8a040 : 0xe6c468)),
+  hut_leder: plain(0x5a3a24),
+  // Wanderer (Spieler): Kleidung wird mit der Spielerfarbe eingefärbt
+  wanderer_gesicht: face(skin, ['hhhhhhhh', 'hhh..hhh', 'h......h', '.wk..kw.', '.wk..kw.', '...nn...', '..mmmm..', '........'], { h: 0x4a3020, w: 0xffffff, k: 0x33506e, n: 0xc48a64, m: 0xb05a50 }),
+  haar: (c) => c.fill((x, y) => ((x * 3 + y) % 5 === 0 ? 0x5e3e2a : 0x4a3020)),
+  stoff: (c) => c.fill((x, y) => (y === 0 || y === 15 ? 0xb8b8b8 : x % 6 === 3 ? 0xdcdcdc : (x + y) % 8 === 0 ? 0xffffff : 0xeeeeee)),
+  hose: cloth(0x2f3a55, 0x222a40),
+  stiefel: plain(0x4f351f),
+  metall: (c) => c.fill((x, y) => (y % 8 === 0 ? 0xffffff : y % 8 === 7 ? 0xa8a8a8 : (x + y) % 9 === 0 ? 0xf4f4f4 : 0xd8d8d8)),
+};
+
+export const MOB_SKINS: string[] = Object.keys(PAINTERS);
+export function mobSkin(name: string): number {
+  const i = MOB_SKINS.indexOf(name);
+  if (i < 0) throw new Error(`Unbekannte Oberfläche: ${name}`);
+  return i;
+}
+
+/** Alle Kacheln hintereinander (RGBA) für ein Texture Array. */
+export function paintMobSkins(): Uint8Array {
+  const out = new Uint8Array(S * S * 4 * MOB_SKINS.length);
+  MOB_SKINS.forEach((name, i) => {
+    const c = new Canvas();
+    PAINTERS[name](c, new Rng(hashString(`skin:${name}`)));
+    for (let k = 3; k < c.data.length; k += 4) c.data[k] = 255;
+    out.set(c.data, i * S * S * 4);
+  });
+  return out;
+}

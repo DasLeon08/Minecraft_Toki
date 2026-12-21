@@ -1,0 +1,37 @@
+/** Ziele als Leitfaden durch das Überleben. `needs` = Ziel, das davor sinnvoll ist. */
+export interface GoalDef {
+  id: string;
+  name: string;
+  info: string;
+  /** Item-Schlüssel für das Symbol. */
+  icon: string;
+  needs?: string;
+}
+
+export const GOALS: readonly GoalDef[] = [
+  { id: 'holz', name: 'Frisches Holz', info: 'Fälle einen Baum.', icon: 'eichenstamm' },
+  { id: 'werktisch', name: 'Werkstatt', info: 'Stelle einen Werktisch her.', icon: 'werktisch', needs: 'holz' },
+  { id: 'spitzhacke', name: 'Erstes Werkzeug', info: 'Stelle eine Spitzhacke her.', icon: 'holz_spitzhacke', needs: 'werktisch' },
+  { id: 'stein', name: 'Steinzeit', info: 'Stelle eine Steinspitzhacke her.', icon: 'stein_spitzhacke', needs: 'spitzhacke' },
+  { id: 'licht', name: 'Es werde Licht', info: 'Stelle Fackeln her.', icon: 'fackel', needs: 'spitzhacke' },
+  { id: 'schmelze', name: 'Heisses Eisen', info: 'Schmelze Eisenerz zu einem Barren.', icon: 'eisenbarren', needs: 'stein' },
+  { id: 'eisen', name: 'Eiserner Wille', info: 'Stelle eine Eisenspitzhacke her.', icon: 'eisen_spitzhacke', needs: 'schmelze' },
+  { id: 'lumit', name: 'Violettes Funkeln', info: 'Finde Lumit.', icon: 'lumit', needs: 'eisen' },
+  { id: 'ruestung', name: 'Gut gepanzert', info: 'Trage eine volle Rüstung.', icon: 'eisen_brustpanzer', needs: 'schmelze' },
+  { id: 'glutglas', name: 'Feuer und Wasser', info: 'Baue Glutglas ab.', icon: 'glutglas', needs: 'lumit' },
+  { id: 'bett', name: 'Süsse Träume', info: 'Verschlafe eine Nacht im Bett.', icon: 'bett', needs: 'holz' },
+  { id: 'acker', name: 'Grüner Daumen', info: 'Bestelle einen Acker mit der Hacke.', icon: 'holz_hacke', needs: 'werktisch' },
+  { id: 'brot', name: 'Frisch gebacken', info: 'Stelle Brot her.', icon: 'brot', needs: 'acker' },
+  { id: 'zucht', name: 'Nachwuchs', info: 'Züchte zwei Tiere.', icon: 'weizengarbe', needs: 'acker' },
+  { id: 'schur', name: 'Neuer Schnitt', info: 'Schere einen Wollbock.', icon: 'schere', needs: 'schmelze' },
+  { id: 'melken', name: 'Frische Milch', info: 'Melke ein Hornrind.', icon: 'milcheimer', needs: 'schmelze' },
+  { id: 'kampf', name: 'Nachtwache', info: 'Besiege eine feindliche Kreatur.', icon: 'holz_schwert' },
+  { id: 'bogen', name: 'Auf Distanz', info: 'Triff eine Kreatur mit einem Pfeil.', icon: 'bogen', needs: 'kampf' },
+  { id: 'sporling', name: 'Entschärft', info: 'Besiege einen Sporling, bevor er platzt.', icon: 'sporenpulver', needs: 'kampf' },
+  { id: 'runen', name: 'Runenkundig', info: 'Versieh ein Item mit Runen.', icon: 'runentisch', needs: 'lumit' },
+  { id: 'dorf', name: 'Gute Nachbarn', info: 'Finde ein Dorf.', icon: 'laterne' },
+  { id: 'handel', name: 'Handelseinig', info: 'Schliesse einen Handel ab.', icon: 'goldmuenze', needs: 'dorf' },
+  { id: 'schatz', name: 'Schatzsucher', info: 'Öffne eine Schatztruhe.', icon: 'goldbarren' },
+  { id: 'hueter', name: 'Fels in der Brandung', info: 'Besiege einen Steinhüter.', icon: 'lumit_schwert', needs: 'schatz' },
+  { id: 'lumitruestung', name: 'Meisterschmied', info: 'Trage eine volle Lumitrüstung.', icon: 'lumit_brustpanzer', needs: 'ruestung' },
+];

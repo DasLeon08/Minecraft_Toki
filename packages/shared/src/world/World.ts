@@ -12,6 +12,8 @@ export type SectionDirtyListener = (cx: number, sy: number, cz: number) => void;
 export class World {
   readonly columns = new Map<number, ChunkColumn>();
   private readonly dirtyListeners: SectionDirtyListener[] = [];
+  /** Wird für jede neu geladene Spalte aufgerufen (z. B. um Brutsteine zu finden). */
+  onColumnAdded: ((col: ChunkColumn) => void) | null = null;
 
   getColumn(cx: number, cz: number): ChunkColumn | undefined {
     return this.columns.get(columnKey(cx, cz));
@@ -23,6 +25,7 @@ export class World {
 
   addColumn(col: ChunkColumn): void {
     this.columns.set(columnKey(col.cx, col.cz), col);
+    this.onColumnAdded?.(col);
   }
 
   removeColumn(cx: number, cz: number): ChunkColumn | undefined {

@@ -1,6 +1,8 @@
 /** Verbindungs-Protokoll eines WebSocket-Clients: Handshake, Raum erstellen/beitreten, Spielnachrichten. */
 import type { WebSocket } from 'ws';
 import {
+  cleanRules,
+  GENERATOR_VERSION,
   decodeFrame,
   Frame,
   GAME_NAME,
@@ -36,6 +38,19 @@ const GAME_MESSAGES = new Set([
   'respawn',
   'setMode',
   'playerState',
+  'useItem',
+  'attack',
+  'attackPlayer',
+  'useMob',
+  'drawBow',
+  'releaseBow',
+  'throwItem',
+  'wake',
+  'runeChoose',
+  'trade',
+  'recipe',
+  'windowCollect',
+  'setRules',
 ]);
 
 const MAX_UPLOAD_CHUNKS = 5000;
@@ -106,6 +121,10 @@ export function handleConnection(ws: WebSocket, ip: string, manager: RoomManager
           worldName: String(msg.worldName ?? 'Welt').slice(0, 40),
           spawn: msg.spawn,
           dayLengthTicks,
+          rules: cleanRules(msg.rules),
+          genVersion: msg.genVersion === 2 ? 2 : GENERATOR_VERSION,
+          mobs: Array.isArray(msg.mobs) ? msg.mobs.slice(0, 600) : undefined,
+          items: Array.isArray(msg.items) ? msg.items.slice(0, 2000) : undefined,
         });
         pendingRoom.setHostState(msg.player, msg.position);
         conn.send({ t: 'roomCreated', code: pendingRoom.code, hostToken: pendingRoom.hostToken });

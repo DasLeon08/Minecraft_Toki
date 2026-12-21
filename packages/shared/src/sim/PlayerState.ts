@@ -1,9 +1,16 @@
 /** Spielerzustand in der Simulation: Inventar, Leben, Hunger, Luft. */
 import { getItem, maxDurability } from '../registry/items';
-import { addToSlots, cloneStack, PlayerInventory, type Slot, type Window, Container } from './inventory';
+import { addToSlots, cloneStack, PlayerInventory, type ItemStack, type Slot, type Window, Container } from './inventory';
+import { GOALS } from './goals';
+import { Rune, runeLevel } from './runes';
 
 export type GameMode = 'creative' | 'survival';
-export type DamageCause = 'fall' | 'drown' | 'starve' | 'void' | 'generic';
+export type DamageCause = 'fall' | 'drown' | 'starve' | 'void' | 'generic' | 'mob' | 'arrow' | 'explosion' | 'fire' | 'lava' | 'cactus' | 'spores';
+
+/** Schaden, den Rüstung verringert. */
+const ARMORED = new Set<DamageCause>(['generic', 'mob', 'arrow', 'explosion', 'cactus', 'lava']);
+/** Schaden, der die kurze Unverwundbarkeit ignoriert. */
+const PIERCING = new Set<DamageCause>(['void', 'starve', 'drown', 'fire', 'spores']);
 
 export const MAX_HEALTH = 20;
 export const MAX_HUNGER = 20;
@@ -21,6 +28,16 @@ export interface PlayerSnapshot {
   armorPoints: number;
   mode: GameMode;
   dead: boolean;
+  /** Erfahrungsstufe und Fortschritt zur nächsten (0–1). */
+  level: number;
+  xp: number;
+  fire: boolean;
+  /** Verlangsamt durch Sporen. */
+  slow: boolean;
+  /** Regeneriert gerade (Goldapfel). */
+  regen: boolean;
+  sleeping: boolean;
+  goals: string[];
 }
 
 export interface PlayerPersist {
@@ -32,6 +49,10 @@ export interface PlayerPersist {
   saturation: number;
   air: number;
   spawn?: { x: number; y: number; z: number };
+  level?: number;
+  xpPoints?: number;
+  runeSeed?: number;
+  goals?: string[];
 }
 
 export interface OpenWindow {
@@ -39,8 +60,19 @@ export interface OpenWindow {
   /** Temporäres Crafting-Raster (wird beim Schliessen geleert). */
   grid?: Container;
   output?: Container;
+  /** Rastergrösse (2 oder 3) für das Rezeptbuch. */
+  gridSize?: number;
+  /** Siedler, mit dem gehandelt wird. */
+  mob?: number;
+  shelves?: number;
+  anvilCost?: number;
   /** Position des Blocks (Werktisch, Schmelze, Truhe). */
   pos?: { x: number; y: number; z: number };
+}
+
+/** Punkte, die für den Aufstieg von `level` auf die nächste Stufe nötig sind. */
+export function xpForLevel(level: number): number {
+  return level < 15 ? 7 + level * 2 : level < 30 ? 37 + (level - 15) * 5 : 112 + (level - 30) * 9;
 }
 
 export class PlayerState {
@@ -72,6 +104,33 @@ export class PlayerState {
   lastDeath: DamageCause | null = null;
   /** Die Sim hat diesen Tod bereits behandelt (Drops, Fenster, Meldung). */
   deathHandled = false;
+  level = 0;
+  xpPoints = 0;
+  runeSeed = Math.floor(Math.random() * 0x7fffffff);
+  readonly goals = new Set<string>();
+  /** Restliche Ticks: Brand, Verlangsamung, Regeneration. */
+  fire = 0;
+  slow = 0;
+  regen = 0;
+  /** Bett, in dem der Spieler gerade liegt. */
+  sleeping: { x: number; y: number; z: number } | null = null;
+  sleepTicks = 0;
+  /** Zeitpunkt des Bogenspannens (−1 = nicht gespannt). */
+  drawStart = -1;
+  lastAttack = -100;
+  lastThrow = -100;
+  onGround = true;
+  sneaking = false;
+  sprinting = false;
+  inLava = false;
+  onLadder = false;
+  /** Senkrechte Bewegung im letzten Tick (für kritische Treffer). */
+  fallSpeed = 0;
+  /** Letzte Schadensquelle für die Todesmeldung. */
+  lastKiller = '';
+  /** Friedlich: kein Hunger, schnelle Heilung. */
+  peaceful = false;
+  lastDamage = 0;
 
   constructor(
     readonly id: number,
@@ -97,13 +156,14 @@ export class PlayerState {
   }
 
   /** Nutzt das gehaltene Werkzeug ab. Gibt true zurück, wenn es zerbricht. */
-  damageHeldTool(): boolean {
+  damageHeldTool(n = 1): boolean {
     if (this.mode === 'creative') return false;
     const s = this.held();
     if (!s || !getItem(s.id)?.tool) return false;
-    s.damage = (s.damage ?? 0) + 1;
     this.dirty = true;
-    if (s.damage >= maxDurability(s.id)) {
+    // Zähigkeit: Abnutzung wird mit steigender Stufe seltener
+    for (let i = 0; i < n; i++) if (Math.random() < 1 / (1 + runeLevel(s, Rune.Zaehigkeit))) s.damage = (s.damage ?? 0) + 1;
+    if ((s.damage ?? 0) >= maxDurability(s.id)) {
       this.inventory.main.slots[this.selected] = null;
       return true;
     }
@@ -111,27 +171,39 @@ export class PlayerState {
   }
 
   addExhaustion(v: number): void {
-    if (this.mode === 'creative') return;
+    if (this.mode === 'creative' || this.peaceful) return;
     this.exhaustion = Math.min(40, this.exhaustion + v);
+  }
+
+  /** Summe der Schutz-Runen auf der Rüstung. */
+  private protection(): number {
+    let p = 0;
+    for (const a of this.inventory.armor.slots) p += runeLevel(a, Rune.Schutz);
+    return Math.min(16, p);
   }
 
   /** Fügt Schaden zu. Gibt true zurück, wenn der Spieler dadurch stirbt. */
   damage(amount: number, cause: DamageCause): boolean {
-    if (this.mode === 'creative' || this.dead || amount <= 0) return false;
-    if (this.hurtCooldown > 0 && cause !== 'void' && cause !== 'starve' && cause !== 'drown') return false;
+    this.lastDamage = 0;
+    if ((this.mode === 'creative' && cause !== 'void') || this.dead || amount <= 0) return false;
+    if (this.hurtCooldown > 0 && !PIERCING.has(cause)) return false;
     let dmg = amount;
-    if (cause === 'generic') {
+    if (ARMORED.has(cause)) {
       const armor = this.inventory.armorPoints();
-      dmg = amount * (1 - Math.min(20, armor) / 25);
+      dmg *= 1 - Math.min(20, armor) / 25;
       for (let i = 0; i < 4; i++) {
         const a = this.inventory.armor.slots[i];
         if (!a) continue;
-        a.damage = (a.damage ?? 0) + 1;
-        if (a.damage >= maxDurability(a.id)) this.inventory.armor.slots[i] = null;
+        if (Math.random() < 1 / (1 + runeLevel(a, Rune.Zaehigkeit))) a.damage = (a.damage ?? 0) + 1;
+        if ((a.damage ?? 0) >= maxDurability(a.id)) this.inventory.armor.slots[i] = null;
       }
     }
+    if (cause === 'fall') dmg *= 1 - 0.12 * runeLevel(this.inventory.armor.slots[3], Rune.Federfall);
+    if (!PIERCING.has(cause) || cause === 'fire') dmg *= 1 - 0.04 * this.protection();
     this.health = Math.max(0, this.health - dmg);
-    this.hurtCooldown = 10;
+    this.lastDamage = dmg;
+    if (!PIERCING.has(cause)) this.hurtCooldown = 10;
+    this.sleeping = null;
     this.addExhaustion(0.1);
     this.dirty = true;
     if (this.health <= 0) {
@@ -140,6 +212,29 @@ export class PlayerState {
       return true;
     }
     return false;
+  }
+
+  /** Fügt Erfahrung hinzu und gibt zurück, ob eine neue Stufe erreicht wurde. */
+  addXp(points: number): boolean {
+    this.xpPoints += points;
+    let up = false;
+    while (this.xpPoints >= xpForLevel(this.level)) {
+      this.xpPoints -= xpForLevel(this.level);
+      this.level++;
+      up = true;
+    }
+    this.dirty = true;
+    return up;
+  }
+
+  /** Bezahlt mit Stufen (Runentisch, Amboss). */
+  spendLevels(n: number): boolean {
+    if (this.mode === 'creative') return true;
+    if (this.level < n) return false;
+    this.level -= n;
+    this.xpPoints = Math.min(this.xpPoints, xpForLevel(this.level) - 1);
+    this.dirty = true;
+    return true;
   }
 
   heal(amount: number): void {
@@ -154,7 +249,30 @@ export class PlayerState {
   /** Hunger, Regeneration und Verhungern (ein Tick). Gibt eine Todesursache zurück, falls tödlich. */
   tickSurvival(): DamageCause | null {
     if (this.hurtCooldown > 0) this.hurtCooldown--;
-    if (this.mode === 'creative' || this.dead) return null;
+    if (this.slow > 0 && --this.slow === 0) this.dirty = true;
+    if (this.mode === 'creative' || this.dead) {
+      this.fire = 0;
+      return null;
+    }
+    if (this.regen > 0) {
+      if (this.regen % 25 === 0) this.heal(1);
+      if (--this.regen === 0) this.dirty = true;
+    }
+    if (this.fire > 0) {
+      if (this.inWater) this.fire = 0;
+      else {
+        if (this.fire % 20 === 0 && !this.inLava && this.damage(1, 'fire')) return 'fire';
+        this.fire--;
+      }
+      if (this.fire === 0) this.dirty = true;
+    }
+    if (this.peaceful) {
+      if (this.hunger < MAX_HUNGER && this.foodTimer % 20 === 0) {
+        this.hunger++;
+        this.dirty = true;
+      }
+      if (this.health < MAX_HEALTH && this.foodTimer % 20 === 10) this.heal(1);
+    }
     if (this.exhaustion >= 4) {
       this.exhaustion -= 4;
       if (this.saturation > 0) this.saturation = Math.max(0, this.saturation - 1);
@@ -162,7 +280,14 @@ export class PlayerState {
       this.dirty = true;
     }
     this.foodTimer++;
-    if (this.hunger >= 18 && this.health < MAX_HEALTH) {
+    if (this.hunger >= MAX_HUNGER && this.saturation > 0 && this.health < MAX_HEALTH) {
+      // Satt: schnelle Heilung auf Kosten der Sättigung
+      if (this.foodTimer >= 15) {
+        this.heal(1);
+        this.addExhaustion(3);
+        this.foodTimer = 0;
+      }
+    } else if (this.hunger >= 18 && this.health < MAX_HEALTH) {
       if (this.foodTimer >= 80) {
         this.heal(1);
         this.addExhaustion(3);
@@ -201,10 +326,19 @@ export class PlayerState {
   eat(): boolean {
     const s = this.held();
     const food = s ? getItem(s.id)?.food : undefined;
-    if (!food || (this.hunger >= 20 && this.mode !== 'creative')) return false;
+    if (!s || !food || (this.hunger >= 20 && this.mode !== 'creative' && !food.always)) return false;
+    if (food.regen) this.regen = Math.max(this.regen, food.regen);
+    // Milch hilft gegen Sporen
+    if (getItem(s.id)?.bucket === 'milch') this.slow = 0;
     this.hunger = Math.min(MAX_HUNGER, this.hunger + food.hunger);
     this.saturation = Math.min(this.hunger, this.saturation + food.saturation);
+    const leftover = food.leftover;
     this.consumeHeld();
+    if (leftover !== undefined && this.mode !== 'creative') {
+      const back: ItemStack = { id: leftover, count: 1 };
+      if (!this.held()) this.inventory.main.slots[this.selected] = back;
+      else this.inventory.add(back);
+    }
     this.dirty = true;
     return true;
   }
@@ -219,6 +353,10 @@ export class PlayerState {
     this.deathHandled = false;
     this.lastDeath = null;
     this.hurtCooldown = 20;
+    this.fire = this.slow = this.regen = 0;
+    this.sleeping = null;
+    this.drawStart = -1;
+    this.lastKiller = '';
     this.dirty = true;
   }
 
@@ -235,6 +373,13 @@ export class PlayerState {
       armorPoints: this.inventory.armorPoints(),
       mode: this.mode,
       dead: this.dead,
+      level: this.level,
+      xp: Math.min(1, this.xpPoints / xpForLevel(this.level)),
+      fire: this.fire > 0,
+      slow: this.slow > 0,
+      regen: this.regen > 0,
+      sleeping: this.sleeping !== null,
+      goals: [...this.goals],
     };
   }
 
@@ -253,6 +398,10 @@ export class PlayerState {
       saturation: this.saturation,
       air: this.air,
       spawn: this.spawn ?? undefined,
+      level: this.level,
+      xpPoints: this.xpPoints,
+      runeSeed: this.runeSeed,
+      goals: [...this.goals],
     };
   }
 
@@ -264,7 +413,12 @@ export class PlayerState {
     this.hunger = p.hunger ?? MAX_HUNGER;
     this.saturation = p.saturation ?? 5;
     this.air = p.air ?? MAX_AIR;
-    this.spawn = p.spawn ?? null;
+    this.spawn = p.spawn && [p.spawn.x, p.spawn.y, p.spawn.z].every(Number.isFinite) ? p.spawn : null;
+    this.level = Math.max(0, Math.min(1000, Math.floor(p.level ?? 0) || 0));
+    this.xpPoints = Math.max(0, Math.min(xpForLevel(this.level) - 1, Math.floor(p.xpPoints ?? 0) || 0));
+    if (Number.isFinite(p.runeSeed)) this.runeSeed = p.runeSeed! | 0;
+    this.goals.clear();
+    for (const g of Array.isArray(p.goals) ? p.goals : []) if (GOALS.some((d) => d.id === g)) this.goals.add(g);
     this.dead = this.health <= 0;
     // Ein als tot gespeicherter Spieler wurde bereits behandelt (Items lagen schon in der Welt)
     this.deathHandled = this.dead;
