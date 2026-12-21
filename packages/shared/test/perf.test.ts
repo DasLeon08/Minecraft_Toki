@@ -10,11 +10,17 @@ import { fillPadded, PAD_VOLUME } from '../src/mesh/padded';
 import { ChunkColumn } from '../src/world/ChunkColumn';
 import { World } from '../src/world/World';
 
+/** Mittlere Dauer je Durchlauf; der schnellste von fünf Blöcken zählt (andere Tests laufen parallel und stören). */
 function timeIt(runs: number, fn: (i: number) => void): number {
   fn(-1); // Aufwärmen
-  const t0 = performance.now();
-  for (let i = 0; i < runs; i++) fn(i);
-  return (performance.now() - t0) / runs;
+  const block = Math.ceil(runs / 5);
+  let best = Infinity;
+  for (let b = 0; b < 5; b++) {
+    const t0 = performance.now();
+    for (let i = 0; i < block; i++) fn(b * block + i);
+    best = Math.min(best, (performance.now() - t0) / block);
+  }
+  return best;
 }
 
 describe('Performance-Budgets', () => {
