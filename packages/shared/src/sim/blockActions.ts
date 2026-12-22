@@ -24,10 +24,11 @@ import {
   STAR_FLOWER,
   SUNCUP,
   TALL_GRASS,
+  VINE,
   WATER,
   WATER_LEVEL,
 } from '../registry/blocks';
-import { BOTTLE, COMPOST, FIRE_STEEL, getItem, LAVA_BUCKET, WATER_BOTTLE, WATER_BUCKET } from '../registry/items';
+import { BOTTLE, COMPOST, FIRE_STEEL, getItem, GLOW_BERRY, LAVA_BUCKET, WATER_BOTTLE, WATER_BUCKET } from '../registry/items';
 import type { ItemStack } from './inventory';
 import { blockDrops, blockXp, breakTicks, canHarvest } from '../registry/mining';
 import { collisionBoxes } from '../world/shapes';
@@ -216,6 +217,13 @@ export class BlockActions {
     }
     if (d.kind === 'sternlaterne') {
       sim.rim.useLantern(x, y, z, d.state);
+      return;
+    }
+    if (d.kind === 'ranke') {
+      if (d.state < 2) return;
+      sim.setBlock(x, y, z, VINE[d.state - 2]);
+      sim.spawnItem({ id: GLOW_BERRY, count: 1 + sim.rand(2) }, x + 0.5, y + 0.2, z + 0.5);
+      sim.sound('pickup', x + 0.5, y + 0.4, z + 0.5);
       return;
     }
     if (d.kind === 'glocke') {

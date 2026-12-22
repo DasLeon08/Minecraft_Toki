@@ -57,6 +57,7 @@ import {
 import { hashInts, Rng } from '../util/hash';
 import { Biome, GENERATOR_VERSION } from './biomes';
 import type { ColumnSample, WorldGenerator } from './generator';
+import { CaveLandscapes } from './caves';
 import { LandmarkPlanner } from './landmarks';
 import { SimplexNoise } from './noise';
 import { RimWorld } from './rim';
@@ -131,6 +132,7 @@ export class TerrainGenerator implements WorldGenerator {
   private readonly cliff: SimplexNoise;
   readonly structures: StructurePlanner;
   readonly landmarks?: LandmarkPlanner;
+  readonly caves?: CaveLandscapes;
 
   constructor(
     readonly seed: number,
@@ -151,6 +153,7 @@ export class TerrainGenerator implements WorldGenerator {
     this.cliff = n(12);
     this.structures = new StructurePlanner(this);
     if (version >= 4) this.landmarks = new LandmarkPlanner(this);
+    if (version >= 5) this.caves = new CaveLandscapes(seed);
   }
 
   /** Höhe, Biom und Zusatzwerte an einer Weltposition (rein, ohne Höhlen und Überhänge). */
@@ -225,6 +228,7 @@ export class TerrainGenerator implements WorldGenerator {
     // 2) Höhlen, 3) Erze und Taschen
     this.carveCaves(out, cx, cz, heights, biomes, maxHeight);
     this.placeOres(out, cx, cz);
+    this.caves?.decorate(out, cx, cz, heights);
 
     // 4) Wasser bis zum Meeresspiegel
     for (let z = 0; z < 16; z++)
@@ -241,6 +245,7 @@ export class TerrainGenerator implements WorldGenerator {
     for (let nz = cz - 1; nz <= cz + 1; nz++) for (let nx = cx - 1; nx <= cx + 1; nx++) this.placeTrees(out, cx, cz, nx, nz);
     this.structures.applySurface(put, cx, cz);
     this.landmarks?.apply(put);
+    this.caves?.prune(out);
     return out;
   }
 
@@ -396,12 +401,14 @@ export class TerrainGenerator implements WorldGenerator {
         const open = !nearWater && this.entrance(x0 + x, z0 + z) > 0.42;
         const spaghettiTop = nearWater ? h - 7 : open ? h : h - 5;
         const cheeseTop = h - 12;
+        // Höhlenlandschaften haben weitere Hallen
+        const wide = this.caves ? this.caves.at(x0 + x, z0 + z).core * 0.13 : 0;
         for (let y = 4; y <= spaghettiTop; y++) {
           const i = idx(x, y, z);
           const id = out[i];
           if (id === AIR || id === BEDROCK) continue;
           // Grosse Hallen werden nach unten weiter und höher
-          const hall = y <= cheeseTop && sampleGrid(x, y, z, 0) > 0.56 - smoothstep(56, 10, y) * 0.16;
+          const hall = y <= cheeseTop && sampleGrid(x, y, z, 0) > 0.56 - smoothstep(56, 10, y) * 0.16 - wide;
           if (!hall && sampleGrid(x, y, z, 1) >= 0.0042) continue;
           out[i] = y <= 9 ? LAVA : AIR;
         }

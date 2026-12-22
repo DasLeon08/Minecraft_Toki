@@ -1,6 +1,8 @@
+import type { WorldGenerator } from '../gen/generator';
 /** Beute in Schatztruhen: deterministisch aus Seed und Position, ausgelost beim ersten Öffnen. */
+import { inRim } from '../gen/rim';
 import type { LandmarkKind } from '../gen/landmarks';
-import { CARPETS, GLIMM_DUST, LANTERN, LAVENDER, OAK_LOG, SAPLINGS } from '../registry/blocks';
+import { CARPETS, GLIMM_DUST, LANTERN, LAVENDER, OAK_LOG, SAPLINGS, POWER_RAIL, RAIL } from '../registry/blocks';
 import {
   APPLE,
   ARMOR,
@@ -32,6 +34,9 @@ import {
   TOOLS,
   WATER_BOTTLE,
   WHEAT_SEEDS,
+  CART,
+  CRYSTAL_SHARD,
+  LISTENER_FUR,
 } from '../registry/items';
 import { hashInts, Rng } from '../util/hash';
 import type { Container, ItemStack } from './inventory';
@@ -75,7 +80,30 @@ const RARE: Entry[] = [
 ];
 
 /** Zusätzliche Fundstücke je Wahrzeichen (Generator 4). */
-const THEMES: Record<LandmarkKind | 'rand', Entry[]> = {
+export type LootTheme = LandmarkKind | 'rand' | 'gleis' | 'stollen';
+const THEMES: Record<LootTheme, Entry[]> = {
+  werkstatt: [
+    [CRYSTAL_SHARD, 4, 12, 10],
+    [GLIMM_DUST[0], 8, 20, 9],
+    [GOLD_INGOT, 3, 9, 8],
+    [LUMIT, 2, 5, 8],
+    [RUNE_CRYSTAL, 5, 12, 7],
+    [POWER_RAIL[0], 4, 10, 6],
+    [LISTENER_FUR, 2, 5, 5],
+    [TOOLS.spitzhacke[3], 1, 1, 3, true],
+  ],
+  gleis: [
+    [RAIL[0], 4, 10, 10],
+    [GLIMM_DUST[0], 3, 8, 6],
+    [COPPER_INGOT, 2, 6, 6],
+  ],
+  stollen: [
+    [RAIL[0], 6, 16, 10],
+    [POWER_RAIL[0], 1, 4, 5],
+    [CART, 1, 1, 6],
+    [COAL, 4, 12, 8],
+    [CRYSTAL_SHARD, 1, 5, 4],
+  ],
   rand: [
     [STAR_SHARD, 3, 9, 12],
     [LUMIT, 2, 5, 8],
@@ -123,7 +151,23 @@ const THEMES: Record<LandmarkKind | 'rand', Entry[]> = {
   ],
 };
 
-export function fillLoot(c: Container, seed: number, x: number, y: number, z: number, theme?: LandmarkKind | 'rand'): void {
+const SURE: Partial<Record<LootTheme, ItemStack[]>> = {
+  gleis: [
+    { id: RAIL[0], count: 4 },
+    { id: CART, count: 1 },
+  ],
+};
+
+/** Welche Beute passt an diese Stelle? */
+export function lootTheme(gen: WorldGenerator | null, x: number, y: number, z: number): LootTheme | undefined {
+  if (inRim(x)) return 'rand';
+  const room = gen?.landmarks?.workshopRoom(x, y, z);
+  if (room) return room === 'gleis' ? 'gleis' : 'werkstatt';
+  if (gen && gen.version >= 5 && gen.structures?.inMine(x, y, z)) return 'stollen';
+  return gen?.landmarks?.at(x, z)?.kind;
+}
+
+export function fillLoot(c: Container, seed: number, x: number, y: number, z: number, theme?: LootTheme): void {
   const rng = new Rng(hashInts(seed, x, y, z, 901));
   const put = (list: Entry[]): void => {
     let r = rng.next() * list.reduce((a, e) => a + e[3], 0);
@@ -145,6 +189,8 @@ export function fillLoot(c: Container, seed: number, x: number, y: number, z: nu
       return;
     }
   };
+  // Was ein Rätsel braucht, liegt immer in der Truhe
+  for (const [i, s] of ((theme && SURE[theme]) || []).entries()) c.slots[i] = { ...s };
   const n = rng.int(4, 7);
   for (let i = 0; i < n; i++) put(COMMON);
   const m = rng.int(2, 4);

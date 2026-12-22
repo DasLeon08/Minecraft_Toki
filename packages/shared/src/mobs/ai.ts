@@ -1,9 +1,10 @@
 /** Verhalten der Kreaturen. Pro Tick entscheidet `think`, wohin sich eine Kreatur bewegt und was sie tut. */
+import { thinkListener } from './listener';
 import { defs, GRASS, DIRT, IS_OPAQUE, isWater, stateOfDoor } from './aiBlocks';
 import type { PlayerState } from '../sim/PlayerState';
 import type { Sim } from '../sim/Sim';
 import type { World } from '../world/World';
-import { canStand, findPath } from './pathfind';
+import { canStand, findPath, pathWork } from './pathfind';
 import { MobType } from './registry';
 import type { Mob } from './Mob';
 import { thinkMoth, thinkPale } from './air';
@@ -66,6 +67,7 @@ export function goTo(sim: Sim, m: Mob, x: number, y: number, z: number, speed: n
         maxDrop: 3,
         doors: m.def.type === MobType.Siedler,
       });
+      sim.mobs.pathBudget -= pathWork.nodes / 150;
       m.pathIndex = 0;
       m.repath = m.path ? 10 + sim.rand(10) : 30 + sim.rand(30);
     }
@@ -191,6 +193,7 @@ export function courtship(sim: Sim, m: Mob, s: number): boolean {
 
 function thinkAnimal(sim: Sim, m: Mob): void {
   const s = m.def.speed;
+  if (m.attackCooldown > 0) m.attackCooldown--;
   if (m.panic > 0) {
     m.panic--;
     const p = sim.players.get(m.lastPlayer);
@@ -489,5 +492,6 @@ export function think(sim: Sim, m: Mob): void {
   else if (m.def.brain === 'begleiter') thinkFox(sim, m);
   else if (m.def.brain === 'tier') thinkAnimal(sim, m);
   else if (m.def.brain === 'siedler') thinkSettler(sim, m);
+  else if (m.def.brain === 'lauscher') thinkListener(sim, m);
   else thinkHostile(sim, m);
 }

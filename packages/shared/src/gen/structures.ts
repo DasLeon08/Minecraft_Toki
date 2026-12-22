@@ -19,6 +19,7 @@ import {
   GRAVEL,
   GUARD_STONE,
   HAY,
+  IS_OPAQUE,
   LADDER,
   LANTERN,
   LOOT_CHEST,
@@ -31,6 +32,7 @@ import {
   PATH,
   PLASTER,
   POLISHED_DEEPSTONE,
+  RAIL,
   RUNE_ORE,
   SAND,
   SLABS,
@@ -462,6 +464,22 @@ export class StructurePlanner {
     return m;
   }
 
+  /** Liegt die Stelle in einem Gang eines Stollens? */
+  inMine(x: number, y: number, z: number): boolean {
+    const rx = Math.floor(x / 16 / MINE_REGION);
+    const rz = Math.floor(z / 16 / MINE_REGION);
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const m = this.mineIn(rx + dx, rz + dz);
+        if (!m || y !== m.y) continue;
+        for (const t of m.tunnels) {
+          const a = (t.alongX ? x - t.x : z - t.z) * Math.sign(t.len);
+          if (Math.abs(t.alongX ? z - t.z : x - t.x) <= 1 && a >= -1 && a <= Math.abs(t.len)) return true;
+        }
+      }
+    return false;
+  }
+
   private planMine(rx: number, rz: number): Mine | null {
     const rng = new Rng(hashInts(this.gen.seed, rx, rz, 811));
     if (rng.next() > 0.5) return null;
@@ -520,6 +538,13 @@ export class StructurePlanner {
         for (let s = -1; s <= 1; s++) w.set(t.alongX ? px : px + s, m.y + 2, t.alongX ? pz + s : pz, OAK_PLANKS);
         if (hashInts(m.y, px, pz) % 4 === 0) w.set(t.alongX ? px + 1 : px, m.y + 2, t.alongX ? pz : pz + 1, WALL_TORCH[t.alongX ? 1 : 2]);
       }
+      // Alte Schienen mit Lücken (ab Generator 5); an Kreuzungen gilt, was zuletzt gelegt wurde
+      if (this.gen.version >= 5)
+        for (let a = 1; a < n - 1; a++) {
+          const x = t.alongX ? t.x + a * dir : t.x;
+          const z = t.alongX ? t.z : t.z + a * dir;
+          if (w.get(x, m.y, z) === AIR && IS_OPAQUE[w.get(x, m.y - 1, z)] && hashInts(m.z, x, z, 813) % 9 > 1) w.set(x, m.y, z, RAIL[t.alongX ? 1 : 0]);
+        }
       // Am Ende: Truhe oder Brutstein
       const ex = t.alongX ? t.x + n * dir : t.x;
       const ez = t.alongX ? t.z : t.z + n * dir;

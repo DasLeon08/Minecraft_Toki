@@ -20,6 +20,7 @@ import {
   SAPLINGS,
   SNOWY_GRASS,
   SPRUCE_LOG,
+  VINE,
   WHEAT,
 } from '../registry/blocks';
 import { isLeaves } from '../registry/mining';
@@ -79,6 +80,16 @@ export function randomTick(sim: Sim, x: number, y: number, z: number, id: number
         if (id !== FARMLAND[1]) sim.setBlock(x, y, z, FARMLAND[1]);
       } else if (id === FARMLAND[1]) sim.setBlock(x, y, z, FARMLAND[0]);
       else if (defs[w.getBlock(x, y + 1, z)]?.kind !== 'crop') sim.setBlock(x, y, z, DIRT);
+      return;
+    }
+    case 'ranke': {
+      const under = w.getBlock(x, y - 1, z);
+      const tip = (d.state & 1) === 1;
+      if (!tip && defs[under]?.kind !== 'ranke') sim.setBlock(x, y, z, VINE[d.state + 1]);
+      else if (tip && under === AIR && w.getBlock(x, y - 2, z) === AIR && sim.random() < 0.08) {
+        sim.setBlock(x, y, z, VINE[d.state - 1]);
+        sim.setBlock(x, y - 1, z, VINE[1]);
+      } else if (d.state < 2 && sim.random() < 0.06) sim.setBlock(x, y, z, VINE[d.state + 2]);
       return;
     }
     default:

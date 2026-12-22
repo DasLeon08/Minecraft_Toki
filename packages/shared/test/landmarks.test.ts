@@ -59,7 +59,8 @@ describe('Wahrzeichen (Generator 4)', () => {
     expect(w.gen.sample(w.l.x, w.l.z).biome).toBe(Biome.Ocean);
   });
 
-  for (const kind of LANDMARK_KINDS)
+  // Die Werkstatt hat ihre eigenen Tests (werkstatt.test.ts)
+  for (const kind of LANDMARK_KINDS.filter((k) => k !== 'werkstatt'))
     it(`${kind}: über Spaltengrenzen hinweg gleich, unabhängig von der Reihenfolge, alles hat Halt`, () => {
       const { gen, l } = nearest(kind);
       const a = area(gen, l);

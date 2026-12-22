@@ -7,7 +7,7 @@ import type { MobSave } from '../mobs/Mob';
 import type { SavedItemEntity } from '../sim/items';
 import type { WorldRules } from '../sim/rules';
 
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 
 /** Alphabet für Raumcodes (ohne verwechselbare Zeichen wie 0/O, 1/I). */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';

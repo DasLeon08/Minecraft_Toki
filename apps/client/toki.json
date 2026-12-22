@@ -6,13 +6,13 @@
   "category": "adventure",
   "engine": "Three.js",
   "version": "__VERSION__",
-  "update_title": "Villages and Rails",
+  "update_title": "Beneath the Surface",
   "notes": [
-    "Villagers hand out daily jobs: earn coins, standing and better deals",
-    "Rails, curves, slopes, switches and a mine cart to ride",
-    "Daily challenge: same world for everyone, ten minutes, one life",
-    "Three new village trades: fisher, tinkerer and mapmaker",
-    "Village bell, bunting and sketches that reveal hidden places"
+    "Three cave landscapes: moss grottoes, crystal caverns and dripstone halls",
+    "The Sunken Workshop: a hidden ruin with working machine puzzles",
+    "The Listener is blind and hunts by sound, so sneak past it",
+    "Jobs for villagers, rails with mine carts and a daily challenge",
+    "Crystal crabs, cave newts, glow berries and a miner helmet"
   ],
   "cover_image": "bilder/titelbild.png",
   "screenshots": [

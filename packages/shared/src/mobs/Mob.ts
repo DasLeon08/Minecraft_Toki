@@ -88,6 +88,10 @@ export class Mob {
   goalX = 0;
   goalY = 0;
   goalZ = 0;
+  /** Letztes gehörtes Geräusch (Lauscher). Getrennt vom Wegziel, das die Wegsuche verwaltet. */
+  earX = 0;
+  earY = 0;
+  earZ = 0;
   stuck = 0;
   lastPlayerHit = -1000;
   lastPlayer = 0;

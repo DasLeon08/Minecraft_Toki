@@ -40,12 +40,14 @@ import {
 } from '../registry/blocks';
 import { hashInts, Rng } from '../util/hash';
 import { Biome } from './biomes';
+import { drawWorkshop, workshopRoom, type WorkshopRoom } from './workshop';
 import type { BlockWriter, TerrainGenerator } from './terrain';
 
-export type LandmarkKind = 'wrack' | 'huette' | 'brunnen' | 'sternwarte';
+export type LandmarkKind = 'wrack' | 'huette' | 'brunnen' | 'sternwarte' | 'werkstatt';
 
-export const LANDMARK_KINDS: readonly LandmarkKind[] = ['wrack', 'huette', 'brunnen', 'sternwarte'];
-export const LANDMARK_NAMES: Record<LandmarkKind, string> = { wrack: 'Schiffswrack', huette: 'Waldhütte', brunnen: 'Wüstenbrunnen', sternwarte: 'Sternwarte' };
+/** Reihenfolge steht in Spielständen (Aufträge): nur hinten anhängen. */
+export const LANDMARK_KINDS: readonly LandmarkKind[] = ['wrack', 'huette', 'brunnen', 'sternwarte', 'werkstatt'];
+export const LANDMARK_NAMES: Record<LandmarkKind, string> = { wrack: 'Schiffswrack', huette: 'Waldhütte', brunnen: 'Wüstenbrunnen', sternwarte: 'Sternwarte', werkstatt: 'Alter Schornstein' };
 
 export interface Landmark {
   kind: LandmarkKind;
@@ -61,12 +63,13 @@ export interface Landmark {
   turf: number;
 }
 
-/** [Art, Regionsgrösse in Spalten, Salz, Wahrscheinlichkeit, Radius] */
-const PLAN: [LandmarkKind, number, number, number, number][] = [
+/** [Art, Regionsgrösse in Spalten, Salz, Wahrscheinlichkeit, Radius, ab Generator] */
+const PLAN: [LandmarkKind, number, number, number, number, number?][] = [
   ['wrack', 13, 1101, 0.8, 12],
   ['huette', 11, 1102, 0.75, 8],
   ['brunnen', 12, 1103, 0.85, 8],
   ['sternwarte', 24, 1104, 1, 11],
+  ['werkstatt', 20, 1105, 0.95, 45, 5],
 ];
 
 const DX = [0, 1, 0, -1];
@@ -77,7 +80,11 @@ const SPRUCE_SLAB = SLABS[2];
 export class LandmarkPlanner {
   private readonly cache = new Map<string, Landmark | null>();
 
-  constructor(private readonly gen: TerrainGenerator) {}
+  private readonly kinds: typeof PLAN;
+
+  constructor(private readonly gen: TerrainGenerator) {
+    this.kinds = PLAN.filter((p) => (p[5] ?? 4) <= gen.version);
+  }
 
   /** Wahrzeichen dieser Art in einer Region (oder null). */
   inRegion(kind: LandmarkKind, rx: number, rz: number): Landmark | null {
@@ -113,12 +120,13 @@ export class LandmarkPlanner {
       let max = s.height;
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
-        const h = this.gen.sample(Math.round(x + Math.cos(a) * (radius - 3)), Math.round(z + Math.sin(a) * (radius - 3)));
+        const ring = kind === 'werkstatt' ? 3 : radius - 3;
+        const h = this.gen.sample(Math.round(x + Math.cos(a) * ring), Math.round(z + Math.sin(a) * ring));
         min = Math.min(min, h.height);
         max = Math.max(max, h.height);
         if (h.river > 0.05 || h.height <= SEA_LEVEL) max = Infinity;
       }
-      if (max - min > (kind === 'sternwarte' ? 9 : 5)) continue;
+      if (max - min > (kind === 'sternwarte' ? 9 : kind === 'werkstatt' ? 2 : 5)) continue;
       // Nicht in ein Dorf hineinbauen
       const v = this.gen.structures.findVillage(x, z, 1);
       if (v && Math.hypot(v.x - x, v.z - z) < 34 + radius + 4) continue;
@@ -128,7 +136,7 @@ export class LandmarkPlanner {
   }
 
   private *near(x: number, z: number, reach: number): Generator<Landmark> {
-    for (const [kind, size, , , radius] of PLAN) {
+    for (const [kind, size, , , radius] of this.kinds) {
       const rx = Math.floor(x / 16 / size);
       const rz = Math.floor(z / 16 / size);
       for (let dz = -1; dz <= 1; dz++)
@@ -143,13 +151,15 @@ export class LandmarkPlanner {
   }
 
   blocksTrees(x: number, z: number): boolean {
-    for (const l of this.near(x, z, 0)) if (Math.hypot(l.x - x, l.z - z) < l.radius + 1) return true;
+    for (const l of this.near(x, z, 0)) if (Math.hypot(l.x - x, l.z - z) < (l.kind === 'werkstatt' ? 5 : l.radius + 1)) return true;
     return false;
   }
 
   /** Nächstes Wahrzeichen einer Art, mindestens `min` Blöcke entfernt (Sternenlinse, Tests, Aufnahmen). */
   find(kind: LandmarkKind, x: number, z: number, regions = 4, min = 0): Landmark | null {
-    const size = PLAN.find((p) => p[0] === kind)![1];
+    const entry = this.kinds.find((p) => p[0] === kind);
+    if (!entry) return null;
+    const size = entry[1];
     const rx = Math.floor(x / 16 / size);
     const rz = Math.floor(z / 16 / size);
     let best: Landmark | null = null;
@@ -168,7 +178,17 @@ export class LandmarkPlanner {
 
   /** Wahrzeichen, zu dem eine Stelle gehört (für passende Beute). */
   at(x: number, z: number): Landmark | null {
-    for (const l of this.near(x, z, 0)) return l;
+    for (const l of this.near(x, z, 0)) if (l.kind !== 'werkstatt') return l;
+    return null;
+  }
+
+  /** Raum einer Versunkenen Werkstatt an dieser Stelle. */
+  workshopRoom(x: number, y: number, z: number): WorkshopRoom | null {
+    if (y > 30) return null;
+    for (const l of this.near(x, z, 0)) {
+      const r = l.kind === 'werkstatt' ? workshopRoom(l, x, y, z) : null;
+      if (r) return r;
+    }
     return null;
   }
 
@@ -177,6 +197,7 @@ export class LandmarkPlanner {
       if (l.kind === 'wrack') this.wreck(w, l);
       else if (l.kind === 'huette') this.hut(w, l);
       else if (l.kind === 'brunnen') this.well(w, l);
+      else if (l.kind === 'werkstatt') drawWorkshop(w, l);
       else this.observatory(w, l);
     }
   }

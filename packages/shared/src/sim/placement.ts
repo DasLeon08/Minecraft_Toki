@@ -30,6 +30,9 @@ import {
   SLABS,
   SNOWY_GRASS,
   STAR_MOSS,
+  VINE,
+  CAVE_MOSS,
+  CONES,
   TORCH,
   WALL_TORCH,
   WATER_LEVEL,
@@ -89,7 +92,10 @@ export function supportsTop(id: number): boolean {
   return d.shape === Shape.Cube;
 }
 
-const isSoil = (id: number): boolean => id === GRASS || id === DIRT || id === SNOWY_GRASS || id === STAR_MOSS || FARMLAND.includes(id);
+/** Lässt sich etwas an die Unterseite hängen? */
+const holdsBelow = (id: number): boolean => IS_OPAQUE[id] === 1 || (defs[id]?.solid === true && defs[id].shape === Shape.Cube);
+
+const isSoil = (id: number): boolean => id === GRASS || id === DIRT || id === SNOWY_GRASS || id === STAR_MOSS || id === CAVE_MOSS || FARMLAND.includes(id);
 
 /** Kann der Block `id` an dieser Stelle stehen (Boden, Wand, Partnerhälfte)? */
 export function canStay(get: GetBlock, x: number, y: number, z: number, id: number): boolean {
@@ -138,6 +144,20 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
     case 'triebschiene':
     case 'meldeschiene':
       return supportsTop(below);
+    case 'ranke': {
+      const up = y + 1 < WORLD_HEIGHT ? get(x, y + 1, z) : 0;
+      return up < 0 || holdsBelow(up) || defs[up]?.kind === 'ranke';
+    }
+    case 'druse': {
+      if (d.state === 0) return supportsTop(below);
+      const up = y + 1 < WORLD_HEIGHT ? get(x, y + 1, z) : 0;
+      return up < 0 || holdsBelow(up);
+    }
+    case 'zapfen': {
+      if (d.state >= 3) return supportsTop(below) || (defs[below]?.kind === 'zapfen' && defs[below].state >= 3);
+      const up = y + 1 < WORLD_HEIGHT ? get(x, y + 1, z) : 0;
+      return up < 0 || holdsBelow(up) || (defs[up]?.kind === 'zapfen' && defs[up].state < 3);
+    }
     case 'teppich':
       return below !== 0;
     case 'topf':
@@ -182,7 +202,7 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
   return true;
 }
 
-const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf', 'teppich', 'topf', 'tafel', 'schiene', 'triebschiene', 'meldeschiene']);
+const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf', 'teppich', 'topf', 'tafel', 'schiene', 'triebschiene', 'meldeschiene', 'ranke', 'druse', 'zapfen']);
 
 /** Blöcke mit eigenen Regeln für `canStay` (sonst muss nichts geprüft werden). */
 export function needsSupport(id: number): boolean {
@@ -308,6 +328,30 @@ export function resolvePlacement(get: GetBlock, base: number, hit: PlaceHit, yaw
     case 'meldeschiene':
       id = stateOf(def.base, placedShape(get, x, y, z, def.base, look));
       break;
+    case 'druse':
+      id = stateOf(def.base, hit.ny === -1 ? 1 : 0);
+      break;
+    case 'ranke': {
+      id = VINE[1];
+      if (!canStay(get, x, y, z, id)) return 'Braucht einen Halt an der Decke';
+      // Die bisherige Spitze wird zum Mittelstück
+      const up = get(x, y + 1, z);
+      return defs[up]?.kind === 'ranke' && defs[up].state & 1 ? [{ x, y, z, id }, { x, y: y + 1, z, id: VINE[defs[up].state - 1] }] : [{ x, y, z, id }];
+    }
+    case 'zapfen': {
+      const above = y + 1 < WORLD_HEIGHT ? get(x, y + 1, z) : 0;
+      const hanging = hit.ny === -1 || (hit.ny === 0 && !supportsTop(get(x, y - 1, z))) || (defs[above]?.kind === 'zapfen' && defs[above].state < 3 && hit.ny !== 1);
+      id = CONES[hanging ? 0 : 3];
+      if (!canStay(get, x, y, z, id)) return 'Braucht festen Halt';
+      // Der Zapfen dahinter wird dicker
+      const cells: Cell[] = [{ x, y, z, id }];
+      for (let k = 1; k <= 2; k++) {
+        const c = defs[get(x, y + (hanging ? k : -k), z)];
+        if (c?.kind !== 'zapfen' || c.state >= 3 === hanging) break;
+        cells.push({ x, y: y + (hanging ? k : -k), z, id: CONES[(hanging ? 0 : 3) + k] });
+      }
+      return cells;
+    }
     case 'glocke':
     case 'wimpel':
       // Quer zur Blickrichtung

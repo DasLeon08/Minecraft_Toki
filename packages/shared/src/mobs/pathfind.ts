@@ -64,6 +64,9 @@ interface Node {
 
 const key = (x: number, y: number, z: number): number => ((x & 0xfff) * 4096 + (z & 0xfff)) * 256 + (y & 255);
 
+/** Besuchte Zellen der letzten Suche: Lange Suchen kosten mehr vom Tageslimit eines Ticks. */
+export const pathWork = { nodes: 0 };
+
 /**
  * Sucht einen Weg. Findet sich keiner bis zum Ziel, wird der Weg zum nächstgelegenen
  * erreichbaren Punkt geliefert (oder null, wenn die Kreatur feststeckt).
@@ -71,11 +74,19 @@ const key = (x: number, y: number, z: number): number => ((x & 0xfff) * 4096 + (
 export function findPath(world: World, sx: number, sy: number, sz: number, tx: number, ty: number, tz: number, opt: PathOptions): PathNode[] | null {
   const doors = !!opt.doors;
   const h = (x: number, y: number, z: number): number => Math.hypot(x - tx, z - tz) + Math.abs(y - ty) * 0.8;
+  // Jede Zelle wird von mehreren Seiten geprüft: Ergebnis merken
+  const known = new Map<number, boolean>();
+  const stand = (x: number, y: number, z: number): boolean => {
+    const k = key(x, y, z);
+    let v = known.get(k);
+    if (v === undefined) known.set(k, (v = canStand(world, x, y, z, opt.height, doors)));
+    return v;
+  };
   // Start: ggf. eine Zelle tiefer/höher beginnen
   let y0 = sy;
-  if (!canStand(world, sx, y0, sz, opt.height, doors)) {
-    if (canStand(world, sx, y0 - 1, sz, opt.height, doors)) y0--;
-    else if (canStand(world, sx, y0 + 1, sz, opt.height, doors)) y0++;
+  if (!stand(sx, y0, sz)) {
+    if (stand(sx, y0 - 1, sz)) y0--;
+    else if (stand(sx, y0 + 1, sz)) y0++;
   }
   const start: Node = { x: sx, y: y0, z: sz, g: 0, f: h(sx, y0, sz), parent: null, closed: false };
   const nodes = new Map<number, Node>([[key(sx, y0, sz), start]]);
@@ -133,11 +144,11 @@ export function findPath(world: World, sx: number, sy: number, sz: number, tx: n
       const diagonal = dx !== 0 && dz !== 0;
       let ny = c.y;
       let cost = diagonal ? 1.414 : 1;
-      if (canStand(world, nx, ny, nz, opt.height, doors)) {
+      if (stand(nx, ny, nz)) {
         // Diagonal nur, wenn beide Ecken frei sind
-        if (diagonal && (!canStand(world, c.x + dx, ny, c.z, opt.height, doors) || !canStand(world, c.x, ny, c.z + dz, opt.height, doors))) continue;
+        if (diagonal && (!stand(c.x + dx, ny, c.z) || !stand(c.x, ny, c.z + dz))) continue;
       } else if (diagonal) continue;
-      else if (headroom && canStand(world, nx, ny + 1, nz, opt.height, doors)) {
+      else if (headroom && stand(nx, ny + 1, nz)) {
         ny++;
         cost = 1.6;
       } else {
@@ -147,7 +158,7 @@ export function findPath(world: World, sx: number, sy: number, sz: number, tx: n
         if (!free) continue;
         let found = false;
         for (let d = 1; d <= opt.maxDrop; d++) {
-          if (canStand(world, nx, ny - d, nz, opt.height, doors)) {
+          if (stand(nx, ny - d, nz)) {
             ny -= d;
             cost = 1 + d * 0.5;
             found = true;
@@ -167,6 +178,7 @@ export function findPath(world: World, sx: number, sy: number, sz: number, tx: n
       push(n);
     }
   }
+  pathWork.nodes = expanded;
   if (best === start) return null;
   const path: PathNode[] = [];
   for (let n: Node | null = best; n && n !== start; n = n.parent) path.push([n.x, n.y, n.z]);

@@ -56,7 +56,7 @@ import {
   VILLAGE_STONE,
   WHEAT,
 } from './blocks';
-import { APPLE, BERRIES, BOOK, CARROT, COAL, FLINT, getItem, LUMIT, PUMPKIN_SEEDS, RUNE_CRYSTAL, SHEARS, STAR_SHARD, STICK, WHEAT_ITEM, WHEAT_SEEDS } from './items';
+import { APPLE, BERRIES, BOOK, CARROT, COAL, CRYSTAL_SHARD, FLINT, getItem, GLOW_BERRY, LUMIT, PUMPKIN_SEEDS, RUNE_CRYSTAL, SHEARS, STAR_SHARD, STICK, WHEAT_ITEM, WHEAT_SEEDS } from './items';
 import type { ItemStack } from '../sim/inventory';
 
 /** Laubart → Setzling (Index in SAPLINGS). */
@@ -149,6 +149,10 @@ export function blockDrops(blockId: number, toolItem: number | null, rand: () =>
       return def.state >= 4 ? [] : one(def.item);
     case 'farmland':
       return one(DIRT);
+    case 'druse':
+      return one(CRYSTAL_SHARD, lucky(range(1, 3)));
+    case 'ranke':
+      return [...(shears ? one(def.base) : []), ...(def.state >= 2 ? one(GLOW_BERRY) : [])];
     case 'stoesserkopf':
       return [];
     case 'topf':

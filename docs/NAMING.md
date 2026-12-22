@@ -129,6 +129,20 @@ der Kampf dreht sich um Licht, das die Spieler entzünden und die Motte wieder f
 | Dorfglocke, Wimpelkette, Lageskizze | Dorfschmuck und Kartenhilfe |
 | Tagesaufgabe | gemeinsame Welt des Tages mit drei Aufgaben |
 
+## Im Spiel (Version 0.6)
+
+| ID / Name | Entwurf |
+|---|---|
+| Moosgrotte, Kristallgrotte, Tropfsteinhöhle | Höhlenlandschaften, eigene Verteilung und Farben (`gen/caves.ts`) |
+| `lauscher` / Lauscher | gebeugtes Wesen mit riesigen Ohren und ohne Augen, läuft zum letzten Geräusch |
+| `kristallkrabbe` / Kristallkrabbe | dunkler Panzer mit Kristallen, wehrt sich |
+| `grottling` / Grottling | bleicher Höhlenmolch mit Federkiemen und Leuchtpunkten, dankt für Leuchtbeeren |
+| Hängeranke, Leuchtbeeren, Grottenmoos, Grottenblatt | Pflanzen der Moosgrotte |
+| Kristalle, Drusen, Kristallsplitter, Glitzerfels | Kristallgrotte in Violett, Türkis und Rosa |
+| Tropfstein, Tropfsteinzapfen | Zapfen stürzen bei Lärm herab |
+| Horchstein, Lauscherfell, Grubenhelm | Geräuschmelder für das Glimmwerk, Beute, Helm mit Lampe |
+| Versunkene Werkstatt (Alter Schornstein) | vier Räume, drei Rätsel (`gen/workshop.ts`), Zahnradziegel und Kupferplatten |
+
 Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –
 keine Gegenstücke, die nur umbenannt sind.
 

@@ -126,7 +126,7 @@ export class MobRenderer {
       this.base.setPosition(v.x, v.y + (v.dying > 0 ? def.width * 0.3 * v.dying : 0), v.z);
       entityLight(world, v.x, v.y + def.height * 0.6 * scale, v.z, env, this.light);
       // Quallen leuchten selbst, silberne Schuppen fangen auch in der Tiefe noch Licht
-      const own = v.next[1] === MobType.Glimmqualle || v.next[1] === MobType.Glutfalter ? 0.95 : v.next[1] === MobType.Fahlmotte ? 0.7 : v.next[1] === MobType.Fahlfalter ? 0.55 : v.next[1] === MobType.Silberling ? 0.45 : 0;
+      const own = v.next[1] === MobType.Glimmqualle || v.next[1] === MobType.Glutfalter ? 0.95 : v.next[1] === MobType.Fahlmotte ? 0.7 : v.next[1] === MobType.Fahlfalter ? 0.55 : v.next[1] === MobType.Silberling ? 0.45 : v.next[1] === MobType.Grottling ? 0.6 : v.next[1] === MobType.Kristallkrabbe ? 0.4 : 0;
       if (own) for (let i = 0; i < 3; i++) this.light[i] = Math.max(this.light[i], own);
       if (flags & MobFlag.Fire) {
         this.light[0] = Math.max(this.light[0], 1);

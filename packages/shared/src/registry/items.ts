@@ -353,6 +353,11 @@ export const STAR_SHARD = mat('sternsplitter', 'Sternsplitter');
 export const MOTH_DUST = mat('fahlstaub', 'Fahlstaub');
 export const CART = mat('lore', 'Lore', { maxStack: 1, cart: true });
 export const SKETCH = mat('lageskizze', 'Lageskizze', { maxStack: 16, sketch: true });
+export const GLOW_BERRY = food('leuchtbeere', 'Leuchtbeeren', 2, 1);
+export const CRYSTAL_SHARD = mat('kristallsplitter', 'Kristallsplitter');
+export const LISTENER_FUR = mat('lauscherfell', 'Lauscherfell');
+/** Getragen erhellt er die Dunkelheit. */
+export const MINER_HELMET = item('grubenhelm', 'Grubenhelm', 'armor', 'grubenhelm', { armor: { slot: 0, points: 2, durability: 260 } });
 
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [
@@ -368,6 +373,7 @@ export function repairMaterial(id: number): number | null {
   if (!def) return null;
   if (id === BOW || id === FISHING_ROD) return THREAD;
   if (id === SHEARS || id === FIRE_STEEL || id === SHIELD) return IRON_INGOT;
+  if (id === MINER_HELMET) return COPPER_INGOT;
   if (def.tool) return [OAK_PLANKS, 18, IRON_INGOT, LUMIT][def.tool.tier];
   if (def.armor) return def.key.includes('leder') ? LEATHER : def.key.includes('kupfer') ? COPPER_INGOT : def.key.includes('eisen') ? IRON_INGOT : LUMIT;
   return null;

@@ -1,4 +1,6 @@
 /** Verwaltet alle Kreaturen einer Welt: Spawnen, Ticken, Schaden, Zucht, Speichern. */
+import { CaveZone } from '../gen/caves';
+import { startleListener } from './listener';
 import { FLUID_KIND, GRASS, IRON_BLOCK, IS_OPAQUE, OAK_PLANKS, SNOWY_GRASS } from '../registry/blocks';
 import { Rune, runeLevel } from '../sim/runes';
 import { EGG, getItem } from '../registry/items';
@@ -29,6 +31,12 @@ const CAVE_WEIGHTS: [MobType, number][] = [
   [MobType.Dornling, 12],
 ];
 /** An der Oberfläche mischen sich in Wüste und Sumpf eigene Gegner darunter. */
+/** In den Höhlenlandschaften lauern vor allem Lauscher. */
+const ZONE_WEIGHTS: Partial<Record<CaveZone, [MobType, number][]>> = {
+  [CaveZone.Moosgrotte]: [[MobType.Lauscher, 14], ...CAVE_WEIGHTS],
+  [CaveZone.Kristallgrotte]: [[MobType.Lauscher, 45], ...CAVE_WEIGHTS.map(([t, w]): [MobType, number] => [t, w * 0.6])],
+  [CaveZone.Tropfsteinhoehle]: [[MobType.Lauscher, 60], ...CAVE_WEIGHTS.map(([t, w]): [MobType, number] => [t, w * 0.6])],
+};
 const BIOME_WEIGHTS: Partial<Record<number, [MobType, number][]>> = {
   [Biome.Desert]: [[MobType.Sandlaeufer, 60], ...SURFACE_WEIGHTS.map(([t, w]): [MobType, number] => [t, w * 0.5])],
   [Biome.Swamp]: [[MobType.Schlickling, 60], ...SURFACE_WEIGHTS.map(([t, w]): [MobType, number] => [t, w * 0.6])],
@@ -84,6 +92,7 @@ export class MobManager {
       this.spawnAnimals();
       spawnWater(sim, Math.min(12, this.animalCap + 2));
       spawnMoths(sim);
+      this.spawnCaveLife();
     }
     const day = !sim.isNight() && sim.weather === 0;
     for (const m of [...this.list.values()]) {
@@ -266,13 +275,15 @@ export class MobManager {
     }
     if (m.def.brain === 'tier') {
       if (m.def.attack > 0 && by && !m.baby) {
-        m.angry = 200;
+        m.angry = 100;
         m.target = by.id;
       } else m.panic = 100;
       m.path = null;
     } else if (m.def.brain === 'siedler') m.panic = 160;
     else if (isSwimmer(m.def.brain) || m.def.brain === 'begleiter' || isFlyer(m.def.brain)) m.panic = 80;
-    else if (by && by.mode !== 'creative') {
+    else if (m.def.brain === 'lauscher') {
+      if (by && by.mode !== 'creative') startleListener(sim, m, by.x, by.y, by.z);
+    } else if (by && by.mode !== 'creative') {
       m.target = by.id;
       m.lostSight = 0;
       m.angry = 400;
@@ -301,6 +312,7 @@ export class MobManager {
       sim.goal(killer, 'kampf');
     }
     if (m.def.type === MobType.Sporling) sim.goal(killer, 'sporling');
+    if (m.def.type === MobType.Lauscher) sim.goal(killer, 'lauscher');
     if (m.def.type === MobType.Steinhueter) sim.goal(killer, 'hueter');
   }
 
@@ -495,8 +507,9 @@ export class MobManager {
         for (let k = 0; k < 12 && y > 4 && !IS_OPAQUE[sim.world.getBlock(x, y - 1, z)]; k++) y--;
       }
       if (!this.darkEnough(x, y, z, 2) || !this.farFromPlayers(x, y, z, 24) || sim.rim.guarded(x, y, z)) continue;
-      const local = cave ? null : BIOME_WEIGHTS[sim.biomeAt(x, z) ?? -1];
-      const t = pick(cave ? CAVE_WEIGHTS : (local ?? SURFACE_WEIGHTS), sim.random());
+      const zone = cave ? sim.caveZone(x, y, z) : CaveZone.Keine;
+      const local = cave ? ZONE_WEIGHTS[zone] : BIOME_WEIGHTS[sim.biomeAt(x, z) ?? -1];
+      const t = pick(local ?? (cave ? CAVE_WEIGHTS : SURFACE_WEIGHTS), sim.random());
       const n = 1 + (sim.random() < 0.4 ? sim.rand(sim.rules.difficulty + 1) : 0);
       for (let i = 0; i < n; i++) {
         const sx = x + (i ? sim.rand(7) - 3 : 0);
@@ -533,6 +546,37 @@ export class MobManager {
         const sy = this.surface(sx, sz) + 1;
         if (Math.abs(sy - y) > 2 || !canStand(sim.world, sx, sy, sz, 2) || sim.world.getBlock(sx, sy - 1, sz) !== ground) continue;
         this.add(t, sx + 0.5, sy, sz + 0.5, { variant: t === MobType.Wollbock ? wool : 0, age: sim.random() < 0.1 ? -BABY_TICKS : 0 });
+      }
+    }
+  }
+
+  /** Grottlinge in Höhlenteichen, Kristallkrabben zwischen den Kristallen. */
+  private spawnCaveLife(): void {
+    const { sim } = this;
+    if (sim.tickCount % 50 !== 0) return;
+    for (const p of sim.players.values()) {
+      if (!sim.caveZone(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) continue;
+      let olms = 0;
+      let crabs = 0;
+      for (const m of this.list.values()) {
+        if (Math.abs(m.x - p.x) > 48 || Math.abs(m.z - p.z) > 48) continue;
+        if (m.def.type === MobType.Grottling) olms++;
+        else if (m.def.type === MobType.Kristallkrabbe) crabs++;
+      }
+      for (let k = 0; k < 12; k++) {
+        const x = Math.floor(p.x) + sim.rand(41) - 20;
+        const z = Math.floor(p.z) + sim.rand(41) - 20;
+        let y = Math.floor(p.y) + sim.rand(17) - 8;
+        for (let d = 0; d < 6 && y > 2 && sim.world.getBlock(x, y - 1, z) === 0; d++) y--;
+        const zone = sim.caveZone(x, y, z);
+        const w = sim.world;
+        if (olms < 6 && zone && FLUID_KIND[w.getBlock(x, y - 1, z)] === 1 && w.getBlock(x, y, z) === 0) {
+          this.add(MobType.Grottling, x + 0.5, y - 0.6, z + 0.5);
+          olms++;
+        } else if (crabs < 4 && zone === CaveZone.Kristallgrotte && canStand(w, x, y, z, 1) && IS_OPAQUE[w.getBlock(x, y - 1, z)] && this.farFromPlayers(x, y, z, 8)) {
+          this.add(MobType.Kristallkrabbe, x + 0.5, y, z + 0.5, { variant: sim.rand(3) });
+          crabs++;
+        }
       }
     }
   }

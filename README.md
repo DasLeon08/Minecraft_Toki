@@ -6,7 +6,14 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 > Arbeitstitel. Alle Namen, Texturen, Sounds und der Code sind eigenständig
 > (siehe [docs/LEGAL.md](docs/LEGAL.md) und [docs/NAMING.md](docs/NAMING.md)).
 
-## Stand: Version 0.5
+## Stand: Version 0.6
+
+**Neu in 0.6: Unter der Erde** (Landschaft und Werkstatt nur in neuen Welten)
+- *Höhlenlandschaften*: Moosgrotten mit Teichen, Hängeranken und Leuchtbeeren, Kristallgrotten in drei Farben, Tropfsteinhöhlen, in denen Lärm lose Zapfen herabstürzen lässt
+- *Versunkene Werkstatt*: Unter einem alten Schornstein liegen drei Rätsel aus echtem Glimmwerk und eine Schatzkammer
+- *Lauscher*: blind, jagt nach Geräuschen. Wer schleicht, kommt vorbei
+- *Kristallkrabbe* und *Grottling*, dazu Horchstein (gibt bei Geräuschen ein Signal) und Grubenhelm (Nachtsicht)
+- Verlassene Stollen haben alte Schienen
 
 **Neu in 0.5: Dörfer und Gleise** (auch in alten Welten)
 - *Aufträge*: Jeder Siedler hat täglich einen Auftrag (etwas bringen, Kreaturen besiegen, einen Ort finden). Lohn sind Münzen, Erfahrung und Ansehen; mit dem Ansehen werden die Angebote besser

@@ -3,6 +3,7 @@
  * identisch auf dem Server. Hier liegen Spieler, Tick-Reihenfolge und Blockänderungen;
  * die einzelnen Bereiche stehen in eigenen Dateien (Fenster, Items, Kreaturen, Flüssigkeiten …).
  */
+import { CaveZone } from '../gen/caves';
 import { TICKS_PER_SECOND, WORLD_HEIGHT } from '../constants';
 import type { ItemEntity, ItemEntitySnapshot } from '../entity/ItemEntity';
 import type { Biome } from '../gen/biomes';
@@ -20,7 +21,6 @@ import {
   defs,
   EMBER_GLASS,
   FARMLAND,
-
   GRAVITY,
   GUARD_STONE,
   isLava,
@@ -34,8 +34,10 @@ import {
   STONE,
   VILLAGE_STONE,
   WOOL,
+  CAVE_MOSS,
+  CONES,
 } from '../registry/blocks';
-import { ARROW, BOTTLE, getItem, isValidItem, maxStack, MILK_BUCKET, SHEARS, XP_ORB } from '../registry/items';
+import { ARROW, BOTTLE, getItem, isValidItem, maxStack, MILK_BUCKET, SHEARS, XP_ORB, GLOW_BERRY, MINER_HELMET } from '../registry/items';
 import { blockDrops } from '../registry/mining';
 import { hashInts, Rng } from '../util/hash';
 import { columnIndex } from '../world/coords';
@@ -51,7 +53,7 @@ import { tickFurnaces } from './furnaces';
 import { Glimmwerk } from './glimm';
 import { addToSlots, type ItemStack } from './inventory';
 import { ItemManager, type SavedItemEntity } from './items';
-import { fillLoot } from './loot';
+import { fillLoot, lootTheme } from './loot';
 import { ObjectManager } from './objects';
 import { canStay, needsSupport, stateOf } from './placement';
 import { PlayerState, type DamageCause, type GameMode } from './PlayerState';
@@ -114,7 +116,21 @@ const DEATH_MESSAGES: Record<DamageCause, string> = {
   lava: 'Du bist in der Lava verglüht.',
   cactus: 'Du bist dem Kaktus zu nahe gekommen.',
   spores: 'Die Sporen waren zu stark.',
+  cone: 'Ein Tropfsteinzapfen hat dich getroffen.',
 };
+
+/** Ein Geräusch: Ort, Hörweite, Verursacher (Spielernummer oder 0). */
+export interface Noise {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  by: number;
+  tick: number;
+}
+
+/** Wie weit man diese Klänge hört. */
+const LOUDNESS: Partial<Record<SoundName, number>> = { break: 14, place: 10, door: 12, open: 8, explosion: 48, bell: 48, piston: 10, note: 16, anvil: 20, stomp: 24, arrowHit: 10, bow: 8, roll: 12, burst: 40 };
 
 export interface PushInfo {
   /** Position der Quelle (für Richtung und Kamera-Wackeln). */
@@ -161,6 +177,8 @@ export class Sim {
   readonly vehicles: Vehicles;
   readonly rails: Rails;
   readonly orders: Orders;
+  /** Geräusche der letzten Sekunden (Lauscher, Horchsteine). */
+  readonly noises: Noise[] = [];
   readonly itemManager: ItemManager;
   /** Weltspawn (wird vom Spiel gesetzt). */
   spawn = { x: 0.5, y: 80, z: 0.5 };
@@ -248,7 +266,45 @@ export class Sim {
 
   /** `pitch` = Tonhöhe (Klangstein) bzw. an/aus (Schalter, Stösser). */
   sound(name: SoundName, x: number, y: number, z: number, block?: number, pitch?: number): void {
+    const loud = LOUDNESS[name];
+    if (loud) this.noise(x, y, z, loud);
     this.emit(pitch === undefined ? { t: 'sound', name, x, y, z, block } : { t: 'sound', name, x, y, z, block, pitch });
+  }
+
+  /** Etwas ist zu hören: weckt Lauscher und Horchsteine, laute Geräusche lösen Zapfen von der Decke. */
+  noise(x: number, y: number, z: number, radius: number, by = 0): void {
+    if (this.noises.length >= 48) this.noises.shift();
+    // Ohne Angabe gilt, wer am nächsten steht, als Verursacher
+    if (!by) for (const p of this.players.values()) if (Math.hypot(p.x - x, p.y - y, p.z - z) < 7) by = p.id;
+    this.noises.push({ x, y, z, radius, by, tick: this.tickCount + 1 });
+    this.glimm.hear(x, y, z, radius);
+    if (radius >= 14) this.shakeCones(Math.floor(x), Math.floor(y), Math.floor(z), radius >= 40 ? 0.8 : 0.22);
+  }
+
+  private shaking = false;
+
+  /** Lose Zapfen im Umkreis fallen herab. */
+  private shakeCones(x: number, y: number, z: number, chance: number): void {
+    if (this.shaking) return;
+    this.shaking = true;
+    for (let dy = 0; dy <= 9; dy++)
+      for (let dz = -4; dz <= 4; dz++)
+        for (let dx = -4; dx <= 4; dx++) if (this.get(x + dx, y + dy, z + dz) === CONES[0] && this.random() < chance) this.dropCone(x + dx, y + dy, z + dz);
+    this.shaking = false;
+  }
+
+  /** Löst einen hängenden Zapfen (und alles, was an ihm hängt); er stürzt herab. */
+  private dropCone(x: number, y: number, z: number): void {
+    const id = this.get(x, y, z);
+    if (id <= 0 || defs[id].kind !== 'zapfen') return;
+    this.setBlock(x, y, z, AIR);
+    this.objects.falling(x, y, z, id);
+  }
+
+  /** Höhlenlandschaft an einer Stelle (alte Welten: keine). */
+  caveZone(x: number, y: number, z: number): CaveZone {
+    const g = this.generator;
+    return g?.caves && !inRim(x) ? g.caves.zoneAt(x, y, z, g.sample(x, z).height) : CaveZone.Keine;
   }
 
   mobSound(name: SoundName, m: Mob): void {
@@ -542,8 +598,14 @@ export class Sim {
     if (m.landedFrom > safe && !m.inWater) {
       // Heuballen federn den Sturz ab
       const below = this.world.getBlock(Math.floor(p.x), Math.floor(p.y - 0.3), Math.floor(p.z));
-      const soft = defs[below]?.key === 'bc:strohballen' ? 0.2 : defs[below]?.kind === 'bed' ? 0.5 : 1;
+      const soft = defs[below]?.key === 'bc:strohballen' ? 0.2 : defs[below]?.kind === 'bed' ? 0.5 : below === CAVE_MOSS ? 0.4 : defs[below]?.kind === 'zapfen' ? 2 : 1;
       if (this.hurtPlayer(p, Math.ceil((m.landedFrom - safe) * soft), 'fall')) this.particles('land', p.x, p.y + 0.05, p.z, 10, below);
+    }
+    // Schritte sind zu hören, Schleichen nicht; rennen und landen ist lauter
+    if (m.landedFrom > 1.4) this.noise(p.x, p.y, p.z, 16, p.id);
+    else if (p.onGround && !p.sneaking && dist > 0.06 && dist < 2 && this.tickCount - p.lastStep >= 6) {
+      p.lastStep = this.tickCount;
+      this.noise(p.x, p.y, p.z, m.sprinting ? 13 : 9, p.id);
     }
     // Hohe Sprünge zertrampeln Ackerboden
     if (m.landedFrom > 1.1) {
@@ -675,6 +737,16 @@ export class Sim {
       p.dirty = true;
       this.sound('bucket', m.x, m.y + 0.8, m.z, 13);
       this.goal(p, 'melken');
+      return;
+    }
+    if (m.def.type === MobType.Grottling && held === GLOW_BERRY) {
+      // Der Grottling dankt für die Beere: Unter Wasser geht einem eine Weile die Luft nicht aus
+      p.consumeHeld();
+      p.addEffect(Effect.Wasseratmung, 1, 1800);
+      p.dirty = true;
+      this.particles('heart', m.x, m.y + 0.5, m.z, 4);
+      this.sound('eat', m.x, m.y, m.z);
+      this.goal(p, 'grottling');
       return;
     }
     if (m.def.type === MobType.Glutfalter && held === BOTTLE) {
@@ -916,7 +988,7 @@ export class Sim {
     let be = col.blockEntities.get(key);
     if (!be || be.type !== type) {
       be = createBlockEntity(type);
-      if (blockId === LOOT_CHEST) fillLoot(be.container, this.seed, x, y, z, inRim(x) ? 'rand' : this.generator?.landmarks?.at(x, z)?.kind);
+      if (blockId === LOOT_CHEST) fillLoot(be.container, this.seed, x, y, z, lootTheme(this.generator, x, y, z));
       col.blockEntities.set(key, be);
       col.modified = true;
     }
@@ -999,6 +1071,10 @@ export class Sim {
   private checkSupport(x: number, y: number, z: number): void {
     const id = this.get(x, y, z);
     if (id <= 0 || !needsSupport(id) || canStay(this.get, x, y, z, id)) return;
+    if (defs[id].kind === 'zapfen' && defs[id].state < 3) {
+      this.dropCone(x, y, z);
+      return;
+    }
     this.breakNaturally(x, y, z, id);
   }
 
@@ -1111,6 +1187,8 @@ export class Sim {
 
   private tickStructures(): void {
     if (this.tickCount % 20 !== 0) return;
+    for (const p of this.players.values()) if (!p.dead && p.y < 30 && !p.goals.has('werkstatt') && this.generator?.landmarks?.workshopRoom(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)) === 'schatz') this.goal(p, 'werkstatt');
+    for (const p of this.players.values()) if (!p.dead && !p.goals.has('grotte') && p.y < 62 && this.caveZone(Math.floor(p.x), Math.floor(p.y + 1), Math.floor(p.z)) && !(this.world.getLight(Math.floor(p.x), Math.floor(p.y + 1), Math.floor(p.z)) >> 4)) this.goal(p, 'grotte');
     const near = (x: number, y: number, z: number, r: number): PlayerState | null => {
       for (const p of this.players.values()) if (!p.dead && Math.hypot(p.x - x, p.y - y, p.z - z) < r) return p;
       return null;
@@ -1262,6 +1340,7 @@ export class Sim {
     this.builder.tick();
     this.rim.tick();
     this.orders.tick();
+    while (this.noises.length && this.tickCount - this.noises[0].tick > 40) this.noises.shift();
     this.tickStructures();
     this.tickSleep();
     for (const p of this.players.values()) this.tickPlayer(p);
@@ -1290,6 +1369,7 @@ export class Sim {
       if (this.tickCount % 10 === 0 && this.touchesCactus(AABB.fromFeet(p.x, p.y, p.z, 0.3, 1.8))) this.hurtPlayer(p, 1, 'cactus');
       if (p.sleeping && this.tickCount % 20 === 0 && this.mobs.find({ x: p.x, y: p.y, z: p.z }, 4, (m) => m.def.hostile)) this.wake(p);
     }
+    if (this.tickCount % 40 === 0 && p.inventory.armor.slots[0]?.id === MINER_HELMET && (p.effects.get(Effect.Nachtsicht)?.ticks ?? 0) < 400) p.addEffect(Effect.Nachtsicht, 1, 400);
     const before = p.health;
     p.tickSurvival();
     if (p.health < before) this.emit({ t: 'hurt', yaw: p.yaw }, p.id);

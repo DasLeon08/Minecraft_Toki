@@ -8,6 +8,15 @@ exports[`Weltgenerierung > Golden Hash (Generator 3) bleibt stabil – jede Änd
 ]
 `;
 
+exports[`Weltgenerierung > Golden Hash (Generator 4) bleibt stabil 1`] = `
+[
+  1705410512,
+  3869914666,
+  228464805,
+  589225986,
+]
+`;
+
 exports[`Weltgenerierung > Golden Hash bleibt stabil (Änderung = bewusste Formatänderung) 1`] = `
 [
   4197659578,

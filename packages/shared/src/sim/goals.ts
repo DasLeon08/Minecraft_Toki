@@ -49,5 +49,9 @@ export const GOALS: readonly GoalDef[] = [
   { id: 'auftrag', name: 'Auf dich ist Verlass', info: 'Erledige einen Auftrag für einen Siedler.', icon: 'lageskizze', needs: 'dorf', toki: false },
   { id: 'ehrengast', name: 'Ehrengast', info: 'Erreiche in einem Dorf das höchste Ansehen.', icon: 'dorfglocke', needs: 'auftrag', toki: false },
   { id: 'lore', name: 'Freie Fahrt', info: 'Fahre in einer Lore 60 Blöcke weit.', icon: 'lore', needs: 'eisen', toki: false },
+  { id: 'grotte', name: 'Eine andere Welt', info: 'Finde eine Moosgrotte, Kristallgrotte oder Tropfsteinhöhle.', icon: 'grottenmoos', needs: 'stein', toki: false },
+  { id: 'grottling', name: 'Höhlenfreund', info: 'Füttere einen Grottling mit Leuchtbeeren.', icon: 'leuchtbeere', needs: 'grotte', toki: false },
+  { id: 'lauscher', name: 'Auf leisen Sohlen', info: 'Besiege einen Lauscher.', icon: 'lauscherfell', needs: 'grotte', toki: false },
+  { id: 'werkstatt', name: 'Alte Meister', info: 'Löse alle Rätsel der Versunkenen Werkstatt und erreiche die Schatzkammer.', icon: 'grubenhelm', needs: 'glimm', toki: false },
   { id: 'lumitruestung', name: 'Meisterschmied', info: 'Trage eine volle Lumitrüstung.', icon: 'lumit_brustpanzer', needs: 'ruestung' },
 ];

@@ -257,6 +257,43 @@ const MODELS: Partial<Record<MobType, Limb[]>> = {
     { size: [1.8, 1.4, 13], pivot: [-7, 10.6, 0], at: [0, 0, 0], side: s('lore_rand') },
     ...[[4.2, 4.4], [4.2, -4.4], [-4.2, 4.4], [-4.2, -4.4]].map(([x, z]): Limb => ({ size: [1.4, 3.6, 3.6], pivot: [x, 1.8, z], at: [0, 0, 0], side: s('lore_rad'), rot: (p) => [-p.walk, 0, 0] })),
   ],
+  [MobType.Grottling]: [
+    { size: [4, 3, 8], pivot: [0, 2, 0], at: [0, 0, 0.6], side: s('grottling') },
+    { size: [5, 3.2, 4], pivot: [0, 2.2, -3.4], at: [0, 0, -2], side: s('grottling'), front: s('grottling_kopf'), rot: (p) => [0, Math.sin(p.time * 3) * 0.12, 0] },
+    // Federkiemen fächeln
+    ...[1, -1].flatMap((k): Limb[] => [
+      { size: [3.4, 3, 0.8], pivot: [2.4 * k, 3, -3.6], at: [1.4 * k, 0.6, 0], side: s('grottling_kieme'), rot: (p) => [0, k * (0.5 + Math.sin(p.time * 4) * 0.2), k * 0.4] },
+      { size: [1, 2, 1], pivot: [2 * k, 1.2, 2.6], at: [0.6 * k, -0.6, 0], side: s('grottling'), rot: (p) => [Math.sin(p.walk + k) * 0.6, 0, k * 0.5] },
+    ]),
+    { size: [1.4, 2.6, 6], pivot: [0, 2, 4.4], at: [0, 0, 2.6], side: s('grottling'), rot: (p) => [0, Math.sin(p.time * 7) * 0.5 * (0.4 + p.swing), 0] },
+  ],
+  [MobType.Kristallkrabbe]: [
+    { size: [14, 6, 11], pivot: [0, 6, 0], at: [0, 0, 0], side: s('krabbe'), front: s('krabbe_gesicht') },
+    { size: [10, 2, 8], pivot: [0, 9.6, 0.6], at: [0, 0, 0], side: s('krabbe') },
+    ...[0, 1, 2].flatMap((c): Limb[] => [
+      { size: [2.6, 6.5, 2.6], pivot: [-1, 10, 1], at: [0, 3, 0], side: s(`krabbe_kristall${c}`), rot: () => [0.15, 0.4, 0.12], show: (p) => p.variant % 3 === c },
+      { size: [2, 4.6, 2], pivot: [3, 10, 2], at: [0, 2, 0], side: s(`krabbe_kristall${c}`), rot: () => [0.3, 0, -0.4], show: (p) => p.variant % 3 === c },
+      { size: [1.8, 3.8, 1.8], pivot: [-4, 10, -1], at: [0, 1.6, 0], side: s(`krabbe_kristall${c}`), rot: () => [-0.2, 0, 0.5], show: (p) => p.variant % 3 === c },
+    ]),
+    ...[1, -1].flatMap((k): Limb[] => [
+      { size: [3.4, 3, 6], pivot: [8 * k, 6, -4], at: [0, 0, -3.4], side: s('krabbe_schere'), rot: (p) => [-0.2 - p.attack * 0.6, k * -0.35 + Math.sin(p.time * 1.6 + k) * 0.08, 0] },
+      { size: [2.2, 1.2, 4], pivot: [8 * k, 8.2, -5], at: [0, 0, -3.6], side: s('krabbe_schere'), rot: (p) => [0.15 + Math.abs(Math.sin(p.time * 2.2 + k)) * 0.25, k * -0.35, 0] },
+      ...[-3, 0.4, 3.8].map((z, i): Limb => ({ size: [6, 1.6, 1.6], pivot: [6.6 * k, 5, z], at: [2.8 * k, 0, 0], side: s('krabbe_schere'), rot: (p) => [0, Math.sin(p.walk * 1.4 + i * 2 + (k > 0 ? 0 : Math.PI)) * 0.35 * p.swing, k * -0.75] })),
+    ]),
+  ],
+  [MobType.Lauscher]: [
+    // Gebeugter Rumpf, Kopf mit riesigen Ohren, lange Arme
+    { size: [9, 11, 7], pivot: [0, 14, 1], at: [0, 4, 0], side: s('lauscher'), rot: () => [-0.28, 0, 0] },
+    { size: [7, 5, 6], pivot: [0, 12, 1], at: [0, 0, 0], side: s('lauscher') },
+    head([0, 23, -2], [0, 2.5, -1.5], [7, 6, 7], 'lauscher', 'lauscher_gesicht'),
+    ...[1, -1].flatMap((k): Limb[] => [
+      head([0, 23, -2], [6.2 * k, 7, -0.5], [6, 9, 1.2], 'lauscher_ohr', undefined, { rot: (p) => [headRot(p)[0], headRot(p)[1] + k * (0.25 - p.attack * 0.35), k * (-0.28 + Math.sin(p.time * 2.4 + k) * 0.06 + p.attack * 0.2)] }),
+      { size: [3, 13, 3], pivot: [5.8 * k, 20, -1], at: [0, -6, 0], side: s('lauscher'), rot: (p) => [0.35 + p.attack * 1.1 + Math.sin(p.walk + (k > 0 ? 0 : Math.PI)) * 0.5 * p.swing, 0, k * 0.08] },
+      { size: [3.6, 3, 4], pivot: [5.8 * k, 20, -1], at: [0, -13, -0.6], side: s('lauscher_pfote'), rot: (p) => [0.35 + p.attack * 1.1 + Math.sin(p.walk + (k > 0 ? 0 : Math.PI)) * 0.5 * p.swing, 0, k * 0.08] },
+    ]),
+    leg(2.6, 1, 11, [3.4, 11, 4], 'lauscher', 1),
+    leg(-2.6, 1, 11, [3.4, 11, 4], 'lauscher', -1),
+  ],
   [MobType.Silberling]: [
     { size: [3, 4.6, 7], pivot: [0, 2.8, 0], at: [0, 0, 0.6], side: s('silberling'), rot: (p) => [p.headPitch, 0, 0] },
     { size: [2.6, 4, 4], pivot: [0, 2.8, 0], at: [0, 0, -4.6], side: s('silberling_kopf'), front: s('silberling'), rot: (p) => [p.headPitch, 0, 0] },

@@ -53,12 +53,18 @@ describe('Weltgenerierung', () => {
     expect(hashes).toMatchSnapshot();
   });
 
+  it('Golden Hash (Generator 4) bleibt stabil', () => {
+    const gen = new TerrainGenerator(hashString('BENCH'), 4);
+    expect([[0, 0], [5, -3], [-12, 40], [100, 100]].map(([cx, cz]) => hashColumn(gen.generateColumn(cx, cz)))).toMatchSnapshot();
+  });
+
   it('alte Welten bekommen den alten Generator, neue den neuen', () => {
     expect(createGenerator(1, 2).version).toBe(2);
     expect(createGenerator(1, 3).version).toBe(3);
     expect(createGenerator(1, 3).landmarks).toBeUndefined();
-    expect(createGenerator(1).version).toBe(4);
-    expect([undefined, 1, 5, 2.5, '3', 2, 3, 4].map(knownGenerator)).toEqual([false, false, false, false, false, true, true, true]);
+    expect(createGenerator(1, 4).landmarks!.find('werkstatt', 0, 0)).toBeNull();
+    expect(createGenerator(1).version).toBe(5);
+    expect([undefined, 1, 6, 2.5, '3', 2, 3, 4, 5].map(knownGenerator)).toEqual([false, false, false, false, false, true, true, true, true]);
   });
 
   it('hat Urgestein am Boden und kein Wasser über dem Meeresspiegel', () => {

@@ -166,6 +166,28 @@ const PAINTERS: Record<string, Painter> = {
   lore_innen: (c) => c.fill((x, y) => ((x + y * 3) % 7 === 0 ? 0x4a4650 : 0x3a3842)),
   lore_rand: (c) => c.fill((x, y) => ((x + y) % 5 === 0 ? 0xe89a68 : 0xc8743e)),
   lore_rad: (c) => c.fill((x, y) => (Math.hypot((x % 4) - 1.5, (y % 4) - 1.5) < 1 ? 0xe0a44a : 0x2a2830)),
+  // Grottling: bleicher Höhlenmolch mit leuchtenden Rückenpunkten und Federkiemen
+  grottling: (c) => c.fill((x, y) => (y === 0 && x % 4 === 1 ? 0x8af0e0 : (x + y) % 6 === 0 ? 0xf6e4e0 : 0xe8cfcb)),
+  grottling_kopf: face(plain(0xe8cfcb), ['......', '.n..n.', '......', '.mmmm.'], { n: 0xc8a8a8, m: 0xb88888 }),
+  grottling_kieme: (c) => c.fill((x, y) => ((x + y) % 2 ? 0xff9ccc : 0xd86a9a)),
+  // Kristallkrabbe: dunkler Panzer, auf dem Kristalle wachsen
+  krabbe: (c, rng) => {
+    patches(c, rng, [0x3a3450, 0x48405f, 0x564d70], 4, 0.45);
+    for (let x = 0; x < S; x += 4) c.set(x, 0, 0x7a70a0);
+  },
+  krabbe_gesicht: face(hide([0x3a3450, 0x48405f]), ['..........', '.yk....ky.', '..........', '...mmmm...'], { y: 0xffe28a, k: 0x101018, m: 0x241f36 }),
+  krabbe_schere: (c) => c.fill((x, y) => (y % 5 === 0 ? 0x8a80b0 : (x + y) % 4 === 0 ? 0x6a6090 : 0x564d70)),
+  krabbe_kristall0: (c) => c.fill((x, y) => ((x + y * 2) % 6 < 2 ? 0xf0e4ff : (x + y) % 3 ? 0x9468e8 : 0xbc9cff)),
+  krabbe_kristall1: (c) => c.fill((x, y) => ((x + y * 2) % 6 < 2 ? 0xe0ffff : (x + y) % 3 ? 0x3cb8c4 : 0x7ce8e8)),
+  krabbe_kristall2: (c) => c.fill((x, y) => ((x + y * 2) % 6 < 2 ? 0xffe6f4 : (x + y) % 3 ? 0xdc6ca4 : 0xff9ccc)),
+  // Lauscher: nachtblaues Fell, riesige Ohren, keine Augen
+  lauscher: (c, rng) => {
+    patches(c, rng, [0x262c42, 0x323a54, 0x3e4866], 4, 0.55);
+    for (let i = 0; i < 12; i++) c.set(rng.int(0, 15), rng.int(0, 15), 0x55618a);
+  },
+  lauscher_gesicht: face(hide([0x262c42, 0x323a54]), ['........', '........', '..s..s..', '........', '...nn...', '.tktktk.', '.ktktkt.'], { s: 0x1c2032, n: 0x8a6a78, t: 0xf0ead8, k: 0x120c14 }),
+  lauscher_ohr: (c) => c.fill((x, y) => (x % 8 === 0 || x % 8 === 7 || y === 0 ? 0x323a54 : (x + y) % 3 === 0 ? 0xb87a90 : 0x9a6078)),
+  lauscher_pfote: (c) => c.fill((x, y) => (y % 12 > 9 ? 0xd8d0c0 : (x + y) % 5 === 0 ? 0x3e4866 : 0x2a3048)),
   // Silberling: Gesicht seitlich, Schuppen im Zickzack
   silberling: (c) => c.fill((x, y) => (y >= 3 ? 0xf2f6fa : (x + y) % 3 === 0 ? 0x8ea6c4 : y === 0 ? 0x5a769c : 0xbccfe2)),
   silberling_kopf: face((c) => c.fill((_x, y) => (y >= 3 ? 0xf2f6fa : y === 0 ? 0x5a769c : 0xa4bad4)), ['....', '.wk.', '.kk.', '....'], { w: 0xffffff, k: 0x141822 }),

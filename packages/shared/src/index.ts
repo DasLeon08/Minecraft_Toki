@@ -7,6 +7,8 @@ export * from './gen/tints';
 export * from './gen/terrain';
 export { StructurePlanner } from './gen/structures';
 export * from './gen/landmarks';
+export * from './gen/caves';
+export * from './gen/workshop';
 export * from './gen/rim';
 export type { WorldGenerator, ColumnSample } from './gen/generator';
 export * from './gen/trees';

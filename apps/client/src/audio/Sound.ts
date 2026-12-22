@@ -237,6 +237,16 @@ export class Sound {
       case MobType.Fahlmotte:
         this.burst('sand', 0.8, x, y, z, 0.4);
         return v(58, 'sawtooth', [420, 900], { noise: 0.5, wobble: 26, vol: 0.9, glide: 1.6 });
+      case MobType.Grottling:
+        return v(900, 'sine', [1200, 2600], { glide: 1.25, vol: 0.12 });
+      case MobType.Kristallkrabbe:
+        for (let i = 0; i < 3; i++) setTimeout(() => this.burst('glass', 0.18, x, y, z, 1.6 + Math.random() * 0.6), i * 70);
+        return;
+      case MobType.Lauscher:
+        // Schnüffeln: zwei kurze Atemstösse, dann ein tiefes Brummen
+        this.burst('sand', 0.3, x, y, z, 1.9);
+        setTimeout(() => this.burst('sand', 0.3, x, y, z, 2.2), 160);
+        return v(74, 'triangle', [160, 420], { glide: 0.8, vol: 0.3 });
       case MobType.Siedler:
         return v(MOBS[mob].pitch * 150, 'sawtooth', [600, 1000], { glide: 1.3, vol: 0.35 });
     }

@@ -65,4 +65,4 @@ export function isDry(biome: Biome): boolean {
 }
 
 /** Version der Weltgenerierung für neue Welten (wird in den Weltdaten gespeichert). */
-export const GENERATOR_VERSION = 4;
+export const GENERATOR_VERSION = 5;

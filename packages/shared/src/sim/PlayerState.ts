@@ -7,10 +7,10 @@ import { cleanOrders, orderView, type ActiveOrder, type OrderView } from './orde
 import { Rune, runeLevel } from './runes';
 
 export type GameMode = 'creative' | 'survival';
-export type DamageCause = 'fall' | 'drown' | 'starve' | 'void' | 'generic' | 'mob' | 'arrow' | 'explosion' | 'fire' | 'lava' | 'cactus' | 'spores';
+export type DamageCause = 'fall' | 'drown' | 'starve' | 'void' | 'generic' | 'mob' | 'arrow' | 'explosion' | 'fire' | 'lava' | 'cactus' | 'spores' | 'cone';
 
 /** Schaden, den Rüstung verringert. */
-const ARMORED = new Set<DamageCause>(['generic', 'mob', 'arrow', 'explosion', 'cactus', 'lava']);
+const ARMORED = new Set<DamageCause>(['generic', 'mob', 'arrow', 'explosion', 'cactus', 'lava', 'cone']);
 /** Schaden, der die kurze Unverwundbarkeit ignoriert. */
 const PIERCING = new Set<DamageCause>(['void', 'starve', 'drown', 'fire', 'spores']);
 
@@ -144,6 +144,7 @@ export class PlayerState {
   greeted = 0;
   /** Besiegte feindliche Kreaturen seit dem Laden (Tagesaufgabe). */
   kills = 0;
+  lastStep = -100;
   /** Punkte in diesem Leben: gesammelte Erfahrung und erreichte Ziele. */
   score = 0;
   /** Weltzeit, zu der dieses Leben begann, und volle Tage seither. */

@@ -162,7 +162,17 @@ export class ObjectManager {
     const box = new AABB(o.x - 0.49, o.y, o.z - 0.49, o.x + 0.49, o.y + 0.98, o.z + 0.49);
     const r = moveBox(sim.world, box, 0, o.vy, 0);
     o.y = r.box.minY;
+    const cone = defs[o.data]?.kind === 'zapfen';
+    if (cone) this.impale(o);
     if (!r.onGround && o.age < 600) return;
+    if (cone) {
+      // Zapfen zerspringen beim Aufprall
+      o.dead = true;
+      sim.sound('break', o.x, o.y, o.z, o.data);
+      sim.particles('break', o.x, o.y + 0.4, o.z, 14, o.data);
+      sim.spawnItem({ id: defs[o.data].item, count: 1 }, o.x, o.y + 0.2, o.z);
+      return;
+    }
     o.dead = true;
     const x = Math.floor(o.x);
     const y = Math.floor(o.y + 0.02);
@@ -172,6 +182,19 @@ export class ObjectManager {
       sim.sound('place', o.x, o.y, o.z, o.data);
       if (defs[o.data].kind === 'normal' && defs[o.data].key === 'bc:amboss') this.crush(o);
     } else sim.spawnItem({ id: defs[o.data].item, count: 1 }, o.x, o.y + 0.2, o.z);
+  }
+
+  /** Ein stürzender Zapfen trifft jeden darunter höchstens einmal. */
+  private impale(o: ObjectEntity): void {
+    if (o.vy > -0.2 || o.punch) return;
+    const dmg = Math.min(14, 2 - o.vy * 9);
+    for (const m of this.sim.mobs.list.values())
+      if (m.dying === 0 && Math.hypot(m.x - o.x, m.z - o.z) < 0.35 + m.halfWidth && o.y < m.y + m.height && o.y + 1 > m.y) {
+        this.sim.mobs.hurt(m, dmg, null);
+        o.punch = 1;
+      }
+    for (const p of this.sim.players.values())
+      if (!p.dead && Math.hypot(p.x - o.x, p.z - o.z) < 0.65 && o.y < p.y + 1.8 && o.y + 1 > p.y && this.sim.hurtPlayer(p, dmg, 'cone')) o.punch = 1;
   }
 
   /** Ein herabfallender Amboss verletzt, was darunter steht. */

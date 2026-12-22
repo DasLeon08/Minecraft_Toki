@@ -8,6 +8,7 @@ import { AIR, COCOON, GLOW_FERN, LOOT_CHEST, RIM_BRICK, RIM_STONE, SILVER_LEAVES
 import { hashInts, Rng } from '../util/hash';
 import { Biome } from './biomes';
 import type { ColumnSample, WorldGenerator } from './generator';
+import type { CaveLandscapes } from './caves';
 import type { LandmarkPlanner } from './landmarks';
 import { SimplexNoise } from './noise';
 import type { StructurePlanner } from './structures';
@@ -220,12 +221,14 @@ export class RimWorld implements WorldGenerator {
   readonly seed: number;
   readonly structures?: StructurePlanner;
   readonly landmarks?: LandmarkPlanner;
+  readonly caves?: CaveLandscapes;
 
   constructor(private readonly base: WorldGenerator) {
     this.version = base.version;
     this.seed = base.seed;
     this.structures = base.structures;
     this.landmarks = base.landmarks;
+    this.caves = base.caves;
     this.rim = new RimGenerator(base.seed);
   }
 

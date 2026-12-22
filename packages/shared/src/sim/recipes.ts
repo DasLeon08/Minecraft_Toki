@@ -114,6 +114,12 @@ import {
   WOOD_BUTTON,
   WOOD_PLATE,
   WOOL,
+  CRYSTALS,
+  CONES,
+  DRIPSTONE,
+  GEAR_BRICK,
+  COPPER_PLATES,
+  LISTEN_STONE,
 } from '../registry/blocks';
 import {
   APPLE,
@@ -178,6 +184,9 @@ import {
   TOOLS,
   WATER_BOTTLE,
   WHEAT_ITEM,
+  CRYSTAL_SHARD,
+  LISTENER_FUR,
+  MINER_HELMET,
 } from '../registry/items';
 import type { ItemStack, Slot } from './inventory';
 
@@ -362,6 +371,14 @@ shaped(['kgk', '|||', 'kgk'], { k: COPPER_INGOT, g: GLIMM_DUST[0], '|': STICK },
 shapeless([RAIL[0], STONE_PLATE[0], GLIMM_DUST[0]], SENSOR_RAIL[0]);
 shaped(['i i', 'pip', 'k k'], { i: IRON_INGOT, p: PLANKS, k: COPPER_INGOT }, CART);
 shaped(['ttt', 'rgb'], { t: THREAD, r: WOOL[3], g: WOOL[4], b: WOOL[6] }, PENNANTS[0], 6);
+
+// Unter der Erde
+for (const [i, dye] of [LAVENDER, STAR_FLOWER, EMBER_POPPY].entries()) shaped([' # ', '#d#', ' # '], { '#': CRYSTAL_SHARD, d: dye }, CRYSTALS[i]);
+shaped(['##', '##'], { '#': CONES[0] }, DRIPSTONE);
+shaped(['#k#', 'k#k', '#k#'], { '#': STONE_BRICKS, k: COPPER_INGOT }, GEAR_BRICK, 5);
+shaped(['kk', 'kk'], { k: COPPER_INGOT }, COPPER_PLATES, 4);
+shaped(['f f', 'gsg'], { f: LISTENER_FUR, g: GLIMM_DUST[0], s: POLISHED_DEEPSTONE }, LISTEN_STONE[0]);
+shaped(['kck', 'f f'], { k: COPPER_INGOT, c: LIGHT_CRYSTAL, f: LISTENER_FUR }, MINER_HELMET);
 
 // Einrichtung und Kräuterkunde
 CARPETS.forEach((id, i) => shaped(['##'], { '#': WOOL[i] }, id, 3));
