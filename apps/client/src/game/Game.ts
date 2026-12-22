@@ -717,7 +717,7 @@ export class Game {
       if (p && Math.hypot(p.x - x, p.z - z) > 40) found.push({ name, x: p.x, y: p.y, z: p.z });
     };
     const village = this.generator.structures?.findVillage(x, z, 2);
-    if (village) add(villageName(this.meta.seed, village.x, village.z), village);
+    if (village) add(`Dorf ${villageName(this.meta.seed, village.x, village.z)}`, village);
     const marks = this.generator.landmarks;
     if (marks) for (const kind of LANDMARK_KINDS) add(LANDMARK_NAMES[kind], marks.find(kind, x, z, 2, 40));
     return found;

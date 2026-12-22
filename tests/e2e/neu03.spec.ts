@@ -284,6 +284,6 @@ test('Sternenlinse trägt nachts Bauwerke in die Karte ein', async ({ page }) =>
   await rightClick(page);
   await page.waitForFunction(() => (window as any).__bc.waypoints().length > 0);
   const names: string[] = await page.evaluate(() => (window as any).__bc.waypoints().map((w: any) => w.name));
-  for (const n of names) expect(['Dorf', 'Schiffswrack', 'Waldhütte', 'Wüstenbrunnen', 'Sternwarte']).toContain(n);
+  for (const n of names) expect(n).toMatch(/^(Dorf [A-ZÄÖÜ][a-zäöü]+|Schiffswrack|Waldhütte|Wüstenbrunnen|Sternwarte)$/);
   expect(errors).toEqual([]);
 });
