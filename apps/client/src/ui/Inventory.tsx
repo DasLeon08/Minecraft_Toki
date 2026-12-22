@@ -6,7 +6,7 @@ import { currentGame } from './controller';
 import { itemIcon } from './icons';
 import { PixelText } from './PixelText';
 import { RecipeBook } from './RecipeBook';
-import { AnvilInfo, KettleHelp, RuneOffers, TradeList } from './SpecialWindows';
+import { AnvilInfo, KettleHelp, RuneOffers, OrderCard, TradeList } from './SpecialWindows';
 import { playerState, selectedSlot, textureVersion, windowState } from './state';
 
 function Durability({ stack }: { stack: NonNullable<Slot> }) {
@@ -227,6 +227,7 @@ function WindowBody({ w, onHover }: { w: WindowSnapshot; onHover: SlotProps['onH
     case 'trade':
       return (
         <>
+          <OrderCard w={w} />
           <TradeList w={w} />
           <PlayerGrid from={0} slots={s} onHover={onHover} />
         </>

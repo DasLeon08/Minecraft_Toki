@@ -8,6 +8,7 @@ import { hashString, Rng } from '../util/hash';
 import { BLOCK_PAINTERS } from './blockPaint';
 import { Canvas, S, type Painter, type Pixels } from './canvas';
 import { DEKO_BLOCK_PAINTERS } from './dekoPaint';
+import { DORF_BLOCK_PAINTERS } from './dorfPaint';
 import { RIM_BLOCK_PAINTERS } from './rimPaint';
 import { GLIMM_PAINTERS } from './glimmPaint';
 import { ITEM_PAINTERS } from './itemPaint';
@@ -15,7 +16,7 @@ import { ITEM_PAINTERS } from './itemPaint';
 export type { Pixels } from './canvas';
 
 /** Texturen von Blöcken (in groben Stilen gröber) und von Items (immer fein). */
-const BLOCKS: Partial<Record<TextureName, Painter>> = { ...BLOCK_PAINTERS, ...GLIMM_PAINTERS, ...DEKO_BLOCK_PAINTERS, ...RIM_BLOCK_PAINTERS };
+const BLOCKS: Partial<Record<TextureName, Painter>> = { ...BLOCK_PAINTERS, ...GLIMM_PAINTERS, ...DEKO_BLOCK_PAINTERS, ...RIM_BLOCK_PAINTERS, ...DORF_BLOCK_PAINTERS };
 
 /** Grösse eines «Pixels» in Texeln (1 = fein, 2 = pixelig, 4 = sehr pixelig). */
 let pixelSize = 1;

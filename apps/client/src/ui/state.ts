@@ -21,6 +21,8 @@ export type Screen =
   | 'plans'
   | 'multiplayer'
   | 'chat'
+  | 'daily'
+  | 'dailyEnd'
   | 'error';
 
 export const screen = signal<Screen>('boot');
@@ -117,6 +119,8 @@ export const burning = signal(false);
 export const signEdit = signal<{ x: number; y: number; z: number; lines: string[] } | null>(null);
 /** Endgegner in der Nähe: Lebensbalken und brennende Laternen. */
 export const bossInfo = signal<{ name: string; health: number; lit: number; blind: boolean } | null>(null);
+/** Laufende Tagesaufgabe: Restzeit in Sekunden, Punkte und erfüllte Aufgaben. */
+export const dailyInfo = signal<{ day: number; left: number; points: number; reached: string[]; dead: boolean } | null>(null);
 /** Laufende Baustelle eines Bauplans. */
 export const buildInfo = signal<{ name: string; done: number; total: number } | null>(null);
 /** Bauplan, der beim Öffnen der Liste ausgewählt ist (z. B. von Toki geöffnet). */

@@ -17,11 +17,13 @@ import {
   Shape,
   FLUID_HEIGHT,
   FLUID_KIND,
+  RAIL_UP,
   TINT,
   defs as BLOCKS,
 } from '../registry/blocks';
 import { TINT_STRIDE, type TintMap } from '../gen/tints';
 import { isWire, wireLinks, wirePoints } from '../world/glimmWire';
+import { railShape } from '../world/rails';
 import { renderBoxes } from '../world/shapes';
 import { PAD, PAD_VOLUME, padIndex } from './padded';
 
@@ -394,6 +396,8 @@ export function meshSection(blocks: Uint16Array, light: Uint8Array, tints?: Tint
         if (shape === Shape.Cross) meshPlant(id, x, y, z, light[p], tint, CROSS_QUADS);
         else if (shape === Shape.Crop) meshPlant(id, x, y, z, light[p], tint, CROP_QUADS);
         else if (shape === Shape.Torch) meshTorch(id, x, y, z, light[p]);
+        else if (shape === Shape.Rail) meshRail(id, x, y, z, light[p]);
+        else if (shape === Shape.Pennant) meshPlant(id, x, y, z, light[p], 0, BLOCKS[id].state ? PENNANT_NS : PENNANT_EW);
         else if (isWire(id)) meshWire(blocks, light, id, x, y, z, p);
         else {
           meshBoxes(blocks, light, id, x, y, z, p, tint);
@@ -419,6 +423,38 @@ const CROP_QUADS: [number, number, number, number][] = [
   [4, 0, 4, 16],
   [12, 0, 12, 16],
 ];
+
+const PENNANT_EW: [number, number, number, number][] = [[0, 8, 16, 8]];
+const PENNANT_NS: [number, number, number, number][] = [[8, 0, 8, 16]];
+
+/** Ecken von oben gesehen gegen den Uhrzeigersinn: x, z in Blockbreiten. */
+const RAIL_CORNERS = [
+  [0, 0],
+  [0, 1],
+  [1, 1],
+  [1, 0],
+] as const;
+
+/** Schiene: eine Fläche knapp über dem Boden, am Hang schräg; beidseitig sichtbar. */
+function meshRail(id: number, x: number, y: number, z: number, l: number): void {
+  const shape = railShape(id);
+  const up = RAIL_UP[shape];
+  const tex = BLOCKS[id].faces[2];
+  const builder = builders[1];
+  const blk = Math.max(l & 15, LIGHT_EMISSION[id]);
+  const pts = RAIL_CORNERS.map(([cx, cz]): [number, number, number, number, number] => {
+    const high = up === 0 ? cz === 0 : up === 1 ? cx === 1 : up === 2 ? cz === 1 : up === 3 && cx === 0;
+    // Kurven: gezeichnet ist Süd–Ost, die anderen sind Spiegelungen; am Hang zeigen Pfeile bergauf
+    const u = shape >= 6 ? (shape === 7 || shape === 8 ? 1 - cx : cx) : shape === 1 || up === 1 || up === 3 ? cz : cx;
+    const v = shape >= 6 ? (shape >= 8 ? 1 - cz : cz) : shape === 1 || up === 1 ? 1 - cx : up === 3 ? cx : up === 2 ? 1 - cz : cz;
+    return [(x + cx) * 16, y * 16 + (high ? 17 : 1), (z + cz) * 16, u, v];
+  });
+  for (const back of [false, true]) {
+    if (back) pts.reverse();
+    for (const [px, py, pz, u, v] of pts) builder.vertex(px, py, pz, back ? 3 : 2, u, v, tex, 3, l >> 4, blk);
+    builder.quadIndices(false);
+  }
+}
 
 function meshPlant(id: number, x: number, y: number, z: number, l: number, tint: number, quads: [number, number, number, number][]): void {
   const tex = BLOCKS[id].faces[0];

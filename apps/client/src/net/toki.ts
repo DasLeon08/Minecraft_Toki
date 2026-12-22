@@ -52,8 +52,8 @@ export function tokiAchievement(id: string): void {
   safely(() => api()?.achievement?.(id));
 }
 
-/** Bestenlisten aus `toki.json`: '' = Punkte in einem Leben, 'tage' = überlebte Tage. */
-export function tokiScore(points: number, board: '' | 'tage' = ''): void {
+/** Bestenlisten aus `toki.json`: '' = Punkte in einem Leben, 'tage' = überlebte Tage, 'tag' = Tagesaufgabe. */
+export function tokiScore(points: number, board: '' | 'tage' | 'tag' = ''): void {
   if (points > 0) safely(() => (board ? api()?.score?.(points, board) : api()?.score?.(points)));
 }
 

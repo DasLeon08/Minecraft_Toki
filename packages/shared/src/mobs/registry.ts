@@ -2,6 +2,7 @@
 import {
   BERRIES,
   BOAT,
+  CART,
   CARROT,
   COOKED_GRUNZEL,
   COOKED_HORNRIND,
@@ -50,6 +51,7 @@ export enum MobType {
   Glutfalter = 16,
   Fahlfalter = 17,
   Fahlmotte = 18,
+  Lore = 19,
 }
 
 export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter' | 'fahlfalter' | 'motte';
@@ -456,6 +458,26 @@ export const MOBS: readonly MobDef[] = [
     sunWeak: false,
     pitch: 0.4,
     loot: (r) => [{ id: LIGHT_HEART, count: 1 }, ...stack(STAR_SHARD, n(r, 6, 10)), ...stack(MOTH_DUST, n(r, 8, 14))],
+  },
+  {
+    // Fahrverhalten in physics/cart.ts
+    type: MobType.Lore,
+    key: 'lore',
+    name: 'Lore',
+    killer: 'einer Lore',
+    hostile: false,
+    brain: 'gefaehrt',
+    health: 5,
+    width: 0.95,
+    height: 0.75,
+    speed: 0,
+    attack: 0,
+    heavy: 0.9,
+    xp: [0, 0],
+    food: [],
+    sunWeak: false,
+    pitch: 1,
+    loot: () => [{ id: CART, count: 1 }],
   },
 ];
 

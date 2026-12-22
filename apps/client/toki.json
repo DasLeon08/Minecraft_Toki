@@ -6,13 +6,13 @@
   "category": "adventure",
   "engine": "Three.js",
   "version": "__VERSION__",
-  "update_title": "The Star Rim",
+  "update_title": "Villages and Rails",
   "notes": [
-    "Wake a star lens and travel to floating islands under endless night",
-    "Face the Pale Moth: only light makes it vulnerable",
-    "Low gravity, glowing ferns, star glass and silver trees",
-    "Blueprints (B): save, rotate and share your buildings",
-    "Boats, fishing, wiring, elixirs, tameable moss foxes"
+    "Villagers hand out daily jobs: earn coins, standing and better deals",
+    "Rails, curves, slopes, switches and a mine cart to ride",
+    "Daily challenge: same world for everyone, ten minutes, one life",
+    "Three new village trades: fisher, tinkerer and mapmaker",
+    "Village bell, bunting and sketches that reveal hidden places"
   ],
   "cover_image": "bilder/titelbild.png",
   "screenshots": [
@@ -36,6 +36,14 @@
       "name_de": "Überlebte Tage",
       "score_order": "high",
       "score_format": "points"
+    },
+    {
+      "id": "tag",
+      "name": "Daily challenge",
+      "name_de": "Tagesaufgabe",
+      "score_order": "high",
+      "score_format": "points",
+      "day_list": true
     }
   ],
   "multiplayer": false,

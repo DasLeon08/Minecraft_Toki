@@ -141,6 +141,12 @@ const PAINTERS: Record<string, Painter> = {
   robe_schmied: cloth(0x4c4a55, 0xb86a3a),
   robe_gelehrter: cloth(0x4a4a8c, 0xe0c060),
   robe_jaeger: cloth(0x6a4a30, 0x3f6a3a),
+  robe_fischer: cloth(0x3a6a8a, 0xe8e0cc),
+  robe_tueftler: cloth(0x6e5440, 0xffb63a),
+  robe_karten: cloth(0x7a3a4c, 0xe8d6a8),
+  hut_oel: (c) => c.fill((x, y) => (y % 8 === 7 ? 0xb8862a : (x + y) % 7 === 0 ? 0xf4cc5c : 0xe0b040)),
+  hut_barett: (c) => c.fill((x, y) => ((x * 3 + y) % 7 === 0 ? 0x8f4458 : 0x7a3a4c)),
+  brille: face(plain(0x5a3a24), ['gGg.gGg.', 'gyg.gyg.'], { g: 0xc8a050, G: 0xfff0a6, y: 0xffb63a }),
   hut_stroh: (c) => c.fill((x, y) => ((x + y) % 3 === 0 ? 0xc8a040 : 0xe6c468)),
   hut_leder: plain(0x5a3a24),
   // Wanderer (Spieler): Kleidung wird mit der Spielerfarbe eingefärbt
@@ -155,6 +161,11 @@ const PAINTERS: Record<string, Painter> = {
   kahn_aussen: (c) => c.fill((x, y) => (y % 3 === 2 ? 0x5a3a1e : (x + (y > 2 ? 7 : 0)) % 13 === 0 ? 0x6e4a28 : y % 3 === 0 ? 0xb5834c : 0x9b6e3f)),
   kahn_innen: (c) => c.fill((x, y) => (x % 4 === 3 ? 0x6e4a28 : (y * 3 + x) % 17 === 0 ? 0x8a6034 : 0xa87846)),
   ruder: (c) => c.fill((x, y) => ((x + y) % 7 === 0 ? 0xb5834c : 0xcc9d68)),
+  // Lore: vernietetes Blech mit Kupferrand
+  lore_blech: (c) => c.fill((x, y) => (y % 8 === 0 ? 0x6c7280 : (x % 8 === 1 && y % 8 === 2) || (x % 8 === 6 && y % 8 === 6) ? 0xe0e6f0 : (x * 3 + y * 5) % 11 === 0 ? 0x8a909e : 0x9aa1b0)),
+  lore_innen: (c) => c.fill((x, y) => ((x + y * 3) % 7 === 0 ? 0x4a4650 : 0x3a3842)),
+  lore_rand: (c) => c.fill((x, y) => ((x + y) % 5 === 0 ? 0xe89a68 : 0xc8743e)),
+  lore_rad: (c) => c.fill((x, y) => (Math.hypot((x % 4) - 1.5, (y % 4) - 1.5) < 1 ? 0xe0a44a : 0x2a2830)),
   // Silberling: Gesicht seitlich, Schuppen im Zickzack
   silberling: (c) => c.fill((x, y) => (y >= 3 ? 0xf2f6fa : (x + y) % 3 === 0 ? 0x8ea6c4 : y === 0 ? 0x5a769c : 0xbccfe2)),
   silberling_kopf: face((c) => c.fill((_x, y) => (y >= 3 ? 0xf2f6fa : y === 0 ? 0x5a769c : 0xa4bad4)), ['....', '.wk.', '.kk.', '....'], { w: 0xffffff, k: 0x141822 }),

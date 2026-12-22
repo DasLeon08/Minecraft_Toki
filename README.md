@@ -6,7 +6,14 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 > Arbeitstitel. Alle Namen, Texturen, Sounds und der Code sind eigenständig
 > (siehe [docs/LEGAL.md](docs/LEGAL.md) und [docs/NAMING.md](docs/NAMING.md)).
 
-## Stand: Version 0.4
+## Stand: Version 0.5
+
+**Neu in 0.5: Dörfer und Gleise** (auch in alten Welten)
+- *Aufträge*: Jeder Siedler hat täglich einen Auftrag (etwas bringen, Kreaturen besiegen, einen Ort finden). Lohn sind Münzen, Erfahrung und Ansehen; mit dem Ansehen werden die Angebote besser
+- Drei neue Berufe: Fischer, Glimmtüftler und Kartenzeichner. Dörfer haben Namen, die *Dorfglocke* ruft Siedler nach Hause und verrät Gegner
+- *Schienen und Lore*: Geraden, Kurven, Steigungen und Weichen richten sich selbst aus; Triebschienen beschleunigen mit Glimmstrom, Meldeschienen geben ein Signal
+- *Tagesaufgabe*: jeden Tag dieselbe Welt für alle, zehn Minuten, ein Leben, drei Aufgaben, eigene Bestenliste auf Toki
+- Wimpelketten und Lageskizzen, die einen unbekannten Ort verraten
 
 **Neu in 0.4: der Sternenrand**
 - Schwebende Inseln unter ewigem Sternenhimmel, geringe Schwerkraft, Sternglas, Leuchtfarne, Silberbäume und Schreine mit Schätzen

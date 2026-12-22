@@ -26,6 +26,7 @@ export function PixelText({ text, px = 2, class: cls }: { text: string; px?: num
         height={GLYPH_HEIGHT * px}
         viewBox={`0 0 ${width} ${GLYPH_HEIGHT}`}
         shape-rendering="crispEdges"
+        overflow="visible"
         fill="currentColor"
       >
         <path d={d} />

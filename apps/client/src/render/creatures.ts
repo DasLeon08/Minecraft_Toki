@@ -209,18 +209,22 @@ const MODELS: Partial<Record<MobType, Limb[]>> = {
     leg(-4.5, 0, 12, [7, 12, 8], 'hueter', -1),
   ],
   [MobType.Siedler]: [
-    ...['robe_bauer', 'robe_schmied', 'robe_gelehrter', 'robe_jaeger'].flatMap((robe, i): Limb[] => [
-      { size: [8, 12, 5], pivot: [0, 17, 0], at: [0, 0, 0], side: s(robe), show: (p) => p.variant % 4 === i },
-      { size: [9, 9, 6], pivot: [0, 7, 0], at: [0, 0, 0], side: s(robe), show: (p) => p.variant % 4 === i },
-      { size: [3, 10, 4], pivot: [5.5, 22, 0], at: [0, -4, 0], side: s(robe), show: (p) => p.variant % 4 === i, rot: (p) => [0.5 - Math.sin(p.walk) * 0.4 * p.swing, 0, 0] },
-      { size: [3, 10, 4], pivot: [-5.5, 22, 0], at: [0, -4, 0], side: s(robe), show: (p) => p.variant % 4 === i, rot: (p) => [0.5 + Math.sin(p.walk) * 0.4 * p.swing, 0, 0] },
+    ...['robe_bauer', 'robe_schmied', 'robe_gelehrter', 'robe_jaeger', 'robe_fischer', 'robe_tueftler', 'robe_karten'].flatMap((robe, i): Limb[] => [
+      { size: [8, 12, 5], pivot: [0, 17, 0], at: [0, 0, 0], side: s(robe), show: (p) => p.variant % 7 === i },
+      { size: [9, 9, 6], pivot: [0, 7, 0], at: [0, 0, 0], side: s(robe), show: (p) => p.variant % 7 === i },
+      { size: [3, 10, 4], pivot: [5.5, 22, 0], at: [0, -4, 0], side: s(robe), show: (p) => p.variant % 7 === i, rot: (p) => [0.5 - Math.sin(p.walk) * 0.4 * p.swing, 0, 0] },
+      { size: [3, 10, 4], pivot: [-5.5, 22, 0], at: [0, -4, 0], side: s(robe), show: (p) => p.variant % 7 === i, rot: (p) => [0.5 + Math.sin(p.walk) * 0.4 * p.swing, 0, 0] },
     ]),
     head([0, 23, 0], [0, 4, 0], [8, 8, 8], 'haut', 'siedler_gesicht', { show: (p) => p.variant % 2 === 0 }),
     head([0, 23, 0], [0, 4, 0], [8, 8, 8], 'haut', 'siedler_gesicht2', { show: (p) => p.variant % 2 === 1 }),
-    // Bauer: Strohhut, andere: Lederkappe
-    head([0, 23, 0], [0, 7.5, 0], [14, 1, 14], 'hut_stroh', undefined, { show: (p) => p.variant % 4 === 0 }),
-    head([0, 23, 0], [0, 9, 0], [8, 3, 8], 'hut_stroh', undefined, { show: (p) => p.variant % 4 === 0 }),
-    head([0, 23, 0], [0, 8, 0.5], [9, 3, 9], 'hut_leder', undefined, { show: (p) => p.variant % 4 !== 0 }),
+    // Bauer: Strohhut, Fischer: Südwester, Glimmtüftler: Schutzbrille, Kartenzeichner: Barett, andere: Lederkappe
+    head([0, 23, 0], [0, 7.5, 0], [14, 1, 14], 'hut_stroh', undefined, { show: (p) => p.variant % 7 === 0 }),
+    head([0, 23, 0], [0, 9, 0], [8, 3, 8], 'hut_stroh', undefined, { show: (p) => p.variant % 7 === 0 }),
+    head([0, 23, 0], [0, 8, 0.5], [9, 3, 9], 'hut_leder', undefined, { show: (p) => [1, 2, 3, 5].includes(p.variant % 7) }),
+    head([0, 23, 0], [0, 7.2, 1.2], [11, 1, 13], 'hut_oel', undefined, { show: (p) => p.variant % 7 === 4 }),
+    head([0, 23, 0], [0, 8.8, 0], [9, 2.6, 9], 'hut_oel', undefined, { show: (p) => p.variant % 7 === 4 }),
+    head([0, 23, 0], [0, 6.4, -4.4], [8.6, 2.4, 1.4], 'brille', undefined, { show: (p) => p.variant % 7 === 5 }),
+    head([0, 23, 0], [1, 8.4, 0.4], [10.5, 2, 10.5], 'hut_barett', undefined, { show: (p) => p.variant % 7 === 6, rot: (p) => [headRot(p)[0], headRot(p)[1], -0.12] }),
     leg(2, 0, 4, [3, 4, 4], 'stiefel', 1),
     leg(-2, 0, 4, [3, 4, 4], 'stiefel', -1),
   ],
@@ -239,6 +243,19 @@ const MODELS: Partial<Record<MobType, Limb[]>> = {
     { size: [16, 1.2, 4], pivot: [0, 5, 10.5], at: [0, 0, 0], side: s('kahn_innen') },
     ...oar(1),
     ...oar(-1),
+  ],
+  [MobType.Lore]: [
+    // Kupferbeschlagener Trog auf vier Rädern, innen dunkel
+    { size: [12, 1.5, 14], pivot: [0, 3.6, 0], at: [0, 0, 0], side: s('lore_blech'), top: s('lore_innen') },
+    { size: [1.6, 7.5, 15], pivot: [6.4, 7.6, 0], at: [0, 0, 0], side: s('lore_blech'), rot: () => [0, 0, -0.1] },
+    { size: [1.6, 7.5, 15], pivot: [-6.4, 7.6, 0], at: [0, 0, 0], side: s('lore_blech'), rot: () => [0, 0, 0.1] },
+    { size: [12, 7.5, 1.6], pivot: [0, 7.6, 6.8], at: [0, 0, 0], side: s('lore_blech') },
+    { size: [12, 7.5, 1.6], pivot: [0, 7.6, -6.8], at: [0, 0, 0], side: s('lore_blech') },
+    { size: [15.6, 1.4, 1.8], pivot: [0, 10.6, 7.1], at: [0, 0, 0], side: s('lore_rand') },
+    { size: [15.6, 1.4, 1.8], pivot: [0, 10.6, -7.1], at: [0, 0, 0], side: s('lore_rand') },
+    { size: [1.8, 1.4, 13], pivot: [7, 10.6, 0], at: [0, 0, 0], side: s('lore_rand') },
+    { size: [1.8, 1.4, 13], pivot: [-7, 10.6, 0], at: [0, 0, 0], side: s('lore_rand') },
+    ...[[4.2, 4.4], [4.2, -4.4], [-4.2, 4.4], [-4.2, -4.4]].map(([x, z]): Limb => ({ size: [1.4, 3.6, 3.6], pivot: [x, 1.8, z], at: [0, 0, 0], side: s('lore_rad'), rot: (p) => [-p.walk, 0, 0] })),
   ],
   [MobType.Silberling]: [
     { size: [3, 4.6, 7], pivot: [0, 2.8, 0], at: [0, 0, 0.6], side: s('silberling'), rot: (p) => [p.headPitch, 0, 0] },

@@ -12,6 +12,7 @@ import type { PlaceHit } from './placement';
 import type { WorldRules } from './rules';
 import type { RuneOffer } from './runes';
 import type { TradeView } from '../mobs/trades';
+import type { OrderView, VillageView } from './orders';
 
 export type ClientMessage =
   /** Direktes Setzen (Kreativ/Tests). */
@@ -42,6 +43,8 @@ export type ClientMessage =
   | { t: 'wake' }
   | { t: 'runeChoose'; index: number }
   | { t: 'trade'; index: number }
+  /** Auftrag des Siedlers im offenen Fenster annehmen/abgeben bzw. einen laufenden (`index`) aufgeben. */
+  | { t: 'order'; act: 'accept' | 'deliver' | 'drop'; index?: number }
   /** Rezept aus dem Rezeptbuch ins Raster legen. */
   | { t: 'recipe'; index: number; all: boolean }
   /** Doppelklick: gleiche Items am Mauszeiger sammeln. */
@@ -82,6 +85,8 @@ export type ClientMessage =
       onLadder?: boolean;
       /** Lage des selbst gesteuerten Kahns: x, y, z, Drehung. */
       ride?: [number, number, number, number];
+      /** In der Lore: vorwärts (1) oder rückwärts (−1) anschieben, bezogen auf die Blickrichtung. */
+      drive?: number;
     };
 
 export interface WindowSnapshot {
@@ -99,6 +104,8 @@ export interface WindowSnapshot {
   /** Siedler: Name und Handelsangebote. */
   trades?: TradeView[];
   title?: string;
+  order?: OrderView;
+  village?: VillageView;
 }
 
 export type SoundName =
@@ -137,6 +144,9 @@ export type SoundName =
   | 'piston'
   | 'dispense'
   | 'shield'
+  | 'order'
+  | 'roll'
+  | 'bell'
   | 'drink';
 
 export type ParticleKind = 'break' | 'hit' | 'crit' | 'smoke' | 'spores' | 'heart' | 'splash' | 'flame' | 'crumble' | 'rune' | 'land' | 'growth' | 'explosion' | 'note';
@@ -168,7 +178,9 @@ export type ServerEvent =
   | { t: 'sound'; name: SoundName; x: number; y: number; z: number; block?: number; mob?: number; pitch?: number }
   | { t: 'teleport'; x: number; y: number; z: number }
   /** Ein- bzw. ausgestiegen (`mob` = 0); Lage des Kahns beim Einsteigen. */
-  | { t: 'ride'; mob: number; seat: number; x: number; y: number; z: number; yaw: number }
+  | { t: 'ride'; mob: number; seat: number; x: number; y: number; z: number; yaw: number; cart?: boolean }
+  /** Ort auf der Karte eintragen (Auftrag). */
+  | { t: 'mark'; x: number; z: number; name: string }
   /** Text einer Schrifttafel hat sich geändert. */
   | { t: 'text'; x: number; y: number; z: number; lines: string[] }
   /** Eigene Tafel gesetzt oder angeklickt: Eingabefenster öffnen. */

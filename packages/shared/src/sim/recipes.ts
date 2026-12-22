@@ -75,6 +75,9 @@ import {
   PUMPKIN,
   PUMPKIN_LAMP,
   REED,
+  PENNANTS,
+  POWER_RAIL,
+  RAIL,
   REPEATER,
   RUNE_ORE,
   RUNE_TABLE,
@@ -102,6 +105,7 @@ import {
   STONE,
   STONE_BRICKS,
   STONE_BUTTON,
+  SENSOR_RAIL,
   STONE_PLATE,
   SUN_EYE,
   SUNCUP,
@@ -116,6 +120,7 @@ import {
   ARMOR,
   ARROW,
   BOAT,
+  CART,
   BOTTLE,
   BLUEPRINT,
   ELIXIRS,
@@ -350,6 +355,13 @@ shaped(['  |', ' |t', '| t'], { '|': STICK, t: THREAD }, FISHING_ROD);
 shaped([' k ', 'kgk', ' k '], { k: COPPER_INGOT, g: GLIMM_DUST[0] }, COMPASS);
 shapeless([PAPER, PAPER, COAL, STICK], BLUEPRINT);
 shapeless([[COOKED_SILBERLING, COOKED_GOLDBARSCH], CARROT, [BROWN_MUSHROOM, WHEAT_ITEM], BOWL], FISH_STEW);
+
+// Gleise und Dorfschmuck
+shaped(['i i', '|||', 'i i'], { i: IRON_INGOT, '|': STICK }, RAIL[0], 12);
+shaped(['kgk', '|||', 'kgk'], { k: COPPER_INGOT, g: GLIMM_DUST[0], '|': STICK }, POWER_RAIL[0], 6);
+shapeless([RAIL[0], STONE_PLATE[0], GLIMM_DUST[0]], SENSOR_RAIL[0]);
+shaped(['i i', 'pip', 'k k'], { i: IRON_INGOT, p: PLANKS, k: COPPER_INGOT }, CART);
+shaped(['ttt', 'rgb'], { t: THREAD, r: WOOL[3], g: WOOL[4], b: WOOL[6] }, PENNANTS[0], 6);
 
 // Einrichtung und Kräuterkunde
 CARPETS.forEach((id, i) => shaped(['##'], { '#': WOOL[i] }, id, 3));

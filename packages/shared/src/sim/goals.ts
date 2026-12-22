@@ -46,5 +46,8 @@ export const GOALS: readonly GoalDef[] = [
   { id: 'sternwarte', name: 'Sternkunde', info: 'Blicke nachts durch die Linse einer Sternwarte.', icon: 'sternenlinse', needs: 'eisen', toki: false },
   { id: 'sternenrand', name: 'Hinter dem Horizont', info: 'Wecke eine Sternenlinse in klarer Nacht mit Lumit und reise zum Sternenrand.', icon: 'sternglas', needs: 'sternwarte', toki: false },
   { id: 'fahlmotte', name: 'Lichtbringer', info: 'Besiege die Fahlmotte am Sternenrand.', icon: 'lichtherz', needs: 'sternenrand' },
+  { id: 'auftrag', name: 'Auf dich ist Verlass', info: 'Erledige einen Auftrag für einen Siedler.', icon: 'lageskizze', needs: 'dorf', toki: false },
+  { id: 'ehrengast', name: 'Ehrengast', info: 'Erreiche in einem Dorf das höchste Ansehen.', icon: 'dorfglocke', needs: 'auftrag', toki: false },
+  { id: 'lore', name: 'Freie Fahrt', info: 'Fahre in einer Lore 60 Blöcke weit.', icon: 'lore', needs: 'eisen', toki: false },
   { id: 'lumitruestung', name: 'Meisterschmied', info: 'Trage eine volle Lumitrüstung.', icon: 'lumit_brustpanzer', needs: 'ruestung' },
 ];

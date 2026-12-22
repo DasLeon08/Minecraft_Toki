@@ -29,6 +29,7 @@ Fälle Bäume, baue Werkzeug, richte dir ein Haus mit Türen, Treppen und Bett e
 Züchte Wollböcke und Hornrinder, handle mit Siedlern im Dorf und stelle dich nachts Moderlingen,
 Dornlingen und Sporlingen. Tief unten warten Lumit, Runenkristalle und der Steinhüter.
 Rudere zu zweit im Kahn, angle, zähme einen Moosfuchs, braue Elixiere und baue Maschinen mit dem Glimmwerk.
+Erledige Aufträge für die Siedler, lege Gleise und fahre in der Lore. Die Tagesaufgabe gibt allen jeden Tag dieselbe Welt.
 Speichere deine Bauwerke als Baupläne und teile sie mit anderen.
 Wecke eine Sternenlinse, reise zum Sternenrand und stelle dich der Fahlmotte, die nur Licht verwundbar macht.
 Rund 30 Ziele zeigen dir den Weg. Im Kreativmodus baust du ohne Grenzen.
@@ -50,7 +51,7 @@ Every seed creates a new world with rivers, mountains, jungle, savanna and deep 
 Chop trees, craft tools, build a house with doors, stairs and a bed, and tend your fields.
 Breed animals, trade with villagers and stand your ground against the creatures of the night.
 Rare ores, runes and a stone guardian are waiting deep below. Row a boat for two, go fishing, tame a moss fox,
-brew elixirs and wire up machines. Save your buildings as blueprints and share them. Wake a star lens, travel to the Star Rim
+brew elixirs and wire up machines. Do jobs for the villagers, lay rails and ride a mine cart. The daily challenge gives everyone the same world each day. Save your buildings as blueprints and share them. Wake a star lens, travel to the Star Rim
 and face the Pale Moth, which only light makes vulnerable. About 30 goals show you the way.
 In creative mode you build without limits. Your worlds are saved in your browser.
 Play with friends: open your world as a room and share the code. The game itself is in German.

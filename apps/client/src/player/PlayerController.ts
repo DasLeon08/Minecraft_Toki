@@ -15,6 +15,7 @@ import {
   COMPOST,
   Effect,
   inRim,
+  isRail,
   RIM_GRAVITY,
   FARMLAND,
   getBlock,
@@ -87,10 +88,12 @@ export class PlayerController {
   onSwing: (() => void) | null = null;
   onLook: ((dYaw: number, dPitch: number) => void) | null = null;
   onChip: ((t: RayHit) => void) | null = null;
+  /** Lageskizze lesen; true, wenn sie einen neuen Ort verraten hat (und damit verbraucht ist). */
+  onSketch: (() => boolean) | null = null;
   /** Vorhersage gesetzter Zellen (Mehrspieler). */
   onPredict: ((cells: Cell[]) => void) | null = null;
   /** Kahn, in dem der Spieler gerade sitzt. */
-  ride: { id: number; seat: number; boat: BoatBody; armed: boolean } | null = null;
+  ride: { id: number; seat: number; boat: BoatBody; armed: boolean; cart: boolean } | null = null;
   private eye = 1.62;
   private stepOffset = 0;
   private breakCooldown = 0;
@@ -179,20 +182,20 @@ export class PlayerController {
   }
 
   /** Ein- bzw. Aussteigen, wie es die Simulation meldet (`mob` = 0: ausgestiegen). */
-  setRide(mob: number, seat: number, x: number, y: number, z: number, yaw: number): void {
+  setRide(mob: number, seat: number, x: number, y: number, z: number, yaw: number, cart = false): void {
     if (!mob) {
       this.ride = null;
       return;
     }
     const boat = new BoatBody();
     boat.place(x, y, z, yaw);
-    this.ride = { id: mob, seat, boat, armed: false };
-    const s = boatSeat(x, y, z, yaw, seat, seat === 1);
+    this.ride = { id: mob, seat, boat, armed: false, cart };
+    const s = cart ? { x, y: y + 0.12, z } : boatSeat(x, y, z, yaw, seat, seat === 1);
     this.body.setPosition(s.x, s.y, s.z);
     this.body.sneaking = this.body.sprinting = this.body.flying = false;
   }
 
-  /** Im Kahn: am Ruder selbst fahren, hinten mitfahren. */
+  /** Im Kahn: am Ruder selbst fahren, hinten mitfahren. Die Lore lenkt immer die Simulation. */
   private tickRide(move: MoveInput): void {
     const r = this.ride!;
     const b = this.body;
@@ -205,7 +208,7 @@ export class PlayerController {
     }
     const seen = this.mobs.where(r.id);
     const boat = r.boat;
-    if (r.seat === 0) {
+    if (r.seat === 0 && !r.cart) {
       boat.tick(this.world, { forward: move.forward, turn: move.strafe });
       this.yaw += boat.yaw - boat.prevYaw;
     } else if (seen) {
@@ -215,7 +218,7 @@ export class PlayerController {
       boat.yaw += turn;
       this.yaw += turn;
     }
-    const s = boatSeat(boat.x, boat.y, boat.z, boat.yaw, r.seat, !!seen?.both);
+    const s = r.cart ? { x: boat.x, y: boat.y + 0.12, z: boat.z } : boatSeat(boat.x, boat.y, boat.z, boat.yaw, r.seat, !!seen?.both);
     [b.prevX, b.prevY, b.prevZ] = [b.x, b.y, b.z];
     [b.x, b.y, b.z] = [s.x, s.y, s.z];
     b.vx = b.vy = b.vz = b.fallDistance = 0;
@@ -235,7 +238,8 @@ export class PlayerController {
       jumped: false,
       landedFrom: 0,
       onGround: false,
-      ride: r.seat === 0 ? [boat.x, boat.y, boat.z, boat.yaw] : undefined,
+      ride: r.seat === 0 && !r.cart ? [boat.x, boat.y, boat.z, boat.yaw] : undefined,
+      drive: r.cart ? move.forward : undefined,
     });
   }
 
@@ -304,13 +308,15 @@ export class PlayerController {
 
     // Kamera (interpoliert zwischen Ticks)
     const b = this.body;
-    const x = b.prevX + (b.x - b.prevX) * alpha;
-    const y = b.prevY + (b.y - b.prevY) * alpha;
-    const z = b.prevZ + (b.z - b.prevZ) * alpha;
+    // In der Lore sitzt die Kamera genau dort, wo der Wagen gezeichnet wird, sonst hinkte sie hinterher
+    const cart = this.ride?.cart ? this.mobs.where(this.ride.id) : null;
+    const x = cart ? cart.x : b.prevX + (b.x - b.prevX) * alpha;
+    const y = cart ? cart.y + 0.12 : b.prevY + (b.y - b.prevY) * alpha;
+    const z = cart ? cart.z : b.prevZ + (b.z - b.prevZ) * alpha;
     this.mobs.pinned = null;
     if (this.ride) {
       const k = this.ride.boat;
-      if (this.ride.seat === 0) this.mobs.pinned = { id: this.ride.id, x: k.prevX + (k.x - k.prevX) * alpha, y: k.prevY + (k.y - k.prevY) * alpha, z: k.prevZ + (k.z - k.prevZ) * alpha, yaw: k.prevYaw + (k.yaw - k.prevYaw) * alpha };
+      if (this.ride.seat === 0 && !this.ride.cart) this.mobs.pinned = { id: this.ride.id, x: k.prevX + (k.x - k.prevX) * alpha, y: k.prevY + (k.y - k.prevY) * alpha, z: k.prevZ + (k.z - k.prevZ) * alpha, yaw: k.prevYaw + (k.yaw - k.prevYaw) * alpha };
     }
     this.eye += ((this.sleeping ? 0.35 : this.ride ? 1.12 : b.eyeHeight) - this.eye) * Math.min(1, dt * 14);
     this.stepOffset *= Math.max(0, 1 - dt * 14);
@@ -345,6 +351,11 @@ export class PlayerController {
     // Mittelklick: Block wählen
     if (inp.clicked.has(1) && this.target) this.send({ t: 'pickBlock', id: blockItem(this.target.id) });
     // Item fallen lassen
+    // Kurzes Antippen genügt zum Aussteigen, auch zwischen zwei Ticks
+    if (this.ride?.armed && inp.wasPressed('sneak')) {
+      this.ride.armed = false;
+      this.send({ t: 'dismount' });
+    }
     if (inp.wasPressed('drop')) this.send({ t: 'drop', all: inp.isDown('sneak') });
   }
 
@@ -488,6 +499,20 @@ export class PlayerController {
         this.send({ t: 'throwItem' });
         this.onSwing?.();
         this.placeCooldown = 0.25;
+      }
+      return true;
+    }
+    if (def.sketch) {
+      if (click && this.onSketch?.()) {
+        this.send({ t: 'throwItem' });
+        this.onSwing?.();
+      }
+      return true;
+    }
+    if (def.cart) {
+      if (click && t && isRail(t.id) && !this.entity) {
+        this.send({ t: 'useItem', hit: hitOf(t) });
+        this.onSwing?.();
       }
       return true;
     }

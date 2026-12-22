@@ -59,7 +59,7 @@ const EMITS = new Uint8Array(4096);
 for (const d of defs) {
   if (!d) continue;
   if (GLIMM_KINDS.has(d.kind) || d.id === BLAST_BARREL) AWARE[d.id] = 1;
-  if (['glimmstaub', 'hebel', 'taster', 'platte', 'glimmfackel', 'verzoegerer', 'sonnenauge', 'merker'].includes(d.kind) || d.id === GLIMM_BLOCK) EMITS[d.id] = 1;
+  if (['glimmstaub', 'hebel', 'taster', 'platte', 'glimmfackel', 'verzoegerer', 'sonnenauge', 'merker', 'meldeschiene'].includes(d.kind) || d.id === GLIMM_BLOCK) EMITS[d.id] = 1;
 }
 
 /** Richtung, in der ein angebrachter Schalter seinen Halt hat. */
@@ -88,6 +88,8 @@ function weak(id: number, dir: number): number {
       return s >= 5 ? 15 : 0;
     case 'platte':
       return s ? 15 : 0;
+    case 'meldeschiene':
+      return s >= 6 ? 15 : 0;
     case 'glimmfackel':
       return s < 5 && dir !== mount(d) ? 15 : 0;
     case 'verzoegerer':
@@ -110,6 +112,8 @@ function strong(id: number, dir: number): number {
       return dir === mount(d) ? weak(id, dir) : 0;
     case 'platte':
       return d.state && dir === 5 ? 15 : 0;
+    case 'meldeschiene':
+      return d.state >= 6 && dir === 5 ? 15 : 0;
     case 'glimmfackel':
       return d.state < 5 && dir === 4 ? 15 : 0;
     case 'verzoegerer':
@@ -359,7 +363,7 @@ export class Glimmwerk {
     const id = this.get(x, y, z);
     if (id <= 0 || !AWARE[id] || isWire(id)) return;
     const d = defs[id];
-    if (d.kind === 'hebel' || d.kind === 'taster' || d.kind === 'platte' || d.kind === 'sonnenauge' || d.kind === 'merker' || d.kind === 'stoesserkopf') return;
+    if (d.kind === 'hebel' || d.kind === 'taster' || d.kind === 'platte' || d.kind === 'sonnenauge' || d.kind === 'merker' || d.kind === 'stoesserkopf' || d.kind === 'meldeschiene') return;
     if (this.atEdge(x, y, z)) return;
     const sim = this.sim;
     const s = d.state;
@@ -394,6 +398,10 @@ export class Glimmwerk {
         if (on !== s >= 5) sim.swapState(x, y, z, stateOf(d.base, (s % 5) + (on ? 5 : 0)));
         break;
       }
+      case 'schiene':
+      case 'triebschiene':
+        sim.rails.update(x, y, z);
+        break;
       case 'sternlaterne':
         // Ein neues Signal entzündet sie; löschen kann sie nur eine Hand – oder die Fahlmotte
         if (this.edge(posKey(x, y, z), this.signal(x, y, z) > 0) === 1 && !s) sim.setBlock(x, y, z, stateOf(d.base, 1));
@@ -488,6 +496,14 @@ export class Glimmwerk {
           click(0);
         }
         break;
+      case 'meldeschiene':
+        if (s < 6) break;
+        if (sim.vehicles.cartAt(x, y, z)) this.plan(x, y, z, 6);
+        else {
+          set(s - 6);
+          click(0);
+        }
+        break;
       case 'merker':
         if (s < 6) {
           set(s + 6);
@@ -571,6 +587,15 @@ export class Glimmwerk {
     for (const p of sim.players.values()) if (!p.dead) step(p.x, p.y, p.z, false);
     for (const m of sim.mobs.list.values()) if (m.dying === 0) step(m.x, m.y, m.z, false);
     if (sim.tickCount % 5 === 0) for (const e of sim.items.values()) step(e.x, e.y, e.z, true);
+  }
+
+  /** Eine Lore rollt über eine Meldeschiene. */
+  press(x: number, y: number, z: number): void {
+    const d = defs[this.get(x, y, z)];
+    if (d?.kind !== 'meldeschiene' || d.state >= 6) return;
+    this.sim.setBlock(x, y, z, stateOf(d.base, d.state + 6));
+    this.sim.sound('click', x + 0.5, y + 0.1, z + 0.5, undefined, 1);
+    this.plan(x, y, z, 12);
   }
 
   // -------------------------------------------------------------------------
@@ -950,7 +975,7 @@ export class Glimmwerk {
         const [x, y, z] = [col.cx * 16 + (i & 15), sy * 16 + (i >> 8), col.cz * 16 + ((i >> 4) & 15)];
         this.track(x, y, z, id);
         const d = defs[id];
-        const open = d.kind === 'taster' ? d.state >= 5 : d.kind === 'platte' ? d.state > 0 : d.kind === 'merker' ? d.state >= 6 : ['glimmfackel', 'verzoegerer', 'stoesser', 'glimmlampe'].includes(d.kind);
+        const open = d.kind === 'taster' ? d.state >= 5 : d.kind === 'platte' ? d.state > 0 : d.kind === 'merker' || d.kind === 'meldeschiene' ? d.state >= 6 : ['glimmfackel', 'verzoegerer', 'stoesser', 'glimmlampe'].includes(d.kind);
         if (open) this.plan(x, y, z, 5 + (i % 10));
         // Offene Türen und Tore hatten vermutlich ein Signal: nicht als neue Flanke werten
         if ((d.kind === 'door' && d.state < 8) || d.kind === 'gate' || d.kind === 'falltuer' || d.kind === 'klangstein') this.frozen.add(posKey(x, y, z));

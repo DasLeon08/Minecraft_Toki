@@ -4,7 +4,7 @@ import { getItem, IRON_INGOT, maxDurability, maxStack, repairMaterial, TOOLS } f
 import { settlerName, PROFESSIONS, tradesFor, type TradeOffer, type TradeView } from '../mobs/trades';
 import type { Mob } from '../mobs/Mob';
 import { blockEntityTypeFor } from './blockEntities';
-import { clickWindow, Container, sameItem, stackLimit, swapWithHotbar, Window, type ItemStack, type Slot } from './inventory';
+import { clickWindow, cloneStack, Container, sameItem, stackLimit, swapWithHotbar, Window, type ItemStack, type Slot } from './inventory';
 import type { PlayerState } from './PlayerState';
 import type { WindowSnapshot } from './protocol';
 import { matchRecipe, planRecipe, recipeFits, RECIPES } from './recipes';
@@ -206,7 +206,9 @@ export class WindowManager {
     if (w.win.kind === 'trade') {
       const m = this.sim.mobs.list.get(w.mob ?? 0);
       if (m) {
-        snap.trades = this.trades(m);
+        snap.trades = this.trades(p, m);
+        snap.order = this.sim.orders.offerView(p, m);
+        snap.village = this.sim.orders.villageView(p, m);
         snap.title = `${settlerName(m.seed)}, ${PROFESSIONS[m.profession % PROFESSIONS.length]}`;
       }
     }
@@ -359,28 +361,37 @@ export class WindowManager {
   // Handel
   // -------------------------------------------------------------------------
 
-  private offers(m: Mob): TradeOffer[] {
+  private offers(p: PlayerState, m: Mob): TradeOffer[] {
     const day = Math.floor(this.sim.time / this.sim.dayLengthTicks);
     if (m.tradeDay !== day) {
       m.tradeDay = day;
       m.tradesUsed = [];
     }
-    return tradesFor(m.profession, m.seed);
+    return tradesFor(m.profession, m.seed, this.sim.orders.standing(p, m));
   }
 
-  private trades(m: Mob): TradeView[] {
-    return this.offers(m).map((o, i) => ({ ...o, left: Math.max(0, o.stock - (m.tradesUsed[i] ?? 0)) }));
+  private trades(p: PlayerState, m: Mob): TradeView[] {
+    return this.offers(p, m).map((o, i) => ({ ...o, left: Math.max(0, o.stock - (m.tradesUsed[i] ?? 0)) }));
+  }
+
+  /** Auftrag im offenen Handelsfenster annehmen oder abgeben. */
+  order(p: PlayerState, act: unknown): void {
+    const m = this.sim.mobs.list.get(p.window?.mob ?? 0);
+    if (p.window?.win.kind !== 'trade' || !m || m.dying > 0) return;
+    if (act === 'accept') this.sim.orders.accept(p, m);
+    else if (act === 'deliver') this.sim.orders.deliver(p, m);
+    this.changed(p);
   }
 
   trade(p: PlayerState, index: number): void {
     const w = p.window;
     const m = this.sim.mobs.list.get(w?.mob ?? 0);
     if (w?.win.kind !== 'trade' || !m || m.dying > 0) return;
-    const o = this.offers(m)[index];
+    const o = this.offers(p, m)[index];
     if (!o || (m.tradesUsed[index] ?? 0) >= o.stock) return;
     if (p.inventory.count(o.cost.id) < o.cost.count) return;
     p.inventory.take(o.cost.id, o.cost.count);
-    const rest = p.inventory.add({ ...o.result });
+    const rest = p.inventory.add(cloneStack(o.result)!);
     if (rest) this.sim.throwItem(p, rest);
     m.tradesUsed[index] = (m.tradesUsed[index] ?? 0) + 1;
     this.sim.goal(p, 'handel');

@@ -163,7 +163,7 @@ export class WorldMap {
         continue;
       }
       const s = getBlock(id).shape;
-      if (s === Shape.Cross || s === Shape.Torch || s === Shape.Crop) continue;
+      if (s === Shape.Cross || s === Shape.Torch || s === Shape.Crop || s === Shape.Pennant) continue;
       return [surface >= 0 ? surface : y, id, depth];
     }
     return [0, 0, depth];

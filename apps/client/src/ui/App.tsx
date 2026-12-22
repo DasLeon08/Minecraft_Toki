@@ -29,6 +29,8 @@ import { CompassBar, MapScreen } from './MapScreen';
 import { BuildBar, PlansScreen } from './PlansScreen';
 import { EffectList } from './Effects';
 import { SignScreen } from './SignScreen';
+import { Button } from './Button';
+import { DailyEnd, DailyHud, DailyScreen } from './DailyScreens';
 import { PixelText } from './PixelText';
 import { Hotbar, InventoryScreen } from './Inventory';
 import {
@@ -38,6 +40,7 @@ import {
   attackCharge,
   burning,
   chatLog,
+  dailyInfo,
   deathMessage,
   hurtAt,
   hudHidden,
@@ -80,15 +83,6 @@ export function Title({ text }: { text: string }) {
   );
 }
 
-function Button(props: { onClick?: () => void; disabled?: boolean; children: preact.ComponentChildren; kind?: 'primary' | 'danger'; title?: string }) {
-  const label = typeof props.children === 'string' ? <PixelText text={props.children} px={2} /> : props.children;
-  return (
-    <button class={`btn ${props.kind ?? ''}`} onClick={props.onClick} disabled={props.disabled} title={props.title}>
-      {label}
-    </button>
-  );
-}
-
 /** Vollbild umschalten; dort lässt sich in Chrome/Edge auch Strg+W abfangen. */
 function FullscreenButton() {
   const [on, setOn] = useState(!!document.fullscreenElement);
@@ -126,18 +120,23 @@ function MainMenu() {
       <p class="tagline">
         <PixelText text="Bauen · Graben · Überleben" px={2} />
       </p>
-      <div class="stack">
-        <Button kind="primary" onClick={() => (screen.value = 'worlds')}>
-          Einzelspieler
-        </Button>
-        <Button
-          onClick={() => {
-            mpStatus.value = '';
-            screen.value = 'multiplayer';
-          }}
-        >
-          Mehrspieler
-        </Button>
+      <div class="menu-stack">
+        <div class="wide-btn">
+          <Button kind="primary" onClick={() => (screen.value = 'worlds')}>
+            Einzelspieler
+          </Button>
+        </div>
+        <div class="wide-btn">
+          <Button
+            onClick={() => {
+              mpStatus.value = '';
+              screen.value = 'multiplayer';
+            }}
+          >
+            Mehrspieler
+          </Button>
+        </div>
+        <Button onClick={() => (screen.value = 'daily')}>Tagesaufgabe</Button>
         <Button onClick={() => (screen.value = 'plans')}>Baupläne</Button>
         <Button
           onClick={() => {
@@ -557,6 +556,7 @@ function Hud() {
       <GoalToast />
       {buildInfo.value && <BuildBar info={buildInfo.value} />}
       {bossInfo.value && <BossBar />}
+      <DailyHud />
       {playing && eatProgress.value > 0 && (
         <div class="eat-bar">
           <div style={{ width: `${Math.round(eatProgress.value * 100)}%` }} />
@@ -620,7 +620,8 @@ function RulesPanel() {
 
 function PauseMenu() {
   const r = roomInfo.value;
-  const canSwitchMode = !r || r.host;
+  const daily = !!dailyInfo.value;
+  const canSwitchMode = !daily && (!r || r.host);
   return (
     <div class="screen overlay">
       <div class="panel pause">
@@ -656,7 +657,7 @@ function PauseMenu() {
           )}
           {canSwitchMode && worldRules.value && <RulesPanel />}
           <div class="span">
-            <Button onClick={() => void quitGame(true)}>{r ? (r.host ? 'Raum schliessen & speichern' : 'Raum verlassen') : 'Speichern & zum Menü'}</Button>
+            <Button onClick={() => void quitGame(true)}>{r ? (r.host ? 'Raum schliessen & speichern' : 'Raum verlassen') : daily ? 'Lauf abbrechen' : 'Speichern & zum Menü'}</Button>
           </div>
         </div>
       </div>
@@ -925,6 +926,7 @@ export function App() {
     s === 'goals' ||
     s === 'map' ||
     s === 'sign' ||
+    s === 'dailyEnd' ||
     (s === 'plans' && !!currentGame()) ||
     ((s === 'settings' || s === 'keys') && settingsReturn.value === 'paused');
   return (
@@ -945,6 +947,8 @@ export function App() {
       {s === 'map' && <MapScreen />}
       {s === 'sign' && <SignScreen />}
       {s === 'plans' && <PlansScreen />}
+      {s === 'daily' && <DailyScreen />}
+      {s === 'dailyEnd' && <DailyEnd />}
       {s === 'keys' && <KeysScreen />}
       {s === 'multiplayer' && <MultiplayerScreen />}
       {s === 'chat' && <ChatInput />}

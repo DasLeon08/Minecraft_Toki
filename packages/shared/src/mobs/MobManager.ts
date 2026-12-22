@@ -1,5 +1,5 @@
 /** Verwaltet alle Kreaturen einer Welt: Spawnen, Ticken, Schaden, Zucht, Speichern. */
-import { FLUID_KIND, GRASS, IS_OPAQUE, OAK_PLANKS, SNOWY_GRASS } from '../registry/blocks';
+import { FLUID_KIND, GRASS, IRON_BLOCK, IS_OPAQUE, OAK_PLANKS, SNOWY_GRASS } from '../registry/blocks';
 import { Rune, runeLevel } from '../sim/runes';
 import { EGG, getItem } from '../registry/items';
 import type { PlayerState } from '../sim/PlayerState';
@@ -143,6 +143,7 @@ export class MobManager {
   private environment(m: Mob, day: boolean): void {
     const sim = this.sim;
     if (m.y < -20) {
+      if (m.def.brain === 'gefaehrt') sim.vehicles.empty(m);
       this.list.delete(m.id);
       return;
     }
@@ -243,10 +244,11 @@ export class MobManager {
       by.foe = m.id;
     }
     if (m.def.brain === 'gefaehrt') {
-      // Im Kreativmodus verschwindet der Kahn sofort und ohne Beute
+      // Im Kreativmodus verschwinden Kahn und Lore sofort und ohne Beute
       const free = by?.mode === 'creative';
-      sim.sound('break', m.x, m.y + 0.3, m.z, OAK_PLANKS);
-      sim.particles('break', m.x, m.y + 0.4, m.z, m.health <= 0 || free ? 26 : 6, OAK_PLANKS);
+      const stuff = m.def.type === MobType.Lore ? IRON_BLOCK : OAK_PLANKS;
+      sim.sound('break', m.x, m.y + 0.3, m.z, stuff);
+      sim.particles('break', m.x, m.y + 0.4, m.z, m.health <= 0 || free ? 26 : 6, stuff);
       if (m.health > 0 && !free) return true;
       sim.vehicles.empty(m);
       this.list.delete(m.id);
@@ -293,7 +295,11 @@ export class MobManager {
     if (!killer) return;
     const [a, b] = m.def.xp;
     sim.dropXp(a + sim.rand(b - a + 1), m.x, m.y + 0.4, m.z);
-    if (m.def.hostile) sim.goal(killer, 'kampf');
+    sim.orders.killed(killer, m.def.type);
+    if (m.def.hostile) {
+      killer.kills++;
+      sim.goal(killer, 'kampf');
+    }
     if (m.def.type === MobType.Sporling) sim.goal(killer, 'sporling');
     if (m.def.type === MobType.Steinhueter) sim.goal(killer, 'hueter');
   }
@@ -558,6 +564,7 @@ export class MobManager {
       if (d.seed) m.seed = d.seed | 0;
       m.profession = Number(d.profession) || 0;
       m.home = Array.isArray(d.home) && d.home.every(Number.isFinite) ? [d.home[0], d.home[1], d.home[2]] : null;
+      m.village = Array.isArray(d.village) && d.village.length === 2 && d.village.every(Number.isFinite) ? [d.village[0], d.village[1]] : null;
     }
   }
 }

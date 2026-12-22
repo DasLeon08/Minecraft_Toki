@@ -218,6 +218,10 @@ export class BlockActions {
       sim.rim.useLantern(x, y, z, d.state);
       return;
     }
+    if (d.kind === 'glocke') {
+      sim.ring(x, y, z);
+      return;
+    }
     if (d.kind === 'topf') {
       this.usePot(p, x, y, z, d.state);
       return;
@@ -295,6 +299,10 @@ export class BlockActions {
     }
     if (def.boat) {
       if (!p.vehicle) sim.vehicles.place(p, hit);
+      return;
+    }
+    if (def.cart) {
+      if (!p.vehicle) sim.vehicles.placeCart(p, hit);
       return;
     }
     if (def.bucket) this.useBucket(p, hit, def.bucket);

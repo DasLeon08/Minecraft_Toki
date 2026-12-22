@@ -43,9 +43,9 @@ export class MobRenderer {
   constructor(private readonly batch: BoxBatch) {}
 
   /** Gerade gezeigte Lage einer Kreatur (Mitspieler im Kahn, Angelschnur). */
-  where(id: number): { x: number; y: number; z: number; yaw: number; walk: number; swing: number; both: boolean } | null {
+  where(id: number): { x: number; y: number; z: number; yaw: number; walk: number; swing: number; both: boolean; cart: boolean } | null {
     const v = this.views.get(id);
-    return v ? { x: v.x, y: v.y, z: v.z, yaw: v.yaw, walk: v.walk, swing: v.swing, both: v.next[9] === 3 } : null;
+    return v ? { x: v.x, y: v.y, z: v.z, yaw: v.yaw, walk: v.walk, swing: v.swing, both: v.next[9] === 3, cart: v.next[1] === MobType.Lore } : null;
   }
 
   get count(): number {
@@ -120,6 +120,7 @@ export class MobRenderer {
       v.flat += ((v.next[1] === MobType.Schlickling && flags & MobFlag.Grazing ? 1 : 0) - v.flat) * Math.min(1, dt * 7);
       // Lage: Füsse, Drehung, Umfallen beim Tod
       this.base.makeRotationY(v.yaw);
+      if (v.next[1] === MobType.Lore) this.base.multiply(this.rot.makeRotationX(pose.headPitch));
       if (v.dying > 0) this.base.multiply(this.rot.makeRotationZ((Math.min(1, v.dying * 1.4) * Math.PI) / 2));
       this.base.multiply(this.rot.makeScale(scale * (1 + v.flat * 0.25), scale * (1 - v.flat * 0.74), scale * (1 + v.flat * 0.25)));
       this.base.setPosition(v.x, v.y + (v.dying > 0 ? def.width * 0.3 * v.dying : 0), v.z);

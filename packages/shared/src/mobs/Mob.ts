@@ -21,6 +21,8 @@ export interface MobSave {
   seed?: number;
   profession?: number;
   home?: [number, number, number];
+  /** Lage des Dorfsteins (Siedler). */
+  village?: [number, number];
   /** Gezähmter Begleiter sitzt. */
   sit?: boolean;
 }
@@ -58,6 +60,7 @@ export class Mob {
   seed = 0;
   profession = 0;
   home: [number, number, number] | null = null;
+  village: [number, number] | null = null;
   tradesUsed: number[] = [];
   tradeDay = -1;
   /** Spieler, mit dem gerade gehandelt wird. */
@@ -222,7 +225,7 @@ export class Mob {
       (this.love > 0 ? MobFlag.Love : 0) |
       (this.sitting ? MobFlag.Sitting : 0);
     // Kahn: Bit 0 = Ruderplatz besetzt, Bit 1 = hinterer Platz besetzt
-    const variant = this.def.type === MobType.Siedler ? this.profession : this.def.type === MobType.Kahn ? (this.riders[0] ? 1 : 0) | (this.riders[1] ? 2 : 0) : this.variant;
+    const variant = this.def.type === MobType.Siedler ? this.profession : this.def.type === MobType.Kahn ? (this.riders[0] ? 1 : 0) | (this.riders[1] ? 2 : 0) : this.def.type === MobType.Lore ? (this.riders[0] ? 1 : 0) : this.variant;
     return [this.id, this.def.type, r(this.x), r(this.y), r(this.z), r(this.yaw), r(this.headYaw), r(this.headPitch), flags, variant, Math.round((this.swell / 30) * 10), this.hurtTime > 0 ? 1 : 0];
   }
 
@@ -240,6 +243,7 @@ export class Mob {
       seed: this.seed || undefined,
       profession: this.profession || undefined,
       home: this.home ?? undefined,
+      village: this.village ?? undefined,
       sit: this.sitting || undefined,
     };
   }

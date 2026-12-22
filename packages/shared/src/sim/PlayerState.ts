@@ -3,6 +3,7 @@ import { getItem, maxDurability } from '../registry/items';
 import { addToSlots, cloneStack, PlayerInventory, type ItemStack, type Slot, type Window, Container } from './inventory';
 import { Effect, EFFECTS, type ActiveEffect } from './effects';
 import { GOALS } from './goals';
+import { cleanOrders, orderView, type ActiveOrder, type OrderView } from './orders';
 import { Rune, runeLevel } from './runes';
 
 export type GameMode = 'creative' | 'survival';
@@ -49,6 +50,8 @@ export interface PlayerSnapshot {
   effects: ActiveEffect[];
   /** Eigenes Bett (Wiedereinstieg) – für Karte und Kompass. */
   home: { x: number; y: number; z: number } | null;
+  /** Laufende Aufträge. */
+  orders: OrderView[];
 }
 
 export interface PlayerPersist {
@@ -71,6 +74,11 @@ export interface PlayerPersist {
   cheated?: boolean;
   /** Hierhin führt die Linse vom Sternenrand zurück. */
   rimReturn?: { x: number; y: number; z: number };
+  orders?: ActiveOrder[];
+  /** Heute schon erledigt: [Siedler-Seed, Tag]. */
+  ordersDone?: [number, number][];
+  /** Ansehen je Dorf. */
+  fame?: [string, number][];
 }
 
 export interface OpenWindow {
@@ -126,6 +134,16 @@ export class PlayerState {
   xpPoints = 0;
   runeSeed = Math.floor(Math.random() * 0x7fffffff);
   readonly goals = new Set<string>();
+  orders: ActiveOrder[] = [];
+  readonly ordersDone = new Map<number, number>();
+  readonly fame = new Map<string, number>();
+  /** Schub in der Lore (−1 … 1) und zurückgelegte Strecke dieser Fahrt. */
+  drive = 0;
+  ridden = 0;
+  /** Dorf, in dem der Spieler gerade ist (für die Begrüssung). */
+  greeted = 0;
+  /** Besiegte feindliche Kreaturen seit dem Laden (Tagesaufgabe). */
+  kills = 0;
   /** Punkte in diesem Leben: gesammelte Erfahrung und erreichte Ziele. */
   score = 0;
   /** Weltzeit, zu der dieses Leben begann, und volle Tage seither. */
@@ -477,6 +495,7 @@ export class PlayerState {
       days: this.days,
       ranked: !this.cheated && this.mode === 'survival',
       home: this.spawn ? { ...this.spawn } : null,
+      orders: this.orders.map((o) => orderView(this, o)),
       effects: [...this.effects].map(([e, a]) => [e, a.level, a.ticks]),
     };
   }
@@ -506,6 +525,9 @@ export class PlayerState {
       bornAt: this.bornAt,
       cheated: this.cheated || undefined,
       rimReturn: this.rimReturn ?? undefined,
+      orders: this.orders.length ? this.orders.map((o) => ({ ...o })) : undefined,
+      ordersDone: this.ordersDone.size ? [...this.ordersDone] : undefined,
+      fame: this.fame.size ? [...this.fame] : undefined,
     };
   }
 
@@ -515,6 +537,11 @@ export class PlayerState {
     this.inventory.offhand.load([p.offhand ?? null]);
     const r = p.rimReturn;
     this.rimReturn = r && [r.x, r.y, r.z].every(Number.isFinite) ? { x: r.x, y: r.y, z: r.z } : null;
+    this.orders = cleanOrders(p.orders);
+    this.ordersDone.clear();
+    for (const e of Array.isArray(p.ordersDone) ? p.ordersDone.slice(0, 200) : []) if (Array.isArray(e) && Number.isFinite(e[0]) && Number.isFinite(e[1])) this.ordersDone.set(e[0], e[1]);
+    this.fame.clear();
+    for (const e of Array.isArray(p.fame) ? p.fame.slice(0, 200) : []) if (Array.isArray(e) && Number.isFinite(e[1])) this.fame.set(String(e[0]).slice(0, 40), Math.max(0, Math.min(999, Math.floor(e[1]))));
     this.effects.clear();
     for (const e of Array.isArray(p.effects) ? p.effects : []) if (Array.isArray(e) && EFFECTS[e[0]] && e[2] > 0) this.addEffect(e[0], Math.max(1, Math.min(2, Math.floor(e[1]) || 1)), Math.min(12000, Math.floor(e[2]) || 0));
     this.selected = Math.max(0, Math.min(8, p.selected ?? 0));

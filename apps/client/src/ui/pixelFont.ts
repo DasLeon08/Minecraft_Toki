@@ -30,9 +30,6 @@ const G: Record<string, string[]> = {
   X: ['#...#', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '#...#'],
   Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
   Z: ['#####', '....#', '...#.', '..#..', '.#...', '#....', '#####'],
-  Ä: ['.#.#.', '.....', '.###.', '#...#', '#####', '#...#', '#...#'],
-  Ö: ['.#.#.', '.....', '.###.', '#...#', '#...#', '#...#', '.###.'],
-  Ü: ['.#.#.', '.....', '#...#', '#...#', '#...#', '#...#', '.###.'],
   0: ['.###.', '#...#', '#..##', '#.#.#', '##..#', '#...#', '.###.'],
   1: ['..#..', '.##..', '..#..', '..#..', '..#..', '..#..', '.###.'],
   2: ['.###.', '#...#', '....#', '...#.', '..#..', '.#...', '#####'],
@@ -79,6 +76,9 @@ export function normalizePixelText(text: string): string {
     .replace(/[ÀÂ]/g, 'A');
 }
 
+/** Umlaute: volle Grossbuchstaben, die Punkte ragen zwei Pixel über die Schrifthöhe hinaus. */
+const UMLAUTS: Record<string, string> = { Ä: 'A', Ö: 'O', Ü: 'U' };
+
 export interface PixelRun {
   x: number;
   y: number;
@@ -91,8 +91,9 @@ export function layoutPixelText(text: string): { runs: PixelRun[]; width: number
   let x = 0;
   const chars = [...normalizePixelText(text)];
   chars.forEach((ch, i) => {
-    const g = G[ch] ?? G['?'];
+    const g = G[UMLAUTS[ch] ?? ch] ?? G['?'];
     const gw = g[0].length;
+    if (UMLAUTS[ch]) runs.push({ x: x + 1, y: -2, w: 1 }, { x: x + 3, y: -2, w: 1 });
     for (let y = 0; y < GLYPH_HEIGHT; y++) {
       const row = g[y];
       let start = -1;

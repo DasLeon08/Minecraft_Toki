@@ -344,6 +344,17 @@ export const TEXTURE_NAMES = [
   'silberbretter',
   'sternsplitter',
   'fahlstaub',
+  // Dörfer und Gleise
+  'schiene',
+  'schiene_kurve',
+  'triebschiene',
+  'triebschiene_an',
+  'meldeschiene',
+  'meldeschiene_an',
+  'glocke',
+  'wimpel',
+  'lore',
+  'lageskizze',
 ] as const;
 
 export type TextureName = (typeof TEXTURE_NAMES)[number];

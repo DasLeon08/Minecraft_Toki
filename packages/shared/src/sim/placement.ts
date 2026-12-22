@@ -36,6 +36,7 @@ import {
   type Facing,
 } from '../registry/blocks';
 import { WORLD_HEIGHT } from '../constants';
+import { placedShape } from '../world/rails';
 
 export type GetBlock = (x: number, y: number, z: number) => number;
 
@@ -133,6 +134,10 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
       const h = get(x + DIR_X[f], y + DIR_Y[f], z + DIR_Z[f]);
       return h < 0 || (defs[h]?.kind === 'stoesserkopf' && defs[h].state % 6 === f);
     }
+    case 'schiene':
+    case 'triebschiene':
+    case 'meldeschiene':
+      return supportsTop(below);
     case 'teppich':
       return below !== 0;
     case 'topf':
@@ -177,7 +182,7 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
   return true;
 }
 
-const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf', 'teppich', 'topf', 'tafel']);
+const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf', 'teppich', 'topf', 'tafel', 'schiene', 'triebschiene', 'meldeschiene']);
 
 /** Blöcke mit eigenen Regeln für `canStay` (sonst muss nichts geprüft werden). */
 export function needsSupport(id: number): boolean {
@@ -297,6 +302,16 @@ export function resolvePlacement(get: GetBlock, base: number, hit: PlaceHit, yaw
       break;
     case 'linse':
       id = stateOf(def.base, look);
+      break;
+    case 'schiene':
+    case 'triebschiene':
+    case 'meldeschiene':
+      id = stateOf(def.base, placedShape(get, x, y, z, def.base, look));
+      break;
+    case 'glocke':
+    case 'wimpel':
+      // Quer zur Blickrichtung
+      id = stateOf(def.base, look & 1);
       break;
     case 'tafel':
       if (hit.ny === 0 && !inPlace) id = stateOf(def.base, 4 + facingOf(hit.nx, hit.nz));

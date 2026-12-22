@@ -124,6 +124,10 @@ export interface ItemDef {
   throwable?: boolean;
   /** Lässt sich zu Wasser lassen. */
   boat?: boolean;
+  /** Lässt sich auf eine Schiene stellen. */
+  cart?: boolean;
+  /** Rechtsklick trägt einen unbekannten Ort auf der Karte ein (verbraucht sich). */
+  sketch?: boolean;
   /** Angel: Rechtsklick wirft aus bzw. holt ein. */
   rod?: boolean;
   /** Rechtsklick halten: blockt Angriffe von vorn. */
@@ -347,6 +351,8 @@ for (const [key, name, effect, seconds] of ELIXIR_LIST) {
 export const BLUEPRINT = item('bauplan', 'Bauplan', 'tool', 'bauplan', { plan: true, maxStack: 1 });
 export const STAR_SHARD = mat('sternsplitter', 'Sternsplitter');
 export const MOTH_DUST = mat('fahlstaub', 'Fahlstaub');
+export const CART = mat('lore', 'Lore', { maxStack: 1, cart: true });
+export const SKETCH = mat('lageskizze', 'Lageskizze', { maxStack: 16, sketch: true });
 
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [
@@ -372,6 +378,10 @@ export const ITEMS: readonly (ItemDef | undefined)[] = items;
 
 export function getItem(id: number): ItemDef | undefined {
   return items[id];
+}
+
+export function itemName(id: number): string {
+  return items[id]?.name ?? '?';
 }
 
 export function getItemByKey(key: string): ItemDef | undefined {

@@ -23,6 +23,26 @@ export function GoalsScreen() {
         <h2 class="title">
           <PixelText text={`Ziele ${done.size}/${GOALS.length}`} px={3} />
         </h2>
+        {(playerState.value?.orders.length ?? 0) > 0 && (
+          <div class="orders">
+            {playerState.value!.orders.map((o, i) => (
+              <div key={o.who} class={`order ${o.state}`}>
+                <span class="slot">
+                  <img src={itemIcon(o.icon)} alt="" />
+                </span>
+                <div class="order-text">
+                  <b>{o.title}</b>
+                  <small>
+                    für {o.who} · {o.state === 'fertig' ? 'erfüllt, hol dir den Lohn' : `${o.progress} von ${o.count}`}
+                  </small>
+                </div>
+                <button class="btn small" type="button" onClick={() => currentGame()?.order('drop', i)}>
+                  Aufgeben
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         <div class="goals">
           {GOALS.map((g) => {
             const reached = done.has(g.id);

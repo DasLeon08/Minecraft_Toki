@@ -64,6 +64,9 @@ export function planBlock(id: number): number {
     case 'glimmfackel':
     case 'trichter':
       return stateOf(d.base, s % 5);
+    case 'triebschiene':
+    case 'meldeschiene':
+      return stateOf(d.base, s % 6);
     case 'verzoegerer':
       return stateOf(d.base, s & 15);
     case 'sonnenauge':
@@ -103,7 +106,15 @@ export function rotateBlock(id: number, times: number): number {
     case 'falltuer':
       return four(12);
     case 'gate':
+    case 'glocke':
+    case 'wimpel':
       return r & 1 ? stateOf(d.base, s ^ 1) : id;
+    case 'schiene':
+    case 'triebschiene':
+    case 'meldeschiene': {
+      const shape = d.kind === 'schiene' ? s : s % 6;
+      return stateOf(d.base, s - shape + (shape < 2 ? shape ^ (r & 1) : shape < 6 ? 2 + ((shape - 2 + r) & 3) : 6 + ((shape - 6 + r) & 3)));
+    }
     case 'verzoegerer':
       return four(28);
     case 'hebel': {

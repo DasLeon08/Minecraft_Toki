@@ -10,6 +10,7 @@ export * from './blocksExtra';
 export * from './blocksGlimm';
 export * from './blocksDeko';
 export * from './blocksStern';
+export * from './blocksDorf';
 
 export const AIR = define(0, {
   key: 'luft',

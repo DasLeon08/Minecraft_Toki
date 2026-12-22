@@ -164,7 +164,7 @@ export class PlayerRenderer {
     const boat = p.ride ? this.boats?.where(p.ride) : null;
     let look = 0;
     if (boat) {
-      const s = boatSeat(boat.x, boat.y, boat.z, boat.yaw, p.seat ?? 0, boat.both);
+      const s = boat.cart ? { x: boat.x, y: boat.y + 0.2, z: boat.z } : boatSeat(boat.x, boat.y, boat.z, boat.yaw, p.seat ?? 0, boat.both);
       [x, y, z] = [s.x, s.y - 0.5, s.z];
       look = Math.max(-1.3, Math.min(1.3, ((yaw - boat.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI));
       yaw = boat.yaw;
@@ -179,7 +179,7 @@ export class PlayerRenderer {
       walk: f.walk,
       swing: boat ? 0 : f.swing,
       sitting: !!boat,
-      rowing: boat && (p.seat ?? 0) === 0 ? boat.walk * 0.5 : undefined,
+      rowing: boat && !boat.cart && (p.seat ?? 0) === 0 ? boat.walk * 0.5 : undefined,
       headYaw: look,
       headPitch: p.pitch,
       time: seconds,

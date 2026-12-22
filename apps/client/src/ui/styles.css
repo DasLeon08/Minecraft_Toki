@@ -1424,8 +1424,8 @@ body,
 }
 
 .trades {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 5px;
   margin-bottom: 14px;
 }
@@ -1449,6 +1449,84 @@ body,
 
 .trade:not(.ready) img {
   opacity: 0.5;
+}
+
+.order-card {
+  margin-bottom: 12px;
+}
+
+.standing {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+  font-size: 15px;
+}
+
+.standing span {
+  flex: none;
+}
+
+.standing-bar {
+  flex: 1;
+  height: 10px;
+  background: #05080f;
+  box-shadow: inset 2px 2px 0 #000, inset -2px -2px 0 #2a3850;
+}
+
+.standing-bar div {
+  height: 100%;
+  background: var(--accent);
+  box-shadow: inset 0 3px 0 #ffd98a, inset 0 -3px 0 #a8721c;
+}
+
+.order {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+  background: #1b2436;
+  box-shadow: inset 3px 3px 0 #2f3e58, inset -3px -3px 0 #0b101a;
+}
+
+.order.fertig {
+  background: #20402c;
+}
+
+.order .slot {
+  width: 42px;
+  height: 42px;
+  flex: none;
+}
+
+.order .slot img {
+  width: 32px;
+  height: 32px;
+}
+
+.order-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.order-text small {
+  display: block;
+  color: var(--muted);
+}
+
+.order .btn {
+  flex: none;
+}
+
+.order-none {
+  margin: 0;
+}
+
+.orders {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 12px;
 }
 
 .trade-arrow {
@@ -2037,6 +2115,88 @@ button.plan-card:focus-visible {
 }
 
 /* Endgegner */
+.menu-stack {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: min(460px, 100%);
+}
+
+.menu-stack .wide-btn {
+  display: grid;
+  grid-column: 1 / -1;
+}
+
+.daily-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 10px 0;
+}
+
+.daily-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: #1b2436;
+  box-shadow: inset 3px 3px 0 #2f3e58, inset -3px -3px 0 #0b101a;
+}
+
+.daily-task img {
+  width: 28px;
+  height: 28px;
+}
+
+.daily-task span {
+  flex: 1;
+}
+
+.daily-task b {
+  color: var(--accent);
+}
+
+.daily-task.done {
+  background: #20402c;
+  color: #a8f0b8;
+}
+
+.daily-hud {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: min(262px, 27vw);
+  font-size: 14px;
+  text-shadow: 0 1px 0 #000;
+}
+
+.daily-hud .daily-task {
+  padding: 3px 8px;
+  background: rgba(10, 15, 24, 0.62);
+  box-shadow: none;
+}
+
+.daily-hud .daily-task.done {
+  background: rgba(32, 90, 50, 0.72);
+}
+
+.daily-hud .daily-task img {
+  width: 20px;
+  height: 20px;
+}
+
+.daily-clock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  background: rgba(10, 15, 24, 0.72);
+}
+
+.daily-clock.soon {
+  color: #ff9a8a;
+}
+
 .boss-bar {
   position: absolute;
   top: 92px;

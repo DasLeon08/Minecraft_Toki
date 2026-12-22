@@ -23,6 +23,10 @@ export enum Shape {
   Box = 4,
   /** Vier senkrechte Flächen im Raster (Feldfrüchte). */
   Crop = 5,
+  /** Flache oder schräge Schiene. */
+  Rail = 6,
+  /** Eine dünne Fläche quer durch den Block (Wimpelkette). */
+  Pennant = 7,
 }
 
 /** Quader in 1/16-Block: x0, y0, z0, x1, y1, z1. */
@@ -73,7 +77,13 @@ export type BlockKind =
   | 'tafel'
   | 'linse'
   | 'sternlaterne'
-  | 'kokon';
+  | 'kokon'
+  // Dörfer und Gleise
+  | 'schiene'
+  | 'triebschiene'
+  | 'meldeschiene'
+  | 'glocke'
+  | 'wimpel';
 
 /** Einfärbung nach Biom: 0 = keine, 1 = Gras, 2 = Laub. */
 export type TintKind = 0 | 1 | 2;

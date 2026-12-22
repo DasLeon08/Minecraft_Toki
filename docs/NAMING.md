@@ -117,6 +117,18 @@ sind eigene Entwürfe in `packages/shared/src/gen/landmarks.ts`.
 Das Konzept ist eigenständig: Es gibt kein Portal aus Rahmenblöcken, keinen Drachen und keine Kristalle auf Türmen;
 der Kampf dreht sich um Licht, das die Spieler entzünden und die Motte wieder frisst.
 
+## Im Spiel (Version 0.5)
+
+| ID / Name | Entwurf |
+|---|---|
+| Aufträge, Ansehen (Fremd, Bekannt, Geschätzt, Ehrengast) | tägliche Bitten der Siedler, Texte in `sim/orders.ts` |
+| Fischer, Glimmtüftler, Kartenzeichner | neue Berufe mit eigener Kleidung (Südwester, Schutzbrille, Barett) |
+| Dorfnamen | aus zwei Silben zusammengesetzt (Haselwinkel, Moosbach …) |
+| `lore` / Lore | kupferbeschlagener Trog auf Rädern, ein Platz (technisch als Kreatur geführt) |
+| Schiene, Triebschiene, Meldeschiene | Weichen: ohne Signal geradeaus, mit Signal in den Abzweig |
+| Dorfglocke, Wimpelkette, Lageskizze | Dorfschmuck und Kartenhilfe |
+| Tagesaufgabe | gemeinsame Welt des Tages mit drei Aufgaben |
+
 Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –
 keine Gegenstücke, die nur umbenannt sind.
 

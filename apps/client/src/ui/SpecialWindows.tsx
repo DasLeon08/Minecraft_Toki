@@ -1,5 +1,5 @@
 /** Inhalte der Fenster Runentisch, Amboss und Handel. */
-import { BREW_PLANTS, brewResult, EFFECTS, ELIXIRS, getItem, GLIMM_DUST, isAgent, RUNE_CRYSTAL, runeLabel, RUNES, WATER_BOTTLE, type WindowSnapshot } from '@blockcraft/shared';
+import { BREW_PLANTS, brewResult, EFFECTS, ELIXIRS, getItem, GLIMM_DUST, isAgent, RUNE_CRYSTAL, runeLabel, RUNES, STANDING_FROM, STANDING_NAMES, WATER_BOTTLE, type WindowSnapshot } from '@blockcraft/shared';
 import { currentGame } from './controller';
 import { itemIcon } from './icons';
 import { playerState } from './state';
@@ -45,6 +45,47 @@ export function AnvilInfo({ w }: { w: WindowSnapshot }) {
     <p class={`hint center ${w.slots[2] && !ok ? 'warn' : ''}`}>
       {w.slots[2] ? `Kosten: ${cost} ${cost === 1 ? 'Stufe' : 'Stufen'}${ok ? '' : ' – dir fehlt Erfahrung'}` : 'Verbinde zwei gleiche Items oder repariere mit dem passenden Material.'}
     </p>
+  );
+}
+
+/** Ansehen im Dorf und der heutige Auftrag des Siedlers. */
+export function OrderCard({ w }: { w: WindowSnapshot }) {
+  const v = w.village;
+  const o = w.order;
+  const from = v ? STANDING_FROM[v.level] : 0;
+  return (
+    <div class="order-card">
+      {v && (
+        <div class="standing" title={v.next ? `Noch ${v.next - v.fame} Punkte bis ${STANDING_NAMES[v.level + 1]}` : 'Höchstes Ansehen erreicht'}>
+          <span>
+            <b>{v.name}</b> · {STANDING_NAMES[v.level]}
+          </span>
+          <div class="standing-bar">
+            <div style={{ width: `${v.next ? Math.round(((v.fame - from) / (v.next - from)) * 100) : 100}%` }} />
+          </div>
+        </div>
+      )}
+      {o ? (
+        <div class={`order ${o.state}`}>
+          <span class="slot">
+            <img src={itemIcon(o.icon)} alt="" draggable={false} />
+            {o.count > 1 && <span class="count">{o.count}</span>}
+          </span>
+          <div class="order-text">
+            <span>«{o.text}»</span>
+            <small>
+              Lohn: {o.coins} {o.coins === 1 ? 'Goldmünze' : 'Goldmünzen'} und Ansehen
+              {o.state === 'laeuft' && ` · ${o.progress} von ${o.count}`}
+            </small>
+          </div>
+          <button class="btn small primary" type="button" disabled={o.state === 'laeuft' || o.state === 'voll'} onClick={() => currentGame()?.order(o.state === 'fertig' ? 'deliver' : 'accept')}>
+            {o.state === 'offen' ? 'Annehmen' : o.state === 'fertig' ? 'Abgeben' : o.state === 'voll' ? 'Schon drei Aufträge' : 'Läuft'}
+          </button>
+        </div>
+      ) : (
+        <p class="hint order-none">Heute habe ich keinen Auftrag mehr für dich. Schau morgen wieder vorbei!</p>
+      )}
+    </div>
   );
 }
 

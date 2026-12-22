@@ -2,7 +2,7 @@
 export const GAME_NAME = 'Blockcraft';
 /** Namespace-Präfix für String-IDs (z. B. `bc:stein`). */
 export const NAMESPACE = 'bc';
-export const GAME_VERSION = '0.4.1';
+export const GAME_VERSION = '0.5.0';
 
 /** Kantenlänge einer Chunk-Spalte und einer Section in Blöcken. */
 export const CHUNK_SIZE = 16;

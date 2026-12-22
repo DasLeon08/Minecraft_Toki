@@ -93,6 +93,8 @@ export function selectionBoxes(id: number, get: GetBlock, x: number, y: number, 
     case Shape.Box:
       return renderBoxes(d, get(x, y, z - 1), get(x + 1, y, z), get(x, y, z + 1), get(x - 1, y, z));
     case Shape.Crop:
+    case Shape.Rail:
+    case Shape.Pennant:
       return d.boxes ?? PLANT_BOX;
     default:
       return FULL_BOX;

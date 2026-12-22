@@ -60,6 +60,9 @@ import { tickRandom } from './randomTicks';
 import { cleanRules, DEFAULT_RULES, type WorldRules } from './rules';
 import { Rune, runeLevel } from './runes';
 import { useRod } from './fishing';
+import { PROFESSIONS } from '../mobs/trades';
+import { Orders, villageName } from './orders';
+import { Rails } from './rails';
 import { Rim } from './rim';
 import { Vehicles } from './vehicles';
 import { WindowManager } from './windows';
@@ -156,6 +159,8 @@ export class Sim {
   readonly rim: Rim;
   readonly glimm: Glimmwerk;
   readonly vehicles: Vehicles;
+  readonly rails: Rails;
+  readonly orders: Orders;
   readonly itemManager: ItemManager;
   /** Weltspawn (wird vom Spiel gesetzt). */
   spawn = { x: 0.5, y: 80, z: 0.5 };
@@ -196,6 +201,8 @@ export class Sim {
     this.rim = new Rim(this);
     this.glimm = new Glimmwerk(this);
     this.vehicles = new Vehicles(this);
+    this.rails = new Rails(this);
+    this.orders = new Orders(this);
     if (opts.spawnMobs === false) this.mobs.spawning = false;
     if (opts.maxMobs !== undefined) {
       this.mobs.hostileCap = opts.maxMobs;
@@ -400,6 +407,10 @@ export class Sim {
       case 'trade':
         this.windows.trade(p, msg.index);
         break;
+      case 'order':
+        if (msg.act === 'drop') this.orders.drop(p, msg.index ?? -1);
+        else this.windows.order(p, msg.act);
+        break;
       case 'creativePick':
         if (p.mode !== 'creative') break;
         p.cursor = msg.id > 0 && isValidItem(msg.id) ? { id: msg.id, count: Math.max(1, Math.min(maxStack(msg.id), msg.count | 0)) } : null;
@@ -459,6 +470,11 @@ export class Sim {
         this.releaseBow(p, !!msg.cancel);
         break;
       case 'throwItem':
+        if (getItem(p.heldId() ?? 0)?.sketch) {
+          p.consumeHeld();
+          this.sound('order', p.x, p.y + 1.4, p.z, undefined, 1.5);
+          break;
+        }
         if (getItem(p.heldId() ?? 0)?.throwable && this.tickCount - p.lastThrow >= 4) {
           p.lastThrow = this.tickCount;
           this.objects.throwEgg(p);
@@ -516,6 +532,7 @@ export class Sim {
     p.onLadder = !!m.onLadder;
     if (p.dead) return;
     if (p.vehicle) {
+      p.drive = Number.isFinite(m.drive) ? Math.max(-1, Math.min(1, m.drive!)) : 0;
       if (m.ride) this.vehicles.steer(p, m.ride);
       return;
     }
@@ -974,6 +991,7 @@ export class Sim {
       if (dy === 1) this.checkGravity(x, y + 1, z);
     }
     this.glimm.changed(x, y, z, old);
+    this.rails.changed(x, y, z, old);
   }
 
   private readonly get = (x: number, y: number, z: number): number => (y < 0 || y >= WORLD_HEIGHT ? AIR : this.world.getBlockOrUnloaded(x, y, z));
@@ -1147,8 +1165,42 @@ export class Sim {
         this.villages.delete(k);
         continue;
       }
-      for (const p of this.players.values()) if (Math.hypot(p.x - x, p.z - z) < 28) this.goal(p, 'dorf');
+      for (const p of this.players.values()) {
+        const d = Math.hypot(p.x - x, p.z - z);
+        if (d < 28) this.goal(p, 'dorf');
+        if (d < 30 && p.greeted !== k) {
+          p.greeted = k;
+          this.notice(p, `Willkommen in ${villageName(this.seed, x, z)}`);
+        } else if (d > 60 && p.greeted === k) p.greeted = 0;
+      }
       if (id === VILLAGE_STONE[0]) this.populateVillage(x, y, z);
+    }
+  }
+
+  /** Nächster bekannter Dorfstein im Umkreis (x, z). */
+  villageNear(x: number, z: number, range: number): [number, number] | null {
+    let best: [number, number] | null = null;
+    let bd = range;
+    for (const k of this.villages) {
+      const [vx, , vz] = keyPos(k);
+      const d = Math.hypot(vx - x, vz - z);
+      if (d < bd) {
+        bd = d;
+        best = [vx, vz];
+      }
+    }
+    return best;
+  }
+
+  /** Die Dorfglocke ruft Siedler nach Hause und verrät feindliche Kreaturen in der Nähe. */
+  ring(x: number, y: number, z: number): void {
+    this.sound('bell', x + 0.5, y + 0.6, z + 0.5);
+    this.particles('note', x + 0.5, y + 1.1, z + 0.5, 3);
+    for (const m of this.mobs.list.values()) {
+      const d = Math.hypot(m.x - x, m.y - y, m.z - z);
+      if (m.dying > 0 || d > 40) continue;
+      if (m.def.type === MobType.Siedler) m.panic = 300;
+      else if (m.def.hostile) this.particles('rune', m.x, m.y + m.height + 0.4, m.z, 10);
     }
   }
 
@@ -1168,6 +1220,10 @@ export class Sim {
           if (d.kind === 'bed' && d.state < 4) beds.push([bx, by, bz]);
         }
     this.setBlock(x, y, z, VILLAGE_STONE[1]);
+    // Jedes Dorf hat eine andere Mischung von Berufen, ein Bauer ist immer dabei
+    const jobs = [0];
+    const rest = PROFESSIONS.map((_, i) => i).slice(1);
+    for (let h = hashInts(this.seed, x, z, 55) >>> 0; rest.length; h = hashInts(h, rest.length) >>> 0) jobs.push(rest.splice(h % rest.length, 1)[0]);
     beds.slice(0, 8).forEach((b, i) => {
       let spot: [number, number, number] | null = null;
       for (const [dx, dz] of [
@@ -1182,7 +1238,7 @@ export class Sim {
       ])
         if (!spot && this.standable(b[0] + dx, b[1], b[2] + dz)) spot = [b[0] + dx, b[1], b[2] + dz];
       const s = spot ?? [b[0], b[1] + 1, b[2]];
-      this.mobs.add(MobType.Siedler, s[0] + 0.5, s[1], s[2] + 0.5, { home: s, profession: i % 4, seed: hashInts(this.seed, b[0], b[1], b[2]) >>> 1 });
+      this.mobs.add(MobType.Siedler, s[0] + 0.5, s[1], s[2] + 0.5, { home: s, village: [x, z], profession: jobs[i % jobs.length], seed: hashInts(this.seed, b[0], b[1], b[2]) >>> 1 });
     });
   }
 
@@ -1205,6 +1261,7 @@ export class Sim {
     this.glimm.tick();
     this.builder.tick();
     this.rim.tick();
+    this.orders.tick();
     this.tickStructures();
     this.tickSleep();
     for (const p of this.players.values()) this.tickPlayer(p);
@@ -1238,13 +1295,15 @@ export class Sim {
     if (p.health < before) this.emit({ t: 'hurt', yaw: p.yaw }, p.id);
     // Jeder Tod wird genau einmal behandelt, egal woher der Schaden kam
     if (p.dead && !p.deathHandled) this.onDeath(p);
-    if (p.window?.win.kind === 'furnace' || p.window?.win.kind === 'kessel') this.windows.send(p);
+    if (!p.dirty && (p.window?.win.kind === 'furnace' || p.window?.win.kind === 'kessel')) this.windows.send(p);
     if (p.window?.mob) {
       const m = this.mobs.list.get(p.window.mob);
       if (!m || m.dying > 0 || Math.hypot(m.x - p.x, m.z - p.z) > 7) this.windows.close(p);
     }
     if (p.dirty) {
       p.dirty = false;
+      // Aufgesammeltes und Auftragsfortschritt auch in offenen Fenstern zeigen
+      if (p.window) this.windows.send(p);
       this.emit({ t: 'player', state: p.snapshot() }, p.id);
     }
   }

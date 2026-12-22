@@ -5,6 +5,9 @@ import {
   createGenerator,
   encodeFrame,
   Frame,
+  DAILY_START_TIME,
+  dailyDay,
+  dailySeed,
   GENERATOR_VERSION,
   knownGenerator,
   getBlock,
@@ -24,7 +27,8 @@ import { copyWorld, forgetCopy, restoreCopies } from '../storage/cloud';
 import { benchMode, env, testMode } from '../config/env';
 import { Game, type GameOptions, type JoinedInfo } from '../game/Game';
 import { WorldStore, type WorldMeta } from '../storage/WorldStore';
-import { mapPoints, chatLog, errorText, invitedCode, mpStatus, openedPlan, playerState, shareState, roomInfo, screen, showNotice, suggestedName, windowState, worldRules } from './state';
+import {
+  dailyInfo, mapPoints, chatLog, errorText, invitedCode, mpStatus, openedPlan, playerState, shareState, roomInfo, screen, showNotice, suggestedName, windowState, worldRules } from './state';
 
 export const worlds = signal<WorldMeta[]>([]);
 export const worldSizes = signal<Record<string, number>>({});
@@ -193,6 +197,14 @@ export async function createWorld(name: string, seedText: string, mode: GameMode
   await playWorld(meta);
 }
 
+/** Startet die heutige Tagesaufgabe in einer Welt, die nur für diesen Lauf besteht. */
+export async function playDaily(): Promise<void> {
+  const day = dailyDay(Date.now());
+  dailyInfo.value = null;
+  const meta: WorldMeta = { ...memoryMeta('Tagesaufgabe', dailySeed(day), 'survival'), time: DAILY_START_TIME, rules: cleanRules({}) };
+  await startGame(meta, { daily: day });
+}
+
 /** Welten aus einer neueren Spielversion nicht mit falscher Landschaft öffnen (z. B. alter Tab, neueres Gerät). */
 function tooNew(meta: WorldMeta): boolean {
   if (knownGenerator(meta.genVersion ?? 2)) return false;
@@ -211,7 +223,8 @@ export async function playWorld(meta: WorldMeta): Promise<void> {
 async function startGame(meta: WorldMeta, options: GameOptions): Promise<void> {
   if (!gameContainer) throw new Error('Kein Spielcontainer');
   if (game) await quitGame(false);
-  game = new Game(gameContainer, store, meta, options);
+  // Die Tagesaufgabe hinterlässt keine Spuren im Speicher
+  game = new Game(gameContainer, options.daily === undefined ? store : null, meta, options);
   exposeTestHooks();
   try {
     await game.start();
@@ -367,7 +380,8 @@ export async function quitGame(toMenu = true): Promise<void> {
   }
   if (toMenu) {
     await refreshWorlds();
-    screen.value = g?.remote ? 'multiplayer' : 'worlds';
+    screen.value = dailyInfo.value ? 'daily' : g?.remote ? 'multiplayer' : 'worlds';
+    dailyInfo.value = null;
   }
 }
 

@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { PROTOCOL_VERSION, ChunkColumn, decodeColumnFull, decodeFrame, encodeColumn, encodeFrame, Frame, STONE, BRICKS, AIR, SIGN, GENERATOR_VERSION, encodeBlueprint, RIM_ARRIVAL, type AnyServerEvent } from '@blockcraft/shared';
+import { PROTOCOL_VERSION, ChunkColumn, decodeColumnFull, decodeFrame, encodeColumn, encodeFrame, Frame, STONE, BRICKS, RAIL, AIR, SIGN, GENERATOR_VERSION, encodeBlueprint, RIM_ARRIVAL, type AnyServerEvent } from '@blockcraft/shared';
 import { loadConfig } from '../src/config';
 import { createLogger } from '../src/log';
 import { RateLimiter } from '../src/rooms/RoomManager';
@@ -250,6 +250,43 @@ describe('Multiplayer-Räume', () => {
     expect(state.rules?.difficulty).toBe(0);
     host.close();
     guest.close();
+  });
+
+  it('Auftrag und Lore: annehmen, einsteigen und mitfahren über das Netz', async () => {
+    const col = new ChunkColumn(0, 0);
+    for (let x = 0; x < 16; x++)
+      for (let z = 0; z < 16; z++) {
+        col.setBlock(x, 50, z, STONE);
+        if (z === 8) col.setBlock(x, 51, z, RAIL[1]);
+      }
+    const { host, code } = await hostRoom('Host', [[0, 0, encodeColumn(col)]], {
+      mode: 'survival',
+      spawn: { x: 8.5, y: 51, z: 10.5 },
+      mobs: [
+        { type: 'siedler', x: 7.5, y: 51, z: 11.5, yaw: 0, health: 20, seed: 5, profession: 0, home: [7, 51, 11] },
+        { type: 'lore', x: 6.5, y: 51.1, z: 8.5, yaw: 0, health: 5 },
+      ],
+    });
+    const room = server.rooms.get(code)!;
+    room.sim.mobs.spawning = false;
+    const mob = (key: string) => [...room.sim.mobs.list.values()].find((m) => m.def.key === key)!;
+    host.send({ t: 'useMob', mob: mob('siedler').id });
+    const w = await host.wait('window', (e) => e.window?.kind === 'trade');
+    expect(w.window!.order?.state).toBe('offen');
+    host.send({ t: 'order', act: 'accept' });
+    await host.wait('player', (e) => e.state.orders.length === 1);
+    host.send({ t: 'closeWindow' });
+    host.send({ t: 'useMob', mob: mob('lore').id });
+    const ride = await host.wait('ride');
+    expect(ride.cart).toBe(true);
+    const x0 = mob('lore').x;
+    for (let i = 0; i < 30; i++) {
+      const m = mob('lore');
+      host.send({ t: 'playerState', x: m.x, y: m.y + 0.12, z: m.z, yaw: -Math.PI / 2, pitch: 0, inWater: false, eyesInWater: false, sprinting: false, jumped: false, landedFrom: 0, drive: 1 });
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    expect(mob('lore').x).toBeGreaterThan(x0 + 1.5);
+    host.close();
   });
 
   it('herumliegende Items sieht auch, wer später beitritt oder erst hinläuft', async () => {

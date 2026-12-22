@@ -360,6 +360,19 @@ export class Sound {
         this.tone(1200, 1600, 0.1, 0.16, 'triangle', x, y, z);
         setTimeout(() => this.tone(1500, 1900, 0.12, 0.16, 'triangle', x, y, z), 90);
         break;
+      case 'order': {
+        // Zwei weiche Töne wie ein Handschlag
+        const k = pitch;
+        this.tone(440 * k, 440 * k, 0.16, 0.16, 'triangle', x, y, z);
+        setTimeout(() => this.tone(660 * k, 660 * k, 0.28, 0.16, 'triangle', x, y, z), 110);
+        break;
+      }
+      case 'roll':
+        this.burst('stone', 0.14, x, y, z, 2.4 * pitch);
+        break;
+      case 'bell':
+        for (const [f, v] of [[523, 0.3], [1046, 0.16], [1396, 0.1], [2093, 0.05]]) this.tone(f, f * 0.995, 2.4, v, 'sine', x, y, z);
+        break;
       case 'stomp':
       case 'burst':
         this.burst('stone', 1, x, y, z, 0.3);

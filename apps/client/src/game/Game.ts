@@ -27,7 +27,9 @@ import {
   encodeColumn,
   getBlock,
   getItem,
+  DailyRun,
   inRim,
+  villageName,
   isValidItem,
   LightEngine,
   LocalTransport,
@@ -63,6 +65,7 @@ import { WorldMap } from '../map/WorldMap';
 import { PlayerController } from '../player/PlayerController';
 import { entityLight, type LightEnv } from '../render/entityLight';
 import { Renderer } from '../render/Renderer';
+import { rememberDaily } from '../ui/dailyBest';
 import { tokiAchievement, tokiEvent, tokiScore } from '../net/toki';
 import { settings } from '../settings';
 import { copySoon, copyWorld } from '../storage/cloud';
@@ -72,6 +75,7 @@ import {
   attackCharge,
   burning,
   chatLog,
+  dailyInfo,
   deathMessage,
   goalToast,
   hudHidden,
@@ -114,6 +118,8 @@ export interface RemoteSession {
 export interface GameOptions {
   /** Benchmark: nichts speichern, automatischer Kameraflug. */
   bench?: { seconds: number };
+  /** Tagesaufgabe (Nummer des Tages): eigene Welt ohne Speichern, begrenzte Zeit. */
+  daily?: number;
   /** Multiplayer: Verbindung zum Server (sonst Singleplayer mit lokaler Simulation). */
   remote?: RemoteSession;
 }
@@ -143,6 +149,7 @@ export class Game {
   readonly remote: RemoteSession | null;
   readonly players: PlayerRenderer;
   readonly map: WorldMap;
+  private daily: DailyRun | null = null;
   private remoteTime = 0;
   private readonly pendingHostWrites = new Set<Promise<void>>();
   private syncWaiter: (() => void) | null = null;
@@ -204,7 +211,7 @@ export class Game {
   ) {
     this.generator = createGenerator(meta.seed, meta.genVersion ?? 2);
     // Gäste behalten die Karte einer fremden Welt nur für diese Sitzung
-    this.map = new WorldMap(options.bench || (options.remote && !options.remote.joined.host) ? null : meta.id, this.world, this.generator);
+    this.map = new WorldMap(options.bench || options.daily !== undefined || (options.remote && !options.remote.joined.host) ? null : meta.id, this.world, this.generator);
     this.map.onPoints = () => (mapPoints.value = this.map.points);
     mapPoints.value = [];
     void this.map.load();
@@ -246,6 +253,7 @@ export class Game {
       notice: (t) => showNotice(t),
       onSelection: () => this.openPlans(),
     });
+    this.player.onSketch = () => this.readSketch();
     this.player.onPlan = (use) => (use ? this.planTool.use(this.planTarget) : this.planTool.cancel());
     this.renderer.scene.add(this.players.group, this.planTool.group);
     this.players.boats = this.renderer.mobs;
@@ -599,6 +607,10 @@ export class Game {
       case 'boss':
         bossInfo.value = ev.health > 0 ? { name: ev.name, health: ev.health, lit: ev.lit, blind: ev.blind } : null;
         break;
+      case 'mark':
+        if (!this.map.points.some((q) => Math.hypot(q.x - ev.x, q.z - ev.z) < 24)) this.map.addPoint({ name: ev.name, x: ev.x, y: 0, z: ev.z });
+        showNotice(`${ev.name} steht jetzt auf deiner Karte (M).`, 4500);
+        break;
       case 'lens':
         this.starSight(ev.x, ev.z);
         break;
@@ -610,8 +622,9 @@ export class Game {
         this.input.unlock();
         break;
       case 'ride':
-        this.player.setRide(ev.mob, ev.seat, ev.x, ev.y, ev.z, ev.yaw);
-        if (ev.mob) showNotice(ev.seat === 0 ? `Rudern mit den Lauftasten, aussteigen mit ${keyLabel(keybindings.value.sneak[0] ?? 'ShiftLeft')}.` : `Aussteigen mit ${keyLabel(keybindings.value.sneak[0] ?? 'ShiftLeft')}.`);
+        this.player.setRide(ev.mob, ev.seat, ev.x, ev.y, ev.z, ev.yaw, ev.cart);
+        if (ev.mob && ev.cart) showNotice(`Vorwärts und rückwärts schieben an, aussteigen mit ${keyLabel(keybindings.value.sneak[0] ?? 'ShiftLeft')}.`);
+        else if (ev.mob) showNotice(ev.seat === 0 ? `Rudern mit den Lauftasten, aussteigen mit ${keyLabel(keybindings.value.sneak[0] ?? 'ShiftLeft')}.` : `Aussteigen mit ${keyLabel(keybindings.value.sneak[0] ?? 'ShiftLeft')}.`);
         break;
       case 'death':
         deathMessage.value = ev.message;
@@ -678,14 +691,40 @@ export class Game {
   }
 
   /** Sternenlinse: die nächsten Bauwerke rundum als Wegpunkte eintragen. */
-  private starSight(x: number, z: number): void {
+  /** Lageskizze: verrät den nächsten Ort, der noch nicht auf der Karte steht. */
+  private readSketch(): boolean {
+    const b = this.player.body;
+    if (inRim(b.x)) {
+      showNotice('Hier hilft dir keine Skizze weiter.');
+      return false;
+    }
+    const next = this.placesNear(b.x, b.z)
+      .filter((f) => !this.map.points.some((q) => Math.hypot(q.x - f.x, q.z - f.z) < 24))
+      .sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
+    if (!next) {
+      showNotice('Die Skizze zeigt nur Orte, die du schon kennst.');
+      return false;
+    }
+    this.map.addPoint(next);
+    showNotice(`Die Skizze zeigt dir: ${next.name}. Schau auf die Karte (M).`, 6000);
+    return true;
+  }
+
+  /** Dörfer und Wahrzeichen im weiten Umkreis. */
+  private placesNear(x: number, z: number): { name: string; x: number; y: number; z: number }[] {
     const found: { name: string; x: number; y: number; z: number }[] = [];
     const add = (name: string, p: { x: number; y: number; z: number } | null | undefined): void => {
       if (p && Math.hypot(p.x - x, p.z - z) > 40) found.push({ name, x: p.x, y: p.y, z: p.z });
     };
-    add('Dorf', this.generator.structures?.findVillage(x, z, 2));
+    const village = this.generator.structures?.findVillage(x, z, 2);
+    if (village) add(villageName(this.meta.seed, village.x, village.z), village);
     const marks = this.generator.landmarks;
     if (marks) for (const kind of LANDMARK_KINDS) add(LANDMARK_NAMES[kind], marks.find(kind, x, z, 2, 40));
+    return found;
+  }
+
+  private starSight(x: number, z: number): void {
+    const found = this.placesNear(x, z);
     const fresh = found.filter((f) => !this.map.points.some((q) => Math.hypot(q.x - f.x, q.z - f.z) < 24));
     for (const f of fresh) this.map.addPoint(f);
     if (fresh.length) showNotice(`Die Sterne weisen dir den Weg: ${fresh.map((f) => f.name).join(', ')}. Schau auf die Karte (M).`, 7000);
@@ -738,8 +777,30 @@ export class Game {
     return { x: b.x, y: b.y, z: b.z, yaw: this.player.yaw, home: playerState.value?.home ?? null, players: this.players.positions() };
   }
 
+  /** Tagesaufgabe: Zeit, Aufgaben und Ende. */
+  private tickDaily(): void {
+    const day = this.options.daily;
+    if (day === undefined) return;
+    const run = (this.daily ??= new DailyRun(day, { x: this.spawn.x, z: this.spawn.z }));
+    if (run.over) return;
+    for (const t of run.tick(this.simPlayer)) {
+      showNotice(`Aufgabe erfüllt: ${t.text} (+${t.points})`, 5000);
+      this.sound.play('levelUp');
+    }
+    if (run.ticksLeft % 10 === 0 || run.over) dailyInfo.value = { day, left: Math.ceil(run.ticksLeft / TICKS_PER_SECOND), points: run.points, reached: [...run.reached], dead: this.simPlayer.dead };
+    if (!run.over) return;
+    if (!this.simPlayer.cheated) {
+      rememberDaily(day, run.points);
+      tokiScore(run.points, 'tag');
+    }
+    tokiEvent('tagesaufgabe');
+    this.suppressPause = true;
+    screen.value = 'dailyEnd';
+    this.input.unlock();
+  }
+
   private showDeath(): void {
-    if (screen.value === 'dead') return;
+    if (this.options.daily !== undefined || screen.value === 'dead') return;
     // Todesort merken: Dort liegen die Sachen
     if (this.phase === 'playing' && !worldRules.value?.keepInventory) {
       const b = this.player.body;
@@ -809,6 +870,9 @@ export class Game {
   runeChoose(index: number): void {
     this.transport.send({ t: 'runeChoose', index });
   }
+  order(act: 'accept' | 'deliver' | 'drop', index?: number): void {
+    this.transport.send({ t: 'order', act, index });
+  }
   trade(index: number): void {
     this.transport.send({ t: 'trade', index });
   }
@@ -869,7 +933,7 @@ export class Game {
     }
 
     // Im Mehrspieler läuft die Welt weiter
-    const paused = !this.remote && ['paused', 'settings', 'keys', 'goals', 'map', 'plans'].includes(screen.value);
+    const paused = !this.remote && ['paused', 'settings', 'keys', 'goals', 'map', 'plans', 'dailyEnd'].includes(screen.value);
     const dead = this.isDead;
     if (!paused) {
       this.acc += dt;
@@ -882,7 +946,11 @@ export class Game {
           this.footsteps(wasGround);
         }
         if (this.remote) this.remoteTime++;
-        else this.sim.tick();
+        else {
+          this.sim.tick();
+          this.tickDaily();
+          if (this.daily?.over) break;
+        }
         this.acc -= TICK_SECONDS;
         steps++;
       }
@@ -1035,7 +1103,7 @@ export class Game {
 
   /** Meldet neue Bestwerte an Toki: Tage sofort, Punkte am Ende eines Lebens und beim Verlassen. */
   private reportScore(p: PlayerSnapshot, end = p.dead): void {
-    if (!p.ranked || this.options.bench) return;
+    if (!p.ranked || this.options.bench || this.options.daily !== undefined) return;
     if (p.days > this.best.days) {
       this.best.days = p.days;
       tokiScore(p.days, 'tage');
