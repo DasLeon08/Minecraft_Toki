@@ -1,5 +1,6 @@
 /** Kreaturen als Daten: Werte, Beute, Verhalten. Eigene Entwürfe und Namen (siehe docs/NAMING.md). */
 import {
+  BERRIES,
   BOAT,
   CARROT,
   COOKED_GRUNZEL,
@@ -24,7 +25,7 @@ import {
   WHEAT_ITEM,
   WHEAT_SEEDS,
 } from '../registry/items';
-import { GLIMM_DUST, WOOL } from '../registry/blocks';
+import { CLAY, GLIMM_DUST, WOOL } from '../registry/blocks';
 import type { ItemStack } from '../sim/inventory';
 
 export enum MobType {
@@ -41,9 +42,13 @@ export enum MobType {
   Kahn = 10,
   Silberling = 11,
   Glimmqualle = 12,
+  Moosfuchs = 13,
+  Sandlaeufer = 14,
+  Schlickling = 15,
+  Glutfalter = 16,
 }
 
-export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle';
+export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter';
 
 export interface MobDef {
   type: MobType;
@@ -329,13 +334,92 @@ export const MOBS: readonly MobDef[] = [
     pitch: 1.6,
     loot: (r) => stack(GLIMM_DUST[0], n(r, 1, 3)),
   },
+  {
+    // Variante 0 = wild, 1 = gezähmt (siehe mobs/fox.ts)
+    type: MobType.Moosfuchs,
+    key: 'moosfuchs',
+    name: 'Moosfuchs',
+    killer: 'einem Moosfuchs',
+    hostile: false,
+    brain: 'begleiter',
+    health: 10,
+    width: 0.6,
+    height: 0.8,
+    speed: 0.07,
+    attack: 4,
+    heavy: 0,
+    xp: [1, 3],
+    food: [BERRIES],
+    sunWeak: false,
+    pitch: 1.6,
+    loot: (r) => stack(MOSS_CLUMP, n(r, 0, 1)),
+  },
+  {
+    // Stürmt heran, schlägt zu und zieht sich sofort wieder zurück
+    type: MobType.Sandlaeufer,
+    key: 'sandlaeufer',
+    name: 'Sandläufer',
+    killer: 'einem Sandläufer',
+    hostile: true,
+    brain: 'huscher',
+    health: 14,
+    width: 0.9,
+    height: 1.3,
+    speed: 0.09,
+    attack: 4,
+    heavy: 0,
+    xp: [5, 5],
+    food: [],
+    sunWeak: false,
+    pitch: 1.5,
+    loot: (r) => [...stack(LEATHER, n(r, 0, 2)), ...(r() < 0.12 ? stack(GOLD_COIN, n(r, 1, 2)) : [])],
+  },
+  {
+    // Liegt flach im Schlamm, bis jemand nahe kommt; seine Treffer kleben
+    type: MobType.Schlickling,
+    key: 'schlickling',
+    name: 'Schlickling',
+    killer: 'einem Schlickling',
+    hostile: true,
+    brain: 'schlamm',
+    health: 22,
+    width: 0.95,
+    height: 1,
+    speed: 0.055,
+    attack: 3,
+    heavy: 0.4,
+    xp: [5, 5],
+    food: [],
+    sunWeak: false,
+    pitch: 0.7,
+    loot: (r) => [...stack(CLAY, n(r, 0, 2)), ...stack(MOSS_CLUMP, n(r, 0, 1))],
+  },
+  {
+    type: MobType.Glutfalter,
+    key: 'glutfalter',
+    name: 'Glutfalter',
+    killer: 'einem Glutfalter',
+    hostile: false,
+    brain: 'falter',
+    health: 2,
+    width: 0.4,
+    height: 0.35,
+    speed: 0.022,
+    attack: 0,
+    heavy: 0,
+    xp: [0, 1],
+    food: [],
+    sunWeak: false,
+    pitch: 2.4,
+    loot: (r) => stack(GLIMM_DUST[0], r() < 0.5 ? 1 : 0),
+  },
 ];
 
 export const HOSTILE_TYPES = [MobType.Moderling, MobType.Dornling, MobType.Krabbler, MobType.Sporling];
 export const ANIMAL_TYPES = [MobType.Wollbock, MobType.Grunzel, MobType.Hornrind, MobType.Pickhuhn];
 
 /** Anzeige-Flags im Snapshot. */
-export const MobFlag = { Baby: 1, Sheared: 2, Fire: 4, Angry: 8, Dying: 16, Grazing: 32, Love: 64 } as const;
+export const MobFlag = { Baby: 1, Sheared: 2, Fire: 4, Angry: 8, Dying: 16, Grazing: 32, Love: 64, Sitting: 128 } as const;
 
 /** [id, typ, x, y, z, yaw, kopfYaw, kopfPitch, flags, variante, aufgebläht 0–10, verletzt 0/1] */
 export type MobSnapshot = [number, number, number, number, number, number, number, number, number, number, number, number];

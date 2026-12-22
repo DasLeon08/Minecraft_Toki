@@ -6,6 +6,8 @@ import type { World } from '../world/World';
 import { canStand, findPath } from './pathfind';
 import { MobType } from './registry';
 import type { Mob } from './Mob';
+import { thinkMoth } from './air';
+import { thinkFox } from './fox';
 import { isSwimmer, thinkWater } from './water';
 
 /** Freie Sichtlinie (nur undurchsichtige Blöcke stören). */
@@ -23,13 +25,13 @@ function sees(sim: Sim, m: Mob, p: PlayerState): boolean {
   return lineOfSight(sim.world, m.x, m.y + m.height * 0.85, m.z, p.x, p.y + 1.5, p.z);
 }
 
-const dist = (m: Mob, o: { x: number; y: number; z: number }): number => Math.hypot(o.x - m.x, o.y - m.y, o.z - m.z);
+export const dist = (m: { x: number; y: number; z: number }, o: { x: number; y: number; z: number }): number => Math.hypot(o.x - m.x, o.y - m.y, o.z - m.z);
 
 function targetable(p: PlayerState | undefined): p is PlayerState {
   return !!p && !p.dead && p.mode !== 'creative';
 }
 
-function nearestPlayer(sim: Sim, m: Mob, range: number, ok: (p: PlayerState) => boolean): PlayerState | null {
+export function nearestPlayer(sim: Sim, m: Mob, range: number, ok: (p: PlayerState) => boolean): PlayerState | null {
   let best: PlayerState | null = null;
   let bd = range;
   for (const p of sim.players.values()) {
@@ -43,7 +45,7 @@ function nearestPlayer(sim: Sim, m: Mob, range: number, ok: (p: PlayerState) => 
 }
 
 /** Geht zu einem Punkt (mit Wegfindung). Gibt true zurück, wenn das Ziel erreicht ist. */
-function goTo(sim: Sim, m: Mob, x: number, y: number, z: number, speed: number, near = 1, maxNodes = 350): boolean {
+export function goTo(sim: Sim, m: Mob, x: number, y: number, z: number, speed: number, near = 1, maxNodes = 350): boolean {
   if (Math.hypot(x - m.x, z - m.z) < near && Math.abs(y - m.y) < 2) {
     m.path = null;
     return true;
@@ -117,7 +119,7 @@ function steer(m: Mob, dx: number, dz: number, speed: number): void {
 }
 
 /** Zufälliges Umherwandern mit Pausen. */
-function wander(sim: Sim, m: Mob, speed: number, home?: { x: number; y: number; z: number; r: number }): void {
+export function wander(sim: Sim, m: Mob, speed: number, home?: { x: number; y: number; z: number; r: number }): void {
   if (m.path) {
     followPath(sim, m, speed);
     if (m.stuck > 40) {
@@ -153,7 +155,7 @@ function wander(sim: Sim, m: Mob, speed: number, home?: { x: number; y: number; 
 }
 
 /** Flucht in die Gegenrichtung von (x, z). */
-function flee(sim: Sim, m: Mob, x: number, z: number, speed: number): void {
+export function flee(sim: Sim, m: Mob, x: number, z: number, speed: number): void {
   if (!m.path || m.stuck > 15) {
     m.stuck = 0;
     const a = Math.atan2(m.z - z, m.x - x) + (sim.random() - 0.5) * 1.6;
@@ -171,6 +173,20 @@ function flee(sim: Sim, m: Mob, x: number, z: number, speed: number): void {
 // ---------------------------------------------------------------------------
 // Friedliche Kreaturen
 // ---------------------------------------------------------------------------
+
+/** Paarung: Herzen, aufeinander zugehen, Nachwuchs. Gibt true zurück, solange das Tier damit beschäftigt ist. */
+export function courtship(sim: Sim, m: Mob, s: number): boolean {
+  if (m.love <= 0) return false;
+  m.love--;
+  if (m.love % 20 === 0) sim.particles('heart', m.x, m.y + m.height + 0.2, m.z, 1);
+  const mate = sim.mobs.find(m, 9, (o) => o.def.type === m.def.type && o.love > 0 && !o.baby);
+  if (!mate) return false;
+  m.lookAt(mate.x, mate.y + mate.height * 0.8, mate.z);
+  if (dist(m, mate) < 1.4 + m.halfWidth) {
+    if (++m.special > 40) sim.mobs.breed(m, mate);
+  } else goTo(sim, m, mate.x, mate.y, mate.z, s, 0.8);
+  return true;
+}
 
 function thinkAnimal(sim: Sim, m: Mob): void {
   const s = m.def.speed;
@@ -190,18 +206,7 @@ function thinkAnimal(sim: Sim, m: Mob): void {
     }
     m.angry = 0;
   }
-  if (m.love > 0) {
-    m.love--;
-    if (m.love % 20 === 0) sim.particles('heart', m.x, m.y + m.height + 0.2, m.z, 1);
-    const mate = sim.mobs.find(m, 9, (o) => o.def.type === m.def.type && o.love > 0 && !o.baby);
-    if (mate) {
-      m.lookAt(mate.x, mate.y + mate.height * 0.8, mate.z);
-      if (dist(m, mate) < 1.4 + m.halfWidth) {
-        if (++m.special > 40) sim.mobs.breed(m, mate);
-      } else goTo(sim, m, mate.x, mate.y, mate.z, s, 0.8);
-      return;
-    }
-  }
+  if (courtship(sim, m, s)) return;
   // Futter lockt an
   const feeder = nearestPlayer(sim, m, 8, (p) => !p.dead && m.def.food.includes(p.heldId() ?? -1));
   if (feeder) {
@@ -279,7 +284,9 @@ function thinkSettler(sim: Sim, m: Mob): void {
 // Feindliche Kreaturen
 // ---------------------------------------------------------------------------
 
-function chaseAndHit(sim: Sim, m: Mob, p: PlayerState, speed: number): void {
+/** Verfolgen und zuschlagen; true, wenn ein Treffer gesessen hat. */
+function chaseAndHit(sim: Sim, m: Mob, p: PlayerState, speed: number): boolean {
+  let hit = false;
   const d = Math.hypot(p.x - m.x, p.z - m.z);
   m.lookAt(p.x, p.y + 1.5, p.z);
   const reach = m.halfWidth + 1;
@@ -287,10 +294,11 @@ function chaseAndHit(sim: Sim, m: Mob, p: PlayerState, speed: number): void {
     m.turnTo(Math.atan2(-(p.x - m.x), -(p.z - m.z)));
     if (m.attackCooldown <= 0 && sees(sim, m, p)) {
       m.attackCooldown = 20;
-      sim.mobs.hitPlayer(m, p, m.def.attack);
+      hit = sim.mobs.hitPlayer(m, p, m.def.attack);
     }
   }
   if (d > reach * 0.7) goTo(sim, m, p.x, p.y, p.z, speed, reach * 0.6);
+  return hit;
 }
 
 /** Ziel wählen bzw. behalten. */
@@ -418,6 +426,53 @@ function thinkHostile(sim: Sim, m: Mob): void {
       chaseAndHit(sim, m, p, s * 1.2);
       return;
     }
+    case 'huscher': {
+      const p = acquire(sim, m, 19);
+      if (!p) {
+        m.special = 0;
+        wander(sim, m, s * 0.6);
+        return;
+      }
+      if (m.special > 0) {
+        // Nach dem Schlag im Bogen zurückweichen
+        m.special--;
+        flee(sim, m, p.x, p.z, s * 1.25);
+        if (m.special === 0) m.path = null;
+        return;
+      }
+      chaseAndHit(sim, m, p, s * 1.45);
+      if (m.attackCooldown === 20) {
+        m.special = 26;
+        m.path = null;
+      }
+      return;
+    }
+    case 'schlamm': {
+      const p = acquire(sim, m, m.grazing > 0 ? 6.5 : 14);
+      if (!p) {
+        // Flach im Schlamm liegen, ab und zu ein Stück weiterkriechen
+        if (m.grazing > 0) m.grazing--;
+        else if (sim.rand(140) === 0) m.grazing = 400 + sim.rand(400);
+        else wander(sim, m, s * 0.5);
+        return;
+      }
+      if (m.grazing > 0) {
+        m.grazing = 0;
+        sim.particles('splash', m.x, m.y + 0.3, m.z, 12);
+        sim.mobSound('mobIdle', m);
+      }
+      const d = dist(m, p);
+      if (d > 1.8 && d < 4.5 && m.onGround && m.lostSight === 0 && sim.rand(18) === 0) {
+        m.vx += ((p.x - m.x) / d) * 0.4;
+        m.vz += ((p.z - m.z) / d) * 0.4;
+        m.vy = 0.36;
+      }
+      if (chaseAndHit(sim, m, p, s * 1.2)) {
+        p.slow = Math.max(p.slow, 60);
+        p.dirty = true;
+      }
+      return;
+    }
     default:
       wander(sim, m, s);
   }
@@ -427,6 +482,8 @@ export function think(sim: Sim, m: Mob): void {
   m.moveSpeed = 0;
   m.jump = false;
   if (isSwimmer(m.def.brain)) thinkWater(sim, m);
+  else if (m.def.brain === 'falter') thinkMoth(sim, m);
+  else if (m.def.brain === 'begleiter') thinkFox(sim, m);
   else if (m.def.brain === 'tier') thinkAnimal(sim, m);
   else if (m.def.brain === 'siedler') thinkSettler(sim, m);
   else thinkHostile(sim, m);

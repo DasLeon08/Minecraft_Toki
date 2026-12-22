@@ -3,6 +3,7 @@
  * Chunk-Streaming pro Spieler und Rück-Sync veränderter Chunks an den Host.
  */
 import {
+  createGenerator,
   applyBlockEntities,
   ChunkColumn,
   columnKey,
@@ -121,6 +122,7 @@ export class Room {
       seed: opts.seed,
       rules: opts.rules,
       maxMobs: opts.maxMobs,
+      generator: createGenerator(opts.seed, opts.genVersion),
     });
     this.sim.spawn = { ...opts.spawn };
     this.sim.loadItems(opts.items);

@@ -164,6 +164,45 @@ const PAINTERS: Record<string, Painter> = {
   qualle_rand: (c) => c.fill((x) => (x % 3 === 1 ? 0xfff0b0 : 0xc87420)),
   qualle_kern: plain(0xfff2b8),
   qualle_arm: (c) => c.fill((_x, y) => (y % 4 === 0 ? 0xfff0b0 : y % 4 === 2 ? 0xb8641c : 0xe0902e)),
+  // Moosfuchs: graubraunes Fell, heller Bauch, Farnohren
+  fuchs: (c, rng) => {
+    patches(c, rng, [0x7a5f45, 0x8b6d4f, 0x9c7c5a], 4, 0.45);
+    for (let x = 0; x < S; x++) for (let y = 12; y < S; y++) c.set(x, y, (x + y) % 3 ? 0xe4d6b8 : 0xd4c4a2);
+  },
+  fuchs_gesicht: face(hide([0x7a5f45, 0x8b6d4f, 0x9c7c5a]), ['......', 'mk..km', 'mk..km', 'ww..ww', 'wwwwww'], { m: 0xffc24a, k: 0x1a120c, w: 0xe8dcc0 }),
+  fuchs_bauch: hide([0xd4c4a2, 0xe4d6b8, 0xf0e6cc]),
+  fuchs_nase: face(plain(0xe4d6b8), ['..', 'kk'], { k: 0x1a120c }),
+  fuchs_ohr: (c) => c.fill((x, y) => (x % 4 === 0 ? 0x5c7a3a : y % 3 === 0 ? 0x86a84e : 0x6f9040)),
+  fuchs_schwanz: (c, rng) => {
+    patches(c, rng, [0x6e8a42, 0x7f9c4c, 0x8b6d4f], 4, 0.5);
+    for (let y = 0; y < S; y += 3) for (let x = 0; x < S; x += 2) c.set(x, y, 0xa8c468);
+  },
+  fuchs_bein: (c) => c.fill((x, y) => (y >= 3 ? 0x4a3626 : (x + y) % 5 === 0 ? 0x7a5f45 : 0x6b523a)),
+  halsband: (c) => c.fill((x) => (x % 5 === 2 ? 0xffd35a : 0xc8453a)),
+  // Sandläufer: Sandsteinplatten über dunklem Leib
+  laeufer_platte: (c, rng) => {
+    patches(c, rng, [0xcaa862, 0xd9bd7a, 0xe6cd92], 4, 0.45);
+    for (let x = 0; x < S; x++) {
+      c.set(x, 0, 0xf4e2b4);
+      c.set(x, 5, 0x9a7a44);
+      if (x % 6 === 4) for (let y = 1; y < 5; y++) c.set(x, y, 0xa88850);
+    }
+  },
+  laeufer_leib: hide([0x5a4230, 0x6a4e38, 0x7a5c42]),
+  laeufer_gesicht: face(hide([0x5a4230, 0x6a4e38, 0x7a5c42]), ['......', 'tT..Tt', '......', '.kkkk.'], { t: 0x2fb8c0, T: 0xd8ffff, k: 0x241810 }),
+  laeufer_kralle: (c) => c.fill((x, y) => ((x + y) % 5 === 0 ? 0xf4e8c8 : 0xe0cfa0)),
+  laeufer_bein: (c) => c.fill((x, y) => (y % 7 === 6 ? 0xd9bd7a : x % 3 === 0 ? 0x5a4230 : 0x7a5c42)),
+  // Schlickling: nasser Schlamm mit Blasen
+  schlick: (c, rng) => {
+    patches(c, rng, [0x4a4030, 0x5c503a, 0x6e6046, 0x565f38], 4, 0.5);
+    for (let i = 0; i < 6; i++) c.set(rng.int(1, 14), rng.int(1, 14), 0x8c8060);
+  },
+  schlick_gesicht: face((c, rng) => patches(c, rng, [0x4a4030, 0x5c503a, 0x6e6046], 4, 0.5), ['...........', '.gG.....Gg.', '.gg.....gg.', '...........', '..k.k.k.k..'], { g: 0xc8d85a, G: 0xf8ffc0, k: 0x1c160e }),
+  schilfhalm: (c) => c.fill((_x, y) => (y < 3 ? 0x6e4a28 : y % 4 === 0 ? 0x9cb04c : 0x7a943c)),
+  // Glutfalter
+  falter_fluegel: (c) => c.fill((x, y) => ((x + y) % 6 === 0 ? 0x5a3018 : (x * 3 + y) % 7 < 2 ? 0xffd878 : 0xff9a2e)),
+  falter_leib: plain(0x5a3018),
+  falter_glut: plain(0xfff2b8),
   metall: (c) => c.fill((x, y) => (y % 8 === 0 ? 0xffffff : y % 8 === 7 ? 0xa8a8a8 : (x + y) % 9 === 0 ? 0xf4f4f4 : 0xd8d8d8)),
 };
 

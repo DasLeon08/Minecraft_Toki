@@ -12,6 +12,7 @@ import {
   createGenerator,
   encodeColumn,
   GENERATOR_VERSION,
+  knownGenerator,
   SAVE_FORMAT_VERSION,
   type PackedColumn,
   type WorldGenerator,
@@ -305,6 +306,7 @@ export class WorldStore {
       items?: SavedItem[];
       mobs?: MobSave[];
     };
+    if (!knownGenerator(parsed.meta?.genVersion ?? 2)) throw new Error('Diese Welt stammt aus einer neueren Spielversion');
     const fresh = await this.createWorld(`${parsed.meta.name} (Import)`, parsed.meta.seed, parsed.meta.seedText, parsed.meta.mode);
     fresh.time = parsed.meta.time;
     fresh.genVersion = parsed.meta.genVersion;

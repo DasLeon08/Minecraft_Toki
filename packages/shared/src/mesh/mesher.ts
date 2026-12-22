@@ -11,6 +11,7 @@ import {
   IS_OPAQUE,
   LAYER,
   LIGHT_EMISSION,
+  LIGHT_FILTER,
   RenderLayer,
   SHAPE,
   Shape,
@@ -22,7 +23,7 @@ import {
 import { TINT_STRIDE, type TintMap } from '../gen/tints';
 import { isWire, wireLinks, wirePoints } from '../world/glimmWire';
 import { renderBoxes } from '../world/shapes';
-import { PAD, padIndex } from './padded';
+import { PAD, PAD_VOLUME, padIndex } from './padded';
 
 const isFluid = (id: number): boolean => FLUID_KIND[id] !== 0;
 
@@ -142,8 +143,36 @@ const AXES: [number, number, number][] = [
 // Masken-Layout C: Farbschlüssel (18 Bit) | Block-ID (ab Bit 18)
 
 /** Erzeugt die Mesh-Daten einer Section aus gepaddeten Daten (18³). `tints`: Farben für Gras und Laub an den Blockecken der Spalte. */
+const softLight = new Uint8Array(PAD_VOLUME);
+/**
+ * Stufen und Treppen lassen kein Licht durch, ihre eigene Zelle ist darum dunkel. Volle Blöcke daneben
+ * stünden sonst schwarz da: für sie gilt in solchen Zellen das Licht des hellsten Nachbarn.
+ */
+function liftPartial(blocks: Uint16Array, light: Uint8Array): Uint8Array {
+  let out = light;
+  for (let p = 0; p < PAD_VOLUME; p++) {
+    const id = blocks[p];
+    if (id === 0 || light[p] !== 0 || SHAPE[id] !== Shape.Box || LIGHT_FILTER[id] < 15 || IS_OPAQUE[id]) continue;
+    if (out === light) {
+      softLight.set(light);
+      out = softLight;
+    }
+    let s = 0;
+    let b = 0;
+    for (const o of NEIGHBOR) {
+      const n = p + o;
+      if (n < 0 || n >= PAD_VOLUME) continue;
+      s = Math.max(s, light[n] >> 4);
+      b = Math.max(b, light[n] & 15);
+    }
+    out[p] = (Math.max(0, s - 1) << 4) | Math.max(0, b - 1);
+  }
+  return out;
+}
+
 export function meshSection(blocks: Uint16Array, light: Uint8Array, tints?: TintMap): SectionMeshData {
   for (const b of builders) b.reset();
+  const soft = liftPartial(blocks, light);
   tintColors = tints;
   /** Gleiche Schlüssel dürfen verschmelzen: nur Zellen, deren vier Ecken dieselbe Farbe haben. */
   const tintKey = (id: number, x: number, z: number, k: number): number => {
@@ -222,22 +251,22 @@ export function meshSection(blocks: Uint16Array, light: Uint8Array, tints?: Tint
             const oc = IS_OPAQUE[blocks[cc]];
             ao[c] = o1 && o2 ? 0 : 3 - (o1 + o2 + oc);
             // Weiches Licht: Mittel der nicht-opaken Zellen
-            let ss = light[f] >> 4;
-            let sb = light[f] & 15;
+            let ss = soft[f] >> 4;
+            let sb = soft[f] & 15;
             let cnt = 1;
             if (!o1) {
-              ss += light[s1] >> 4;
-              sb += light[s1] & 15;
+              ss += soft[s1] >> 4;
+              sb += soft[s1] & 15;
               cnt++;
             }
             if (!o2) {
-              ss += light[s2] >> 4;
-              sb += light[s2] & 15;
+              ss += soft[s2] >> 4;
+              sb += soft[s2] & 15;
               cnt++;
             }
             if (!oc && !(o1 && o2)) {
-              ss += light[cc] >> 4;
-              sb += light[cc] & 15;
+              ss += soft[cc] >> 4;
+              sb += soft[cc] & 15;
               cnt++;
             }
             sk[c] = Math.round(ss / cnt);

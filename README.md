@@ -6,7 +6,19 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 > Arbeitstitel. Alle Namen, Texturen, Sounds und der Code sind eigenständig
 > (siehe [docs/LEGAL.md](docs/LEGAL.md) und [docs/NAMING.md](docs/NAMING.md)).
 
-## Stand: Version 0.2
+## Stand: Version 0.3
+
+**Neu in 0.3**
+- *Glimmwerk*: Leitungen, Hebel, Taster, Druckplatten, Lampen, Stösser, Werfer, Trichter, Klangstein, Sonnenauge, Merker, Eisentüren und Falltüren
+- *Wasser und Reisen*: Kahn für zwei Personen, Angel, Silberlinge und Glimmquallen, Weltkarte mit Wegpunkten (M), Kompass
+- *Nebenhand* (F) mit Schild, Kräuterkessel und acht Elixiere
+- *Einrichtung*: Schrifttafeln, Teppiche, buntes Glas, Blumentöpfe, Falterglas
+- *Neue Orte* (nur in neuen Welten): Schiffswrack, Waldhütte, Wüstenbrunnen, Sternwarte mit Sternenlinse; Glimmerz in der Tiefe
+- *Neue Kreaturen*: Moosfuchs (zähmbar), Sandläufer, Schlickling, Glutfalter
+
+Welten aus 0.1 und 0.2 behalten ihre Landschaft Block für Block. Bauteile, Rezepte und Kreaturen gibt es auch dort.
+
+## Aus Version 0.2
 
 **Kreaturen und Kampf**
 - Vier Tierarten (Wollbock, Grunzel, Hornrind, Pickhuhn): füttern, züchten, scheren, melken
@@ -64,11 +76,13 @@ und Rezepte gibt es auch dort; neue Landschaft, Erze und Dörfer nur in neuen We
 | Shift | schleichen · im Flug: sinken |
 | R oder 2× W | sprinten |
 | Linksklick (halten) | abbauen · angreifen |
-| Rechtsklick | platzieren · benutzen (Tür, Truhe, Bett, Tier, Siedler …) · halten: essen, Bogen spannen |
+| Rechtsklick | platzieren · benutzen (Tür, Truhe, Bett, Tier, Siedler …) · halten: essen, Bogen spannen, Schild heben |
 | Mittelklick | anvisierten Block wählen |
 | 1–9, Mausrad | Hotbar-Platz wählen |
 | E | Inventar (im Kreativmodus mit Katalog) |
 | Q (Shift+Q) | Item (Stapel) fallen lassen |
+| F | Haupt- und Nebenhand tauschen |
+| M | Karte mit Wegpunkten |
 | G | Ziele |
 | V | Ansicht wechseln (Ich, von hinten, von vorn) |
 | F1 | Anzeigen ausblenden |

@@ -226,3 +226,64 @@ test('Einrichtung: Tafel beschriften, Schild in die Nebenhand, Elixier brauen un
   await expect(page.locator('.effect')).toContainText('Eile');
   expect(errors).toEqual([]);
 });
+
+test('Moosfuchs zähmen und setzen lassen, Glutfalter einfangen', async ({ page }) => {
+  const { errors, p } = await start(page, 'survival', false);
+  const fox = await page.evaluate(([x, y, z]) => (window as any).__bc.spawnMob(13, x + 0.5, y, z - 2, { idleTimer: 9999 }), [p.x, p.y, p.z]);
+  await page.evaluate(() => {
+    const b = (window as any).__bc;
+    b.give(b.itemId('waldbeeren'), 40);
+  });
+  await hold(page, 'waldbeeren');
+  // Zähmen gelingt zufällig bei etwa jedem dritten Versuch
+  for (let i = 0; i < 40; i++) {
+    const tame = await page.evaluate((id) => {
+      const b = (window as any).__bc;
+      b.send({ t: 'useMob', mob: id });
+      b.tick(1);
+      return b.sim().mobs.list.get(id).variant;
+    }, fox);
+    if (tame) break;
+  }
+  expect(await page.evaluate((id) => (window as any).__bc.sim().mobs.list.get(id).variant, fox)).toBe(1);
+  await page.evaluate((id) => {
+    const b = (window as any).__bc;
+    b.send({ t: 'selectSlot', slot: 8 });
+    b.send({ t: 'useMob', mob: id });
+  }, fox);
+  expect(await page.evaluate((id) => (window as any).__bc.sim().mobs.list.get(id).sitting, fox)).toBe(true);
+  await page.evaluate(() => (window as any).__bc.frames(5));
+  await page.screenshot({ path: 'test-results/neu-fuchs.png' });
+
+  await page.evaluate(([x, y, z]) => {
+    const b = (window as any).__bc;
+    b.setTime(18000);
+    b.give(b.itemId('glasflasche'), 1);
+    b.send({ t: 'pickBlock', id: b.itemId('glasflasche') });
+    b.send({ t: 'useMob', mob: b.spawnMob(16, x + 1.5, y + 1, z + 0.5) });
+  }, [p.x, p.y, p.z]);
+  await page.waitForFunction(() => {
+    const b = (window as any).__bc;
+    return b.state().main.some((s: any) => s?.id === b.itemId('falterglas'));
+  });
+  expect(errors).toEqual([]);
+});
+
+test('Sternenlinse trägt nachts Bauwerke in die Karte ein', async ({ page }) => {
+  const { errors, p } = await start(page, 'survival', false);
+  await page.evaluate(([x, y, z]) => (window as any).__bc.setBlock(x, y, z - 2, 182), [p.x, p.y, p.z]);
+  await page.evaluate(() => (window as any).__bc.setTime(6000));
+  await aim(page, p.x + 0.5, p.y + 0.5, p.z - 1.5);
+  await rightClick(page);
+  await expect(page.locator('.notice')).toContainText('Himmelblau');
+  await page.evaluate(() => {
+    (window as any).__bc.setTime(18000);
+    (window as any).__bc.weather(0);
+  });
+  await page.waitForTimeout(400);
+  await rightClick(page);
+  await page.waitForFunction(() => (window as any).__bc.waypoints().length > 0);
+  const names: string[] = await page.evaluate(() => (window as any).__bc.waypoints().map((w: any) => w.name));
+  for (const n of names) expect(['Dorf', 'Schiffswrack', 'Waldhütte', 'Wüstenbrunnen', 'Sternwarte']).toContain(n);
+  expect(errors).toEqual([]);
+});

@@ -5,6 +5,7 @@ import { moveBox } from '../physics/move';
 import type { World } from '../world/World';
 import type { PathNode } from './pathfind';
 import { MobFlag, MOBS, MobType, type MobDef, type MobSnapshot } from './registry';
+import { fly, isFlyer } from './air';
 import { isSwimmer, swim } from './water';
 
 export interface MobSave {
@@ -20,6 +21,8 @@ export interface MobSave {
   seed?: number;
   profession?: number;
   home?: [number, number, number];
+  /** Gezähmter Begleiter sitzt. */
+  sit?: boolean;
 }
 
 export const BABY_TICKS = 12000;
@@ -59,6 +62,9 @@ export class Mob {
   tradeDay = -1;
   /** Spieler, mit dem gerade gehandelt wird. */
   busyWith = 0;
+  /** Spielernummer der Bezugsperson eines gezähmten Begleiters (0 = keine). */
+  owner = 0;
+  sitting = false;
 
   // KI
   target = 0;
@@ -99,11 +105,16 @@ export class Mob {
   ) {
     this.def = MOBS[type];
     this.health = this.def.health;
-    this.persistent = !this.def.hostile && !isSwimmer(this.def.brain);
+    this.persistent = !this.def.hostile && !isSwimmer(this.def.brain) && !isFlyer(this.def.brain);
   }
 
   get baby(): boolean {
     return this.age < 0;
+  }
+
+  /** Gezähmte Füchse sind zäher als wilde. */
+  get maxHealth(): number {
+    return this.def.brain === 'begleiter' && this.variant > 0 ? 20 : this.def.health;
   }
 
   get scale(): number {
@@ -131,6 +142,10 @@ export class Mob {
   physics(world: World): number {
     if (isSwimmer(this.def.brain)) {
       swim(this, world);
+      return 0;
+    }
+    if (isFlyer(this.def.brain)) {
+      fly(this, world);
       return 0;
     }
     const fx = Math.floor(this.x);
@@ -201,7 +216,8 @@ export class Mob {
       (this.angry > 0 || this.attackCooldown > 12 ? MobFlag.Angry : 0) |
       (this.dying > 0 ? MobFlag.Dying : 0) |
       (this.grazing > 0 ? MobFlag.Grazing : 0) |
-      (this.love > 0 ? MobFlag.Love : 0);
+      (this.love > 0 ? MobFlag.Love : 0) |
+      (this.sitting ? MobFlag.Sitting : 0);
     // Kahn: Bit 0 = Ruderplatz besetzt, Bit 1 = hinterer Platz besetzt
     const variant = this.def.type === MobType.Siedler ? this.profession : this.def.type === MobType.Kahn ? (this.riders[0] ? 1 : 0) | (this.riders[1] ? 2 : 0) : this.variant;
     return [this.id, this.def.type, r(this.x), r(this.y), r(this.z), r(this.yaw), r(this.headYaw), r(this.headPitch), flags, variant, Math.round((this.swell / 30) * 10), this.hurtTime > 0 ? 1 : 0];
@@ -221,6 +237,7 @@ export class Mob {
       seed: this.seed || undefined,
       profession: this.profession || undefined,
       home: this.home ?? undefined,
+      sit: this.sitting || undefined,
     };
   }
 }

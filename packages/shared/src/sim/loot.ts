@@ -1,5 +1,6 @@
 /** Beute in Schatztruhen: deterministisch aus Seed und Position, ausgelost beim ersten Öffnen. */
-import { LANTERN, OAK_LOG, SAPLINGS } from '../registry/blocks';
+import type { LandmarkKind } from '../gen/landmarks';
+import { CARPETS, GLIMM_DUST, LANTERN, LAVENDER, OAK_LOG, SAPLINGS } from '../registry/blocks';
 import {
   APPLE,
   ARMOR,
@@ -9,19 +10,25 @@ import {
   BREAD,
   BUCKET,
   CARROT,
+  BERRIES,
   COAL,
+  COMPASS,
   COMPOST,
   COPPER_INGOT,
+  ELIXIRS,
+  FISHING_ROD,
   getItem,
   GOLD_APPLE,
   GOLD_COIN,
   GOLD_INGOT,
   IRON_INGOT,
   LUMIT,
+  RAW_GOLDBARSCH,
   RUNE_CRYSTAL,
   SPORE_POWDER,
   THREAD,
   TOOLS,
+  WATER_BOTTLE,
   WHEAT_SEEDS,
 } from '../registry/items';
 import { hashInts, Rng } from '../util/hash';
@@ -65,7 +72,46 @@ const RARE: Entry[] = [
   [ARMOR.lumit[3], 1, 1, 1, true],
 ];
 
-export function fillLoot(c: Container, seed: number, x: number, y: number, z: number): void {
+/** Zusätzliche Fundstücke je Wahrzeichen (Generator 4). */
+const THEMES: Record<LandmarkKind, Entry[]> = {
+  wrack: [
+    [COMPASS, 1, 1, 8],
+    [GOLD_COIN, 6, 18, 10],
+    [RAW_GOLDBARSCH, 1, 3, 6],
+    [FISHING_ROD, 1, 1, 5, true],
+    [THREAD, 3, 8, 6],
+    [ELIXIRS.wasseratmung.lang!, 1, 1, 6],
+    [LUMIT, 1, 2, 3],
+  ],
+  huette: [
+    [BERRIES, 3, 9, 10],
+    [LAVENDER, 1, 4, 7],
+    [WATER_BOTTLE, 1, 3, 8],
+    [ELIXIRS.heilung.normal!, 1, 2, 8],
+    [ELIXIRS.eile.normal!, 1, 1, 6],
+    [CARPETS[3], 2, 6, 4],
+    [GLIMM_DUST[0], 2, 6, 6],
+  ],
+  brunnen: [
+    [GOLD_INGOT, 3, 8, 10],
+    [GOLD_COIN, 8, 20, 9],
+    [RUNE_CRYSTAL, 4, 10, 8],
+    [LUMIT, 1, 3, 5],
+    [ELIXIRS.feuerschutz.lang!, 1, 1, 5],
+    [ARMOR.lumit[0], 1, 1, 2, true],
+  ],
+  sternwarte: [
+    [BOOK, 3, 7, 10],
+    [RUNE_CRYSTAL, 5, 12, 9],
+    [ELIXIRS.nachtsicht.lang!, 1, 2, 9],
+    [ELIXIRS.sprung.stark!, 1, 1, 5],
+    [LUMIT, 2, 4, 6],
+    [GLIMM_DUST[0], 4, 12, 6],
+    [COMPASS, 1, 1, 4],
+  ],
+};
+
+export function fillLoot(c: Container, seed: number, x: number, y: number, z: number, theme?: LandmarkKind): void {
   const rng = new Rng(hashInts(seed, x, y, z, 901));
   const put = (list: Entry[]): void => {
     let r = rng.next() * list.reduce((a, e) => a + e[3], 0);
@@ -91,4 +137,5 @@ export function fillLoot(c: Container, seed: number, x: number, y: number, z: nu
   for (let i = 0; i < n; i++) put(COMMON);
   const m = rng.int(2, 4);
   for (let i = 0; i < m; i++) put(RARE);
+  if (theme) for (let i = rng.int(2, 4); i > 0; i--) put(THEMES[theme]);
 }

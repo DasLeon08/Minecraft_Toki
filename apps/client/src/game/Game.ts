@@ -20,6 +20,8 @@ import {
   columnKey,
   createBlockEntity,
   Effect,
+  LANDMARK_KINDS,
+  LANDMARK_NAMES,
   DEFAULT_HOTBAR,
   encodeColumn,
   getBlock,
@@ -202,6 +204,7 @@ export class Game {
       seed: meta.seed,
       rules: cleanRules(meta.rules),
       spawnMobs: !options.bench && !options.remote,
+      generator: this.generator,
     });
     worldRules.value = options.remote?.joined.rules ?? this.sim.rules;
     this.sim.weather = meta.weather ?? 0;
@@ -566,6 +569,9 @@ export class Game {
       case 'text':
         if (this.remote) this.setSignText(ev.x, ev.y, ev.z, ev.lines);
         break;
+      case 'lens':
+        this.starSight(ev.x, ev.z);
+        break;
       case 'editText':
         if (screen.value !== 'playing') break;
         signEdit.value = { x: ev.x, y: ev.y, z: ev.z, lines: ev.lines };
@@ -639,6 +645,21 @@ export class Game {
     const be = createBlockEntity('tafel');
     if (be.type === 'tafel') be.lines = cleanSign(lines);
     col.blockEntities.set(columnIndex(x & 15, y, z & 15), be);
+  }
+
+  /** Sternenlinse: die nächsten Bauwerke rundum als Wegpunkte eintragen. */
+  private starSight(x: number, z: number): void {
+    const found: { name: string; x: number; y: number; z: number }[] = [];
+    const add = (name: string, p: { x: number; y: number; z: number } | null | undefined): void => {
+      if (p && Math.hypot(p.x - x, p.z - z) > 40) found.push({ name, x: p.x, y: p.y, z: p.z });
+    };
+    add('Dorf', this.generator.structures?.findVillage(x, z, 2));
+    const marks = this.generator.landmarks;
+    if (marks) for (const kind of LANDMARK_KINDS) add(LANDMARK_NAMES[kind], marks.find(kind, x, z, 2, 40));
+    const fresh = found.filter((f) => !this.map.points.some((q) => Math.hypot(q.x - f.x, q.z - f.z) < 24));
+    for (const f of fresh) this.map.addPoint(f);
+    if (fresh.length) showNotice(`Die Sterne weisen dir den Weg: ${fresh.map((f) => f.name).join(', ')}. Schau auf die Karte (M).`, 7000);
+    else showNotice(found.length ? 'Diese Orte stehen schon auf deiner Karte.' : 'Über dieser Gegend zeigen die Sterne nichts Neues.', 4500);
   }
 
   /** Beschriftung übernehmen und weiterspielen. */
@@ -1009,6 +1030,8 @@ export class Game {
       return;
     }
     screen.value = 'playing';
+    // Tasten zählen schon im ersten Bild (auf langsamen Rechnern dauert es spürbar lange)
+    this.prevScreen = 'playing';
     if (this.options.bench) {
       this.benchStart = this.seconds;
       showNotice(`Benchmark läuft (${this.options.bench.seconds} s) …`, 4000);

@@ -6,6 +6,8 @@ export * from './gen/biomes';
 export * from './gen/tints';
 export * from './gen/terrain';
 export { StructurePlanner } from './gen/structures';
+export * from './gen/landmarks';
+export type { WorldGenerator, ColumnSample } from './gen/generator';
 export * from './gen/trees';
 export * from './registry/textures';
 export * from './registry/blocks';

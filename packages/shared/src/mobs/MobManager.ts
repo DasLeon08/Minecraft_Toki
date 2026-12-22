@@ -4,7 +4,10 @@ import { Rune, runeLevel } from '../sim/runes';
 import { EGG, getItem } from '../registry/items';
 import type { PlayerState } from '../sim/PlayerState';
 import type { Sim } from '../sim/Sim';
+import { Biome } from '../gen/biomes';
 import { think } from './ai';
+import { isFlyer, spawnMoths } from './air';
+import { foxOwner, recall } from './fox';
 import { BABY_TICKS, LOVE_TICKS, Mob, type MobSave } from './Mob';
 import { canStand } from './pathfind';
 import { ANIMAL_TYPES, HOSTILE_TYPES, MOBS, MobType, type MobSnapshot } from './registry';
@@ -24,6 +27,12 @@ const CAVE_WEIGHTS: [MobType, number][] = [
   [MobType.Sporling, 20],
   [MobType.Dornling, 12],
 ];
+/** An der Oberfläche mischen sich in Wüste und Sumpf eigene Gegner darunter. */
+const BIOME_WEIGHTS: Partial<Record<number, [MobType, number][]>> = {
+  [Biome.Desert]: [[MobType.Sandlaeufer, 60], ...SURFACE_WEIGHTS.map(([t, w]): [MobType, number] => [t, w * 0.5])],
+  [Biome.Swamp]: [[MobType.Schlickling, 60], ...SURFACE_WEIGHTS.map(([t, w]): [MobType, number] => [t, w * 0.6])],
+};
+const FOX_BIOMES = new Set<number>([Biome.Forest, Biome.BirchGrove, Biome.Taiga]);
 const VIEW = 80;
 
 export class MobManager {
@@ -73,9 +82,11 @@ export class MobManager {
       this.spawnHostiles();
       this.spawnAnimals();
       spawnWater(sim, Math.min(12, this.animalCap + 2));
+      spawnMoths(sim);
     }
     const day = !sim.isNight() && sim.weather === 0;
     for (const m of [...this.list.values()]) {
+      if (m.def.brain === 'begleiter' && sim.tickCount % 20 === m.id % 20) recall(sim, m);
       if (!sim.world.hasColumn(Math.floor(m.x) >> 4, Math.floor(m.z) >> 4)) {
         if (!m.persistent) this.list.delete(m.id);
         continue; // ruht ausserhalb der geladenen Welt
@@ -110,7 +121,7 @@ export class MobManager {
         sim.spawnItem({ id: EGG, count: 1 }, m.x, m.y + 0.2, m.z);
         sim.mobSound('mobIdle', m);
       }
-      if (!isSwimmer(m.def.brain) && sim.rand(m.def.hostile ? 220 : 420) === 0) sim.mobSound('mobIdle', m);
+      if (!isSwimmer(m.def.brain) && !isFlyer(m.def.brain) && sim.rand(m.def.hostile ? 220 : 420) === 0) sim.mobSound('mobIdle', m);
     }
     this.separate();
     if (sim.tickCount % 2 === 0) this.broadcast();
@@ -203,6 +214,8 @@ export class MobManager {
   hurt(m: Mob, amount: number, by: PlayerState | null, push?: { x: number; z: number; strength: number }): boolean {
     if (m.dying > 0 || m.hurtTime > 0 || amount <= 0) return false;
     const sim = this.sim;
+    // Gezähmte Begleiter nehmen von Spielern keinen Schaden
+    if (by && m.def.brain === 'begleiter' && m.variant > 0) return false;
     m.health -= amount;
     m.hurtTime = 10;
     m.grazing = 0;
@@ -216,6 +229,7 @@ export class MobManager {
     if (by) {
       m.lastPlayer = by.id;
       m.lastPlayerHit = sim.tickCount;
+      by.foe = m.id;
     }
     if (m.def.brain === 'gefaehrt') {
       // Im Kreativmodus verschwindet der Kahn sofort und ohne Beute
@@ -240,7 +254,7 @@ export class MobManager {
       } else m.panic = 100;
       m.path = null;
     } else if (m.def.brain === 'siedler') m.panic = 160;
-    else if (isSwimmer(m.def.brain)) m.panic = 80;
+    else if (isSwimmer(m.def.brain) || m.def.brain === 'begleiter' || isFlyer(m.def.brain)) m.panic = 80;
     else if (by && by.mode !== 'creative') {
       m.target = by.id;
       m.lostSight = 0;
@@ -269,9 +283,10 @@ export class MobManager {
   }
 
   /** Nahkampftreffer einer Kreatur gegen einen Spieler. */
-  hitPlayer(m: Mob, p: PlayerState, amount: number): void {
+  hitPlayer(m: Mob, p: PlayerState, amount: number): boolean {
     const f = DIFFICULTY_DAMAGE[this.sim.rules.difficulty];
-    this.sim.hurtPlayer(p, amount * f, 'mob', { x: m.x, z: m.z, strength: 0.4 + m.def.heavy * 0.4, killer: m.def.killer });
+    p.foe = m.id;
+    return this.sim.hurtPlayer(p, amount * f, 'mob', { x: m.x, z: m.z, strength: 0.4 + m.def.heavy * 0.4, killer: m.def.killer });
   }
 
   damageFactor(): number {
@@ -304,7 +319,7 @@ export class MobManager {
     a.love = b.love = 0;
     a.special = b.special = 0;
     a.age = b.age = 6000;
-    const child = this.add(a.def.type, (a.x + b.x) / 2, a.y, (a.z + b.z) / 2, { age: -BABY_TICKS, variant: sim.rand(2) ? a.variant : b.variant });
+    const child = this.add(a.def.type, (a.x + b.x) / 2, a.y, (a.z + b.z) / 2, { age: -BABY_TICKS, variant: sim.rand(2) ? a.variant : b.variant, owner: a.owner || b.owner });
     sim.particles('heart', child.x, child.y + 0.8, child.z, 6);
     sim.dropXp(1 + sim.rand(6), child.x, child.y + 0.3, child.z);
     for (const id of new Set([a.lastPlayer, b.lastPlayer])) {
@@ -336,10 +351,14 @@ export class MobManager {
 
   /** Füttert ein Tier. Gibt true zurück, wenn Futter verbraucht wurde. */
   feed(p: PlayerState, m: Mob): boolean {
-    if (m.def.brain !== 'tier' || !m.def.food.includes(p.heldId() ?? -1)) return false;
+    const tame = m.def.brain === 'begleiter' && m.variant > 0;
+    if ((m.def.brain !== 'tier' && !tame) || !m.def.food.includes(p.heldId() ?? -1)) return false;
     m.lastPlayer = p.id;
     if (m.baby) {
       m.age = Math.min(0, m.age + 1200);
+      this.sim.particles('growth', m.x, m.y + m.height, m.z, 4);
+    } else if (tame && m.health < m.maxHealth) {
+      m.health = Math.min(m.maxHealth, m.health + 5);
       this.sim.particles('growth', m.x, m.y + m.height, m.z, 4);
     } else if (m.age === 0 && m.love === 0) {
       m.love = LOVE_TICKS;
@@ -352,6 +371,44 @@ export class MobManager {
     return true;
   }
 
+  /** Rechtsklick auf einen Moosfuchs: zähmen, füttern, rufen, setzen lassen. */
+  useFox(p: PlayerState, m: Mob): void {
+    const sim = this.sim;
+    const berries = m.def.food.includes(p.heldId() ?? -1);
+    if (m.variant === 0) {
+      if (!berries) return;
+      p.consumeHeld();
+      m.lastPlayer = p.id;
+      m.panic = 0;
+      sim.sound('eat', m.x, m.y, m.z);
+      if (p.mode !== 'creative' && sim.rand(3) !== 0) {
+        sim.particles('smoke', m.x, m.y + m.height, m.z, 4);
+        return;
+      }
+      m.variant = 1;
+      m.owner = p.id;
+      m.health = m.maxHealth;
+      m.path = null;
+      sim.particles('heart', m.x, m.y + m.height + 0.2, m.z, 8);
+      sim.goal(p, 'fuchs');
+      return;
+    }
+    if (berries && this.feed(p, m)) return;
+    const owner = foxOwner(sim, m);
+    if (owner && owner !== p) {
+      sim.notice(p, 'Dieser Moosfuchs folgt schon jemand anderem.');
+      return;
+    }
+    if (!owner) {
+      m.owner = p.id;
+      m.sitting = false;
+      sim.particles('heart', m.x, m.y + m.height + 0.2, m.z, 4);
+    } else m.sitting = !m.sitting;
+    m.path = null;
+    m.special = 0;
+    sim.mobSound('mobIdle', m);
+  }
+
   // -------------------------------------------------------------------------
   // Spawnen
   // -------------------------------------------------------------------------
@@ -359,7 +416,8 @@ export class MobManager {
   private count(p: PlayerState, hostile: boolean, range: number): number {
     let n = 0;
     for (const m of this.list.values()) {
-      if (hostile ? !m.def.hostile || m.persistent : m.def.brain !== 'tier') continue;
+      const animal = m.def.brain === 'tier' || (m.def.brain === 'begleiter' && m.variant === 0);
+      if (hostile ? !m.def.hostile || m.persistent : !animal) continue;
       if (Math.abs(m.x - p.x) < range && Math.abs(m.z - p.z) < range) n++;
     }
     return n;
@@ -411,7 +469,8 @@ export class MobManager {
         for (let k = 0; k < 12 && y > 4 && !IS_OPAQUE[sim.world.getBlock(x, y - 1, z)]; k++) y--;
       }
       if (!this.darkEnough(x, y, z, 2) || !this.farFromPlayers(x, y, z, 24)) continue;
-      const t = pick(cave ? CAVE_WEIGHTS : SURFACE_WEIGHTS, sim.random());
+      const local = cave ? null : BIOME_WEIGHTS[sim.biomeAt(x, z) ?? -1];
+      const t = pick(cave ? CAVE_WEIGHTS : (local ?? SURFACE_WEIGHTS), sim.random());
       const n = 1 + (sim.random() < 0.4 ? sim.rand(sim.rules.difficulty + 1) : 0);
       for (let i = 0; i < n; i++) {
         const sx = x + (i ? sim.rand(7) - 3 : 0);
@@ -437,8 +496,10 @@ export class MobManager {
       if (y <= 0) continue;
       const ground = sim.world.getBlock(x, y - 1, z);
       if (ground !== GRASS && ground !== SNOWY_GRASS) continue;
-      const t = ANIMAL_TYPES[sim.rand(ANIMAL_TYPES.length)];
-      const group = 2 + sim.rand(3);
+      const biome = sim.biomeAt(x, z);
+      const fox = biome !== null && FOX_BIOMES.has(biome) && sim.random() < 0.3;
+      const t = fox ? MobType.Moosfuchs : ANIMAL_TYPES[sim.rand(ANIMAL_TYPES.length)];
+      const group = fox ? 1 + sim.rand(2) : 2 + sim.rand(3);
       const wool = sim.random() < 0.75 ? 0 : [1, 2, 7][sim.rand(3)];
       for (let i = 0; i < group; i++) {
         const sx = x + sim.rand(5) - 2;
@@ -469,9 +530,10 @@ export class MobManager {
       const m = this.add(def.type, d.x, d.y, d.z);
       m.persistent = true;
       m.yaw = Number.isFinite(d.yaw) ? d.yaw : 0;
-      m.health = Math.max(1, Math.min(def.health, Number(d.health) || def.health));
       m.age = Number(d.age) || 0;
       m.variant = Number(d.variant) || 0;
+      m.sitting = def.brain === 'begleiter' && m.variant > 0 && !!d.sit;
+      m.health = Math.max(1, Math.min(m.maxHealth, Number(d.health) || def.health));
       m.sheared = !!d.sheared;
       if (d.seed) m.seed = d.seed | 0;
       m.profession = Number(d.profession) || 0;

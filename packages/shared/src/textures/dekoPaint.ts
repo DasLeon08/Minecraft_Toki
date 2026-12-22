@@ -84,6 +84,35 @@ const LIQUID: Record<string, number> = { heilung: 0xe8484a, eile: 0xf6cc42, spru
 const elixirs: Partial<Record<TextureName, Painter>> = {};
 for (const [k, v] of Object.entries(LIQUID)) for (const m of ['', 'lang', 'stark'] as const) elixirs[`elixier_${k}${m ? `_${m}` : ''}` as TextureName] = flask(v, m);
 
+/** Messing: warme Platten mit Reifen. */
+const brass = (rings: number[]): Painter => (c, rng) => {
+  const n = tileNoise(rng, 4);
+  c.fill((x, y) => ramp([0x9a6a24, 0xb8822e, 0xd09a3c, 0xe4b456], n(x, y) * 0.99));
+  for (const y of rings) for (let x = 0; x < S; x++) {
+    c.set(x, y, 0xf6d88a);
+    c.set(x, y + 1, 0x6e4818);
+  }
+  bevel(c, 0xf0c868, 0x7a5220);
+};
+/** Linse in einer Messingfassung; wach spiegeln sich Sterne darin. */
+const lensGlass = (awake: boolean): Painter => (c, rng) => {
+  brass([])(c, rng);
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+      if (d < 2.4) c.set(x, y, awake ? ((x * 5 + y * 3) % 7 === 0 ? 0xffffff : 0x5a4ad0) : x + y < 14 ? 0x9ad0f0 : 0x2f5a90);
+    }
+};
+/** Glas mit einem Glutfalter (Ausschnitt 5–11 × 8–16). */
+const mothGlass: Painter = cut((c) => {
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const edge = x === 5 || x === 10 || y === 8 || y === 15;
+      c.set(x, y, edge ? 0xe4f2f8 : 0xffe0a0, edge ? 235 : 120);
+    }
+  for (const [x, y, k] of [[6, 11, 0xff9a2e], [9, 11, 0xff9a2e], [6, 12, 0xffc45c], [9, 12, 0xffc45c], [7, 11, 0x5a3018], [8, 11, 0x5a3018], [7, 12, 0xfff2b8], [8, 12, 0xfff2b8], [7, 13, 0xfff2b8], [8, 13, 0xffd878]] as const) c.set(x, y, k, 255);
+});
+
 export const DEKO_BLOCK_PAINTERS: Partial<Record<TextureName, Painter>> = {
   ...Object.fromEntries(Object.entries(GLASS_COLORS).map(([k, v]) => [`buntglas_${k}`, stained(v)])),
   topf: clayPot,
@@ -91,6 +120,11 @@ export const DEKO_BLOCK_PAINTERS: Partial<Record<TextureName, Painter>> = {
   kessel_seite: kettle,
   kessel_oben: kettleTop(false),
   kessel_oben_an: kettleTop(true),
+  linse_messing: brass([3, 9]),
+  linse_rohr: brass([5, 7, 11]),
+  linse_glas: lensGlass(false),
+  linse_glas_wach: lensGlass(true),
+  falterglas: mothGlass,
 };
 
 export const DEKO_ITEM_PAINTERS: Partial<Record<TextureName, Painter>> = {

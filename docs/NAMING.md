@@ -71,12 +71,41 @@ Alle Kreaturen sind eigene Entwürfe: eigener Körperbau, eigenes Verhalten, eig
 | Dorfstein, Goldmünze | Dörfer und Handel |
 | Kompost, Moosklumpen, Dorn, Sporenpulver, Faden, Feder | Materialien |
 
+## Im Spiel (Version 0.3)
+
+### Kreaturen
+
+| ID | Name | Entwurf |
+|---|---|---|
+| `silberling` | Silberling | Schwarmfisch mit Zickzackschuppen, folgt dem Kurs seiner Nachbarn |
+| `glimmqualle` | Glimmqualle | bernsteinfarbene, pulsierende Leuchtqualle; brennt bei Berührung |
+| `moosfuchs` | Moosfuchs | graubrauner Fuchs mit Farnohren und Moosrücken; mit Waldbeeren zähmbar |
+| `sandlaeufer` | Sandläufer | hochbeiniger Läufer unter Sandsteinplatten; schlägt zu und weicht sofort zurück |
+| `schlickling` | Schlickling | Schlammwesen, das flach im Sumpf liegt; seine Treffer kleben |
+| `glutfalter` | Glutfalter | nachtaktiver Leuchtfalter, sammelt sich an Laternen, passt in eine Glasflasche |
+
+### Blöcke, Items, Systeme
+
+| Name | Rolle |
+|---|---|
+| Glimmwerk, Glimmstaub, Glimmerz, Glimmlampe, Glimmfackel | Leitungen und Signale |
+| Stösser, Haftstösser, Werfer, Trichter, Merker, Klangstein, Sonnenauge | Maschinen des Glimmwerks |
+| Kahn | Boot für zwei Personen (technisch als Kreatur geführt) |
+| Rundschild, Nebenhand | Abwehr von vorn |
+| Kräuterkessel, Elixiere (Heilung, Eile, Sprungkraft, Federleicht, Nachtsicht, Wasseratmung, Feuerschutz, Kraft) | Kräuterkunde: die Pflanze bestimmt die Wirkung, Glimmstaub verlängert, Runenkristall verstärkt |
+| Schrifttafel, Teppiche, buntes Glas, Blumentopf, Falterglas | Einrichtung |
+| Sternenlinse | zeigt nachts die nächsten Bauwerke auf der Karte |
+
+### Bauwerke
+
+Schiffswrack (zerbrochener Lastkahn), Waldhütte (Blockhütte eines Kräuterkundigen), Wüstenbrunnen
+(versandete Brunnenmauer mit Kammer darunter), Sternwarte (Turm mit blauer Glaskuppel). Alle Grundrisse
+sind eigene Entwürfe in `packages/shared/src/gen/landmarks.ts`.
+
 ## Geplant
 
 | Rolle | Name |
 |---|---|
-| Logiksystem / Leitstaub | Glimmwerk / Glimmstaub |
-| schiebender Block | Stösser |
 | weitere Dimension | Sternenrand |
 
 Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –

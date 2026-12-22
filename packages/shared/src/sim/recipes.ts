@@ -81,6 +81,7 @@ import {
   SAND,
   SANDSTONE,
   SIGN,
+  STAR_LENS,
   SLABS,
   SNOW,
   SPOT_MUSHROOM,
@@ -350,6 +351,7 @@ shaped(['###', '###', ' | '], { '#': PLANKS, '|': STICK }, SIGN[0], 3);
 shaped(['#i#', '###', ' # '], { '#': PLANKS, i: IRON_INGOT }, SHIELD);
 shaped(['# #', ' # '], { '#': GLASS }, BOTTLE, 3);
 shaped(['k k', 'k k', 'kkk'], { k: COPPER_INGOT }, KETTLE[0]);
+shaped([' gl', 'kgk', 'ppp'], { g: GOLD_INGOT, l: LUMIT, k: COPPER_INGOT, p: POLISHED_DEEPSTONE }, STAR_LENS[0]);
 
 /** Sucht ein passendes Rezept für ein w×h-Raster (Zeilen nacheinander). */
 export function matchRecipe(grid: Slot[], w: number, h: number): ItemStack | null {

@@ -6,6 +6,7 @@ import {
   encodeFrame,
   Frame,
   GENERATOR_VERSION,
+  knownGenerator,
   getBlock,
   getItemByKey,
   isValidItem,
@@ -22,7 +23,7 @@ import { copyWorld, forgetCopy, restoreCopies } from '../storage/cloud';
 import { benchMode, env, testMode } from '../config/env';
 import { Game, type GameOptions, type JoinedInfo } from '../game/Game';
 import { WorldStore, type WorldMeta } from '../storage/WorldStore';
-import { chatLog, errorText, invitedCode, mpStatus, playerState, roomInfo, screen, showNotice, suggestedName, windowState, worldRules } from './state';
+import { mapPoints, chatLog, errorText, invitedCode, mpStatus, playerState, roomInfo, screen, showNotice, suggestedName, windowState, worldRules } from './state';
 
 export const worlds = signal<WorldMeta[]>([]);
 export const worldSizes = signal<Record<string, number>>({});
@@ -170,7 +171,15 @@ export async function createWorld(name: string, seedText: string, mode: GameMode
   await playWorld(meta);
 }
 
+/** Welten aus einer neueren Spielversion nicht mit falscher Landschaft öffnen (z. B. alter Tab, neueres Gerät). */
+function tooNew(meta: WorldMeta): boolean {
+  if (knownGenerator(meta.genVersion ?? 2)) return false;
+  showNotice('Diese Welt stammt aus einer neueren Spielversion. Lade die Seite neu, um sie zu öffnen.', 7000);
+  return true;
+}
+
 export async function playWorld(meta: WorldMeta): Promise<void> {
+  if (tooNew(meta)) return;
   meta.lastPlayed = Date.now();
   await store?.putWorld(meta);
   tokiEvent(meta.mode === 'creative' ? 'start-kreativ' : 'start-ueberleben');
@@ -223,7 +232,7 @@ async function connect(name: string): Promise<WsTransport> {
 
 /** Eigene Welt als Raum für andere öffnen. */
 export async function hostWorld(meta: WorldMeta, name: string): Promise<void> {
-  if (mpBusy) return;
+  if (mpBusy || tooNew(meta)) return;
   mpBusy = true;
   let t: WsTransport | null = null;
   try {
@@ -537,6 +546,12 @@ function exposeTestHooks(): void {
       if (!game) return;
       game.sim.mobs.spawning = on;
       if (!on) game.sim.mobs.list.clear();
+    },
+    waypoints() {
+      return mapPoints.value.map((p) => ({ ...p }));
+    },
+    sim() {
+      return game?.sim;
     },
     /** Zahl der gerade gezeichneten Tafeltexte. */
     signs() {

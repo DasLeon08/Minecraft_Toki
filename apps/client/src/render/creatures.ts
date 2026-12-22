@@ -29,6 +29,8 @@ export interface Pose {
   /** Schild oben: 1 = linker Arm, −1 = rechter Arm. */
   guard?: number;
   rowing?: number;
+  /** 0–1: sitzt am Boden (Begleiter). */
+  resting?: number;
 }
 
 /** Ruderschlag: beide Arme und beide Ruder im Gleichtakt. */
@@ -71,7 +73,7 @@ const BOCK_NECK: V3 = [0, 17, -8];
 const RIND_NECK: V3 = [0, 18, -9];
 const HUHN_NECK: V3 = [0, 9, -3];
 
-const MODELS: Record<MobType, Limb[]> = {
+const MODELS: Partial<Record<MobType, Limb[]>> = {
   [MobType.Wollbock]: [
     { size: [10, 9, 14], pivot: [0, 13, 0], at: [0, 0, 0], side: s('bock_haut') },
     { size: [13, 12, 16], pivot: [0, 14, 0], at: [0, 0, 0], side: s('wolle'), tint: (p) => WOOL_TINT[p.variant] ?? 0xffffff, show: (p) => !p.sheared },
@@ -263,6 +265,75 @@ const MODELS: Record<MobType, Limb[]> = {
   ],
 };
 
+/** Fuchs: im Sitzen sinkt das Hinterteil ab, die Vorderbeine bleiben gestreckt. */
+const rest = (p: Pose): number => p.resting ?? 0;
+const FOX_NECK: V3 = [0, 9.5, -5];
+const foxHead = (at: V3, size: V3, side: string, front?: string, extra: Partial<Limb> = {}): Limb => head(FOX_NECK, at, size, side, front, { shift: (p) => [0, rest(p) * 2.2, rest(p) * 1.4], ...extra });
+const foxTail = (p: Pose): V3 => [-0.35 - rest(p) * 0.35 + p.swing * 0.35, Math.sin(p.time * (rest(p) > 0.5 ? 1.6 : 4)) * 0.3, 0];
+MODELS[MobType.Moosfuchs] = [
+  { size: [5.5, 5.5, 11], pivot: [0, 7.5, 0.5], at: [0, 0, 0], side: s('fuchs'), rot: (p) => [rest(p) * 0.62, 0, 0], shift: (p) => [0, rest(p) * -0.8, 0] },
+  // Moos auf dem Rücken
+  { size: [3.6, 1.6, 8], pivot: [0, 7.5, 0.5], at: [0, 3.4, 0.4], side: s('moos'), rot: (p) => [rest(p) * 0.62, 0, 0], shift: (p) => [0, rest(p) * -0.8, 0] },
+  { size: [6, 1.4, 1.6], pivot: [0, 8.6, -4.6], at: [0, 0, 0], side: s('halsband'), show: (p) => p.variant > 0, rot: (p) => [rest(p) * 0.4, 0, 0], shift: (p) => [0, rest(p) * 1.4, rest(p) * 0.8] },
+  foxHead([0, 1.5, -2.5], [6, 5, 5], 'fuchs', 'fuchs_gesicht'),
+  foxHead([0, 0.2, -6], [2.4, 2, 2.6], 'fuchs_bauch', 'fuchs_nase'),
+  // Ohren wie eingerollte Farnblätter
+  foxHead([2.2, 5.4, -1.6], [1.8, 4, 1], 'fuchs_ohr', undefined, {}),
+  foxHead([-2.2, 5.4, -1.6], [1.8, 4, 1], 'fuchs_ohr', undefined, {}),
+  foxHead([3.4, 6.6, -1.6], [1.4, 1.4, 1], 'moos', undefined, {}),
+  foxHead([-3.4, 6.6, -1.6], [1.4, 1.4, 1], 'moos', undefined, {}),
+  { size: [3.4, 3.4, 8], pivot: [0, 8.5, 6], at: [0, 0, 4], side: s('fuchs_schwanz'), rot: foxTail, shift: (p) => [0, rest(p) * -4.6, rest(p) * -1.2] },
+  { size: [2.4, 2.4, 2.4], pivot: [0, 8.5, 6], at: [0, 0, 8.6], side: s('moos'), rot: foxTail, shift: (p) => [0, rest(p) * -4.6, rest(p) * -1.2] },
+  leg(1.7, -3.4, 5, [1.8, 5, 1.8], 'fuchs_bein', 1),
+  leg(-1.7, -3.4, 5, [1.8, 5, 1.8], 'fuchs_bein', -1),
+  { ...leg(1.7, 4.4, 5, [1.8, 5, 1.8], 'fuchs_bein', -1), rot: (p) => [rest(p) > 0.05 ? rest(p) * 1.35 : -Math.sin(p.walk) * 0.75 * p.swing, 0, 0], shift: (p) => [0, rest(p) * -3.6, 0] },
+  { ...leg(-1.7, 4.4, 5, [1.8, 5, 1.8], 'fuchs_bein', 1), rot: (p) => [rest(p) > 0.05 ? rest(p) * 1.35 : Math.sin(p.walk) * 0.75 * p.swing, 0, 0], shift: (p) => [0, rest(p) * -3.6, 0] },
+];
+
+const LAUF_NECK: V3 = [0, 17, -6.5];
+MODELS[MobType.Sandlaeufer] = [
+  // Flacher Rumpf unter drei überlappenden Sandsteinplatten
+  { size: [8, 4, 13], pivot: [0, 14.5, 0], at: [0, 0, 0], side: s('laeufer_leib') },
+  { size: [11, 1.6, 6], pivot: [0, 17.2, -4], at: [0, 0, 0], side: s('laeufer_platte'), rot: () => [0.16, 0, 0] },
+  { size: [12.5, 1.6, 6], pivot: [0, 17.8, 1], at: [0, 0, 0], side: s('laeufer_platte'), rot: () => [0.1, 0, 0] },
+  { size: [9.5, 1.6, 6], pivot: [0, 17, 5.6], at: [0, 0, 0], side: s('laeufer_platte'), rot: () => [-0.12, 0, 0] },
+  head(LAUF_NECK, [0, 0.5, -3.5], [6, 4, 7], 'laeufer_leib', 'laeufer_gesicht'),
+  head(LAUF_NECK, [0, 3, -2.6], [7, 1.4, 6], 'laeufer_platte'),
+  // Zwei Greifhaken, die beim Angriff vorschnellen
+  { size: [1.4, 1.4, 6], pivot: [3.4, 13.4, -6], at: [0, 0, -3], side: s('laeufer_kralle'), rot: (p) => [-0.5 + p.attack * 0.9, 0.35 - p.attack * 0.5, 0] },
+  { size: [1.4, 1.4, 6], pivot: [-3.4, 13.4, -6], at: [0, 0, -3], side: s('laeufer_kralle'), rot: (p) => [-0.5 + p.attack * 0.9, -0.35 + p.attack * 0.5, 0] },
+  { size: [2, 2, 8], pivot: [0, 15, 6.5], at: [0, 0, 4], side: s('laeufer_leib'), rot: (p) => [0.45, Math.sin(p.time * 2.6) * 0.25, 0] },
+  ...([[4.4, -4.6, 1], [-4.4, -4.6, -1], [4.4, 4.6, -1], [-4.4, 4.6, 1]] as const).flatMap(([x, z, ph]): Limb[] => [
+    // Schenkel nach aussen, Schienbein senkrecht: hoch gestellte, sehnige Beine
+    { size: [2, 13.5, 2], pivot: [x, 13.6, z], at: [0, -6.8, 0], side: s('laeufer_bein'), rot: (p) => [Math.sin(p.walk * 1.2) * 0.7 * p.swing * ph, 0, x > 0 ? 0.13 : -0.13] },
+  ]),
+];
+
+const BLOB = (p: Pose): number => Math.sin(p.time * 2.3) * 0.5;
+MODELS[MobType.Schlickling] = [
+  { size: [14, 6, 14], pivot: [0, 3, 0], at: [0, 0, 0], side: s('schlick'), grow: BLOB },
+  { size: [11.5, 5, 11.5], pivot: [0, 8, 0], at: [0, 0, 0], side: s('schlick'), front: s('schlick_gesicht'), grow: (p) => -BLOB(p) * 0.8 },
+  { size: [7.5, 3, 7.5], pivot: [0, 11.8, 0.5], at: [0, 0, 0], side: s('moos'), grow: (p) => -BLOB(p) * 0.5 },
+  // Halme und ein Pilz, die im Schlamm mitgewachsen sind
+  { size: [0.9, 7, 0.9], pivot: [2.4, 13, 2], at: [0, 3, 0], side: s('schilfhalm'), rot: (p) => [0.1, 0, -0.16 + Math.sin(p.time * 1.9) * 0.08] },
+  { size: [0.9, 5, 0.9], pivot: [0.8, 13, 2.8], at: [0, 2.4, 0], side: s('schilfhalm'), rot: (p) => [0.2, 0, 0.12 + Math.sin(p.time * 1.7 + 1) * 0.08] },
+  { size: [3, 1.4, 3], pivot: [-2.4, 15, 0.6], at: [0, 0, 0], side: s('sporling_hut') },
+  { size: [1.1, 2.4, 1.1], pivot: [-2.4, 13.4, 0.6], at: [0, 0, 0], side: s('sporling_stiel') },
+  { size: [3.4, 3.4, 9], pivot: [6.4, 6.4, -2], at: [0, 0, -4], side: s('schlick'), rot: (p) => [-0.55 + p.attack * 1.2 + Math.sin(p.walk) * 0.2 * p.swing, -0.12, 0] },
+  { size: [3.4, 3.4, 9], pivot: [-6.4, 6.4, -2], at: [0, 0, -4], side: s('schlick'), rot: (p) => [-0.55 + p.attack * 1.2 - Math.sin(p.walk) * 0.2 * p.swing, 0.12, 0] },
+];
+
+const flap = (side: 1 | -1, lag: number) => (p: Pose): V3 => [0, side * -0.15, side * (0.25 + Math.sin(p.time * 17 - lag) * 0.85)];
+MODELS[MobType.Glutfalter] = [
+  { size: [1.2, 1.2, 3.2], pivot: [0, 3, 0], at: [0, 0, -0.4], side: s('falter_leib') },
+  { size: [1.8, 1.8, 2], pivot: [0, 3, 0], at: [0, 0, 1.9], side: s('falter_glut'), grow: (p) => 0.2 + Math.sin(p.time * 5) * 0.3 },
+  ...([1, -1] as const).flatMap((d): Limb[] => [
+    { size: [4.6, 0.4, 3.6], pivot: [0.6 * d, 3.2, -0.8], at: [2.4 * d, 0, 0], side: s('falter_fluegel'), rot: flap(d, 0) },
+    { size: [3.2, 0.4, 2.8], pivot: [0.6 * d, 3, 1], at: [1.7 * d, 0, 0.4], side: s('falter_fluegel'), rot: flap(d, 0.5) },
+    { size: [0.3, 0.3, 1.8], pivot: [0.4 * d, 3.6, -1.8], at: [0, 0, -0.8], side: s('falter_leib'), rot: () => [0.5, -0.4 * d, 0] },
+  ]),
+];
+
 const armorShow = (slot: number) => (p: Pose): boolean => (p.armor?.[slot] ?? -1) >= 0;
 const armorTint = (slot: number) => (p: Pose): number => Math.max(0, p.armor?.[slot] ?? 0xffffff);
 const WANDERER_HEAD: V3 = [0, 23, 0];
@@ -291,7 +362,7 @@ export const WANDERER: Limb[] = [
 ];
 
 export function modelFor(type: MobType): Limb[] {
-  return MODELS[type];
+  return MODELS[type] ?? [];
 }
 
 const partMatrix = new THREE.Matrix4();
@@ -312,7 +383,8 @@ export function drawModel(
     const r = l.rot?.(pose);
     if (r) local.makeRotationFromEuler(euler.set(r[0], r[1], r[2], 'YXZ'));
     else local.identity();
-    local.setPosition(l.pivot[0] / 16, l.pivot[1] / 16, l.pivot[2] / 16);
+    const o = l.shift?.(pose);
+    local.setPosition((l.pivot[0] + (o?.[0] ?? 0)) / 16, (l.pivot[1] + (o?.[1] ?? 0)) / 16, (l.pivot[2] + (o?.[2] ?? 0)) / 16);
     partMatrix.multiplyMatrices(base, local);
     const t = l.tint?.(pose) ?? 0xffffff;
     batch.add(partMatrix, l, (light[0] * ((t >> 16) & 255)) / 255, (light[1] * ((t >> 8) & 255)) / 255, (light[2] * (t & 255)) / 255, flash, l.grow?.(pose) ?? 0);

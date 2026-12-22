@@ -1,0 +1,432 @@
+/**
+ * Wahrzeichen ab Generator 4: Schiffswrack, Waldhütte, versunkener Wüstenbrunnen und Sternwarte.
+ * Eigene Entwürfe. Lage und Form folgen nur aus dem Seed; jede Spalte zeichnet ihren Ausschnitt selbst.
+ */
+import { SEA_LEVEL } from '../constants';
+import {
+  AIR,
+  BED,
+  BOOKSHELF,
+  CARPETS,
+  COBBLE_WALL,
+  COBBLESTONE,
+  CRAFTING_TABLE,
+  FLOWER_POT,
+  FURNACES,
+  GLASS,
+  GRASS,
+  KETTLE,
+  LADDER,
+  LANTERN,
+  LIGHT_CRYSTAL,
+  LOOT_CHEST,
+  MOSSY_COBBLE,
+  OAK_FENCE,
+  POLISHED_DEEPSTONE,
+  POLISHED_STONE,
+  SANDSTONE,
+  SLABS,
+  SPAWNER,
+  SPRUCE_DOOR,
+  SPRUCE_FENCE,
+  SPRUCE_LOG,
+  SPRUCE_PLANKS,
+  STAINED_GLASS,
+  STAIRS,
+  STAR_LENS,
+  STONE_BRICKS,
+  SNOWY_GRASS,
+  WATER,
+} from '../registry/blocks';
+import { hashInts, Rng } from '../util/hash';
+import { Biome } from './biomes';
+import type { BlockWriter, TerrainGenerator } from './terrain';
+
+export type LandmarkKind = 'wrack' | 'huette' | 'brunnen' | 'sternwarte';
+
+export const LANDMARK_KINDS: readonly LandmarkKind[] = ['wrack', 'huette', 'brunnen', 'sternwarte'];
+export const LANDMARK_NAMES: Record<LandmarkKind, string> = { wrack: 'Schiffswrack', huette: 'Waldhütte', brunnen: 'Wüstenbrunnen', sternwarte: 'Sternwarte' };
+
+export interface Landmark {
+  kind: LandmarkKind;
+  x: number;
+  y: number;
+  z: number;
+  /** Drehung in 90°-Schritten. */
+  rot: number;
+  seed: number;
+  /** Bis zu diesem Abstand stehen keine Bäume. */
+  radius: number;
+  /** Rasen rund um das Bauwerk. */
+  turf: number;
+}
+
+/** [Art, Regionsgrösse in Spalten, Salz, Wahrscheinlichkeit, Radius] */
+const PLAN: [LandmarkKind, number, number, number, number][] = [
+  ['wrack', 13, 1101, 0.8, 12],
+  ['huette', 11, 1102, 0.75, 8],
+  ['brunnen', 12, 1103, 0.85, 8],
+  ['sternwarte', 24, 1104, 1, 11],
+];
+
+const DX = [0, 1, 0, -1];
+const DZ = [-1, 0, 1, 0];
+const SPRUCE_STAIRS = STAIRS[2];
+const SPRUCE_SLAB = SLABS[2];
+
+export class LandmarkPlanner {
+  private readonly cache = new Map<string, Landmark | null>();
+
+  constructor(private readonly gen: TerrainGenerator) {}
+
+  /** Wahrzeichen dieser Art in einer Region (oder null). */
+  inRegion(kind: LandmarkKind, rx: number, rz: number): Landmark | null {
+    const key = `${kind},${rx},${rz}`;
+    const hit = this.cache.get(key);
+    if (hit !== undefined) return hit;
+    if (this.cache.size > 1200) this.cache.clear();
+    const l = this.plan(kind, rx, rz);
+    this.cache.set(key, l);
+    return l;
+  }
+
+  private plan(kind: LandmarkKind, rx: number, rz: number): Landmark | null {
+    const [, size, salt, chance, radius] = PLAN.find((p) => p[0] === kind)!;
+    const rng = new Rng(hashInts(this.gen.seed, rx, rz, salt));
+    if (rng.next() > chance) return null;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const x = (rx * size + rng.int(1, size - 2)) * 16 + 8;
+      const z = (rz * size + rng.int(1, size - 2)) * 16 + 8;
+      const rot = rng.int(0, 3);
+      const seed = hashInts(this.gen.seed, x, z, salt);
+      const s = this.gen.sample(x, z);
+      if (kind === 'wrack') {
+        if (s.biome !== Biome.Ocean || SEA_LEVEL - s.height < 8) continue;
+        return { kind, x, y: s.height + 1, z, rot, seed, radius, turf: GRASS };
+      }
+      if (s.height <= SEA_LEVEL + 1 || s.river > 0.05) continue;
+      if (kind === 'huette' && ![Biome.Forest, Biome.Taiga, Biome.BirchGrove].includes(s.biome)) continue;
+      if (kind === 'brunnen' && s.biome !== Biome.Desert) continue;
+      if (kind === 'sternwarte' && [Biome.Ocean, Biome.Beach, Biome.Swamp, Biome.Jungle, Biome.Desert].includes(s.biome)) continue;
+      // Ebener Bauplatz: Höhen ringsum vergleichen
+      let min = s.height;
+      let max = s.height;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const h = this.gen.sample(Math.round(x + Math.cos(a) * (radius - 3)), Math.round(z + Math.sin(a) * (radius - 3)));
+        min = Math.min(min, h.height);
+        max = Math.max(max, h.height);
+        if (h.river > 0.05 || h.height <= SEA_LEVEL) max = Infinity;
+      }
+      if (max - min > (kind === 'sternwarte' ? 9 : 5)) continue;
+      // Nicht in ein Dorf hineinbauen
+      const v = this.gen.structures.findVillage(x, z, 1);
+      if (v && Math.hypot(v.x - x, v.z - z) < 34 + radius + 4) continue;
+      return { kind, x, y: kind === 'sternwarte' ? Math.round((min + max) / 2) : s.height, z, rot, seed, radius, turf: s.biome === Biome.Snowfields ? SNOWY_GRASS : GRASS };
+    }
+    return null;
+  }
+
+  private *near(x: number, z: number, reach: number): Generator<Landmark> {
+    for (const [kind, size, , , radius] of PLAN) {
+      const rx = Math.floor(x / 16 / size);
+      const rz = Math.floor(z / 16 / size);
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++) {
+          // Nur Nachbarregionen prüfen, an deren Rand wir stehen
+          if (dx && Math.abs(x - (rx + (dx > 0 ? 1 : 0)) * size * 16) > radius + reach) continue;
+          if (dz && Math.abs(z - (rz + (dz > 0 ? 1 : 0)) * size * 16) > radius + reach) continue;
+          const l = this.inRegion(kind, rx + dx, rz + dz);
+          if (l && Math.abs(l.x - x) <= radius + reach && Math.abs(l.z - z) <= radius + reach) yield l;
+        }
+    }
+  }
+
+  blocksTrees(x: number, z: number): boolean {
+    for (const l of this.near(x, z, 0)) if (Math.hypot(l.x - x, l.z - z) < l.radius + 1) return true;
+    return false;
+  }
+
+  /** Nächstes Wahrzeichen einer Art, mindestens `min` Blöcke entfernt (Sternenlinse, Tests, Aufnahmen). */
+  find(kind: LandmarkKind, x: number, z: number, regions = 4, min = 0): Landmark | null {
+    const size = PLAN.find((p) => p[0] === kind)![1];
+    const rx = Math.floor(x / 16 / size);
+    const rz = Math.floor(z / 16 / size);
+    let best: Landmark | null = null;
+    let bd = Infinity;
+    for (let dz = -regions; dz <= regions; dz++)
+      for (let dx = -regions; dx <= regions; dx++) {
+        const l = this.inRegion(kind, rx + dx, rz + dz);
+        const d = l ? Math.hypot(l.x - x, l.z - z) : Infinity;
+        if (d < bd && d >= min) {
+          bd = d;
+          best = l;
+        }
+      }
+    return best;
+  }
+
+  /** Wahrzeichen, zu dem eine Stelle gehört (für passende Beute). */
+  at(x: number, z: number): Landmark | null {
+    for (const l of this.near(x, z, 0)) return l;
+    return null;
+  }
+
+  apply(w: BlockWriter): void {
+    for (const l of this.near(w.x0 + 8, w.z0 + 8, 9)) {
+      if (l.kind === 'wrack') this.wreck(w, l);
+      else if (l.kind === 'huette') this.hut(w, l);
+      else if (l.kind === 'brunnen') this.well(w, l);
+      else this.observatory(w, l);
+    }
+  }
+
+  /** Lokale Achsen: `u` quer, `t` längs; `face(0)` zeigt nach +t, 1 nach +u, 2 nach −t, 3 nach −u. */
+  private frame(l: Landmark): { at: (u: number, t: number) => [number, number]; face: (f: number) => number } {
+    const [ix, iz] = [DX[l.rot], DZ[l.rot]];
+    return { at: (u, t) => [l.x - iz * u + ix * t, l.z + ix * u + iz * t], face: (f) => (f + l.rot) & 3 };
+  }
+
+  /** Füllt unter einem Bauplatz bis zum Boden auf und räumt darüber frei. */
+  private pad(w: BlockWriter, x: number, z: number, y: number, floor: number, clear: number): void {
+    if (w.get(x, 1, z) < 0) return;
+    w.set(x, y, z, floor);
+    for (let k = y - 1; k > y - 9; k--) {
+      const id = w.get(x, k, z);
+      if (id !== AIR && id !== WATER && id !== GRASS && id !== SNOWY_GRASS) break;
+      w.set(x, k, z, COBBLESTONE);
+    }
+    for (let k = y + 1; k <= y + clear; k++) w.set(x, k, z, AIR);
+  }
+
+  // -------------------------------------------------------------------------
+
+  /** Zerbrochener Lastkahn auf dem Meeresgrund, der Bug liegt etwas abseits. */
+  private wreck(w: BlockWriter, l: Landmark): void {
+    const { at } = this.frame(l);
+    const put = (u: number, y: number, t: number, id: number, gaps = 0.16): void => {
+      const [x, z] = at(u, t);
+      if (gaps > 0 && (hashInts(l.seed, u + 50, y, t + 50) >>> 5) % 100 < gaps * 100) return;
+      w.set(x, l.y + y, z, id);
+    };
+    for (let t = -10; t <= 9; t++) {
+      // Bruch in der Mitte: der vordere Teil ist verrutscht und liegt tiefer
+      const front = t >= 1;
+      const drop = front ? -1 : 0;
+      const shift = front ? 2 : 0;
+      const end = front ? t - 9 : -10 - t;
+      const half = end >= 0 ? 0 : end === -1 ? 1 : end === -2 ? 2 : 3;
+      if (t === 0 || t === 1) {
+        for (let u = -2; u <= 2; u++) put(u, 0, t, SPRUCE_PLANKS, 0.55);
+        continue;
+      }
+      put(shift, drop - 1, t, SPRUCE_LOG, 0);
+      for (let u = -half; u <= half; u++) {
+        const edge = Math.abs(u) === half;
+        put(u + shift, drop, t, SPRUCE_PLANKS);
+        if (edge) for (let y = 1; y <= (t < -6 ? 4 : 2); y++) put(u + shift, drop + y, t, y === 2 ? SPRUCE_LOG : SPRUCE_PLANKS, 0.22);
+        else for (let y = 1; y <= 3; y++) put(u + shift, drop + y, t, WATER, 0);
+      }
+      // Achterdeck
+      if (t < -6 && t > -10) for (let u = -half; u <= half; u++) put(u, 4, t, SPRUCE_SLAB[0], 0.3);
+    }
+    // Masten: einer steht noch, einer ist umgestürzt
+    for (let y = 1; y <= 9; y++) put(0, y, -4, SPRUCE_LOG, 0);
+    for (const u of [-2, -1, 1, 2]) put(u, 7, -4, OAK_FENCE, 0.2);
+    for (let k = 0; k < 6; k++) put(4 + k, 0, 5, SPRUCE_LOG, 0.15);
+    for (const [u, y, t, id] of [
+      [0, 1, -8, LOOT_CHEST],
+      [3, 0, 6, LOOT_CHEST],
+      [-1, 1, -7, LANTERN],
+    ]) {
+      put(u, y - 1, t, SPRUCE_PLANKS, 0);
+      put(u, y, t, id, 0);
+    }
+  }
+
+  /** Moosbedeckte Blockhütte eines Kräuterkundigen. */
+  private hut(w: BlockWriter, l: Landmark): void {
+    const { at, face } = this.frame(l);
+    const y0 = l.y;
+    const set = (u: number, y: number, t: number, id: number): void => {
+      const [x, z] = at(u, t);
+      w.set(x, y0 + y, z, id);
+    };
+    for (let t = -5; t <= 4; t++) for (let u = -5; u <= 5; u++) this.pad(w, ...at(u, t), y0, Math.abs(u) > 4 || t < -3 || t > 3 ? l.turf : MOSSY_COBBLE, 8);
+    for (let t = -3; t <= 3; t++)
+      for (let u = -4; u <= 4; u++) {
+        const wall = Math.abs(u) === 4 || Math.abs(t) === 3;
+        const post = Math.abs(u) === 4 && Math.abs(t) === 3;
+        if (!wall) {
+          set(u, 0, t, SPRUCE_PLANKS);
+          continue;
+        }
+        for (let y = 1; y <= 3; y++) set(u, y, t, post ? SPRUCE_LOG : y === 1 ? (hashInts(l.seed, u, t) % 3 ? COBBLESTONE : MOSSY_COBBLE) : SPRUCE_PLANKS);
+      }
+    // Fenster und Tür (Tür an der Seite t = −3)
+    for (const [u, t] of [[-4, 0], [4, 0], [-2, 3], [2, 3], [2, -3]]) set(u, 2, t, GLASS);
+    const d = face(0); // geschlossen, Blick ins Haus
+    set(-1, 1, -3, SPRUCE_DOOR[d]);
+    set(-1, 2, -3, SPRUCE_DOOR[d + 8]);
+    // Satteldach, First entlang u
+    for (let k = 0; k <= 4; k++)
+      for (let u = -5; u <= 5; u++) {
+        if (k === 4) {
+          set(u, 3 + k, 0, SPRUCE_SLAB[0]);
+          continue;
+        }
+        set(u, 3 + k, -4 + k, SPRUCE_STAIRS[face(0)]);
+        set(u, 3 + k, 4 - k, SPRUCE_STAIRS[face(2)]);
+        if (Math.abs(u) === 4) for (let t = -3 + k; t <= 3 - k; t++) set(u, 3 + k, t, SPRUCE_PLANKS);
+      }
+    // Kamin
+    for (let y = 1; y <= 8; y++) set(3, y, 2, y > 7 ? COBBLE_WALL : COBBLESTONE);
+    set(3, 1, 1, FURNACES[face(2)]);
+    // Einrichtung
+    set(1, 1, 2, KETTLE[0]);
+    set(-3, 1, 1, BED[face(0)]);
+    set(-3, 1, 2, BED[face(0) + 4]);
+    set(-1, 1, 2, BOOKSHELF);
+    set(-1, 2, 2, FLOWER_POT[1 + (l.seed % 7)]);
+    set(3, 1, -2, CRAFTING_TABLE);
+    set(-3, 1, -2, LOOT_CHEST);
+    for (let u = -1; u <= 1; u++) for (let t = -1; t <= 0; t++) set(u, 1, t, CARPETS[(l.seed >>> 6) % 2 ? 5 : 3]);
+    set(3, 2, -2, LANTERN);
+    // Vorplatz mit Zaun und Lampe
+    for (const u of [-5, 5]) for (const t of [-5, 4]) set(u, 1, t, SPRUCE_FENCE);
+    set(1, 1, -4, SPRUCE_FENCE);
+    set(1, 2, -4, LANTERN);
+  }
+
+  /** Runde, halb versandete Brunnenmauer; darunter führt ein Schacht in eine Kammer. */
+  private well(w: BlockWriter, l: Landmark): void {
+    const { at, face } = this.frame(l);
+    const y0 = l.y;
+    const deep = 13;
+    const put = (u: number, y: number, t: number, id: number): void => {
+      const [x, z] = at(u, t);
+      w.set(x, y0 + y, z, id);
+    };
+    for (let t = -4; t <= 4; t++)
+      for (let u = -4; u <= 4; u++) {
+        const d = Math.hypot(u, t);
+        if (d > 4.4) continue;
+        this.pad(w, ...at(u, t), y0, SANDSTONE, 4);
+        const broken = hashInts(l.seed, u, t) % 4;
+        if (d > 3.3) for (let y = 1; y <= 1 + broken; y++) put(u, y, t, y === 3 ? SLABS[8][0] : SANDSTONE);
+      }
+    // Kammer
+    for (let t = -5; t <= 5; t++)
+      for (let u = -5; u <= 5; u++)
+        for (let y = -deep - 1; y <= -deep + 5; y++) {
+          const shell = Math.abs(u) === 5 || Math.abs(t) === 5 || y === -deep - 1 || y === -deep + 5;
+          put(u, y, t, shell ? ((hashInts(l.seed, u, y, t) >>> 3) % 5 ? SANDSTONE : POLISHED_STONE) : AIR);
+        }
+    for (const [u, t] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) {
+      for (let y = -deep; y <= -deep + 4; y++) put(u, y, t, y === -deep + 2 ? LIGHT_CRYSTAL : SANDSTONE);
+    }
+    // Schacht mit Leiter an einer Wand
+    for (let y = -deep + 5; y <= 0; y++) {
+      for (let t = -2; t <= 2; t++)
+        for (let u = -2; u <= 2; u++) {
+          const wall = Math.abs(u) === 2 || Math.abs(t) === 2;
+          if (y < 0 || !wall) put(u, y, t, wall ? SANDSTONE : AIR);
+        }
+    }
+    for (let y = -deep; y <= 0; y++) {
+      if (y < -deep + 5) put(0, y, -2, SANDSTONE);
+      put(0, y, -1, LADDER[face(0)]);
+    }
+    // Seichtes Becken, Brutstein auf Sandstein (→ Sandläufer) und Schätze
+    for (let t = 0; t <= 2; t++) for (let u = -1; u <= 1; u++) put(u, -deep - 1, t, WATER);
+    for (let t = 0; t <= 2; t++) for (let u = -1; u <= 1; u++) put(u, -deep - 2, t, SANDSTONE);
+    put(0, -deep - 1, 1, SANDSTONE);
+    put(0, -deep, 1, SPAWNER);
+    put(-4, -deep, 0, LOOT_CHEST);
+    put(4, -deep, 0, LOOT_CHEST);
+    for (const u of [-4, 4]) for (const t of [-4, 4]) put(u, -deep, t, CARPETS[4]);
+  }
+
+  /** Sternwarte: runder Turm mit blauer Glaskuppel; oben steht die Sternenlinse. */
+  private observatory(w: BlockWriter, l: Landmark): void {
+    const { at, face } = this.frame(l);
+    const y0 = l.y;
+    const R = 7;
+    const floors = [0, 6, 12];
+    const put = (u: number, y: number, t: number, id: number): void => {
+      const [x, z] = at(u, t);
+      w.set(x, y0 + y, z, id);
+    };
+    const ring = (u: number, t: number): number => Math.hypot(u, t);
+    for (let t = -10; t <= 10; t++)
+      for (let u = -10; u <= 10; u++) {
+        const d = ring(u, t);
+        if (d > 10.3) continue;
+        this.pad(w, ...at(u, t), y0, d > 8.6 ? l.turf : d > 7.4 ? POLISHED_STONE : STONE_BRICKS, 24);
+        if (d > 7.4) continue;
+        const wall = d > R - 0.65;
+        for (let y = 1; y <= 12; y++) {
+          if (wall) {
+            // Dunkle Bänder und schmale Fenster gliedern die Mauer
+            const window = (Math.abs(u) <= 0 || Math.abs(t) <= 0) && (y === 3 || y === 4 || y === 9 || y === 10);
+            put(u, y, t, window ? STAINED_GLASS[6] : y % 6 === 0 ? POLISHED_DEEPSTONE : hashInts(l.seed, u, y, t) % 11 === 0 ? MOSSY_COBBLE : STONE_BRICKS);
+          } else if (floors.includes(y)) put(u, y, t, (u + t) & 1 ? POLISHED_DEEPSTONE : POLISHED_STONE);
+        }
+        // Kuppel aus blauem Glas mit eingelassenen Leuchtkristallen als Sterne
+        for (let y = 13; y <= 20; y++) {
+          const s = Math.hypot(d, (y - 12.5) * 0.95);
+          if (s > R + 0.2 || s < R - 0.85) continue;
+          const star = hashInts(l.seed, u * 3, y, t * 5) % 9 === 0;
+          const rib = u === 0 || t === 0;
+          put(u, y, t, rib ? POLISHED_DEEPSTONE : star ? LIGHT_CRYSTAL : STAINED_GLASS[y > 17 ? 7 : 6]);
+        }
+      }
+    // Offener Spalt in der Kuppel, durch den die Linse blickt
+    for (let y = 14; y <= 20; y++) for (let t = -7; t <= -1; t++) if (Math.hypot(t, (y - 12.5) * 0.95) > R - 0.85) put(0, y, t, AIR);
+    // Eingang
+    const d = face(0);
+    put(0, 1, -7, SPRUCE_DOOR[d]);
+    put(0, 2, -7, SPRUCE_DOOR[d + 8]);
+    for (let y = 1; y <= 2; y++) for (const t of [-6, -8]) put(0, y, t, AIR);
+    for (const u of [-1, 1]) {
+      put(u, 1, -8, COBBLE_WALL);
+      put(u, 2, -8, LANTERN);
+    }
+    // Leiter an der Rückwand durch beide Böden
+    for (let y = 1; y <= 12; y++) {
+      put(0, y, 6, STONE_BRICKS);
+      put(0, y, 5, LADDER[face(2)]);
+    }
+    // Erdgeschoss: Bibliothek mit Teppich
+    for (const u of [-5, -4, 4, 5]) for (const t of [-2, -1, 1, 2]) for (let y = 1; y <= 3; y++) if (Math.hypot(u, t) < 6.2) put(u, y, t, BOOKSHELF);
+    for (let t = -2; t <= 2; t++) for (let u = -2; u <= 2; u++) if (Math.abs(u) + Math.abs(t) < 4) put(u, 1, t, CARPETS[6]);
+    put(-3, 1, 4, LOOT_CHEST);
+    put(3, 1, 4, CRAFTING_TABLE);
+    put(3, 2, 4, LANTERN);
+    put(-1, 1, 4, COBBLE_WALL);
+    put(-1, 2, 4, LANTERN);
+    for (const [u, t] of [[-3, -4], [3, -4]]) {
+      put(u, 1, t, COBBLE_WALL);
+      put(u, 2, t, LANTERN);
+    }
+    // Zwischengeschoss: Kammer des Gelehrten
+    put(-4, 7, 1, BED[face(0)]);
+    put(-4, 7, 2, BED[face(0) + 4]);
+    put(4, 7, 1, KETTLE[0]);
+    put(4, 7, -1, LOOT_CHEST);
+    put(-4, 7, -2, BOOKSHELF);
+    put(-4, 8, -2, FLOWER_POT[4]);
+    for (const [u, t] of [[-2, -4], [2, -4]]) {
+      put(u, 7, t, COBBLE_WALL);
+      put(u, 8, t, LANTERN);
+    }
+    // Kuppelsaal: Linse auf einem Sockel, umgeben von vier Säulen
+    for (let t = -1; t <= 1; t++) for (let u = -1; u <= 1; u++) put(u, 13, t, u || t ? SLABS[9][0] : POLISHED_DEEPSTONE);
+    put(0, 14, 0, STAR_LENS[face(2)]);
+    for (const [u, t] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) {
+      put(u, 13, t, POLISHED_DEEPSTONE);
+      put(u, 14, t, LANTERN);
+    }
+    put(-5, 13, 0, LOOT_CHEST);
+  }
+}

@@ -206,6 +206,10 @@ export class BlockActions {
       return;
     }
     if (sim.glimm.use(p, x, y, z, d)) return;
+    if (d.kind === 'linse') {
+      sim.lookThroughLens(p, x, y, z);
+      return;
+    }
     if (d.kind === 'topf') {
       this.usePot(p, x, y, z, d.state);
       return;

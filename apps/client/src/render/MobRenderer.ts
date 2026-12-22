@@ -19,6 +19,9 @@ interface View {
   attack: number;
   hurt: number;
   dying: number;
+  /** Weich übergeblendet: sitzend bzw. flach im Schlamm (0–1). */
+  rest: number;
+  flat: number;
 }
 
 const wrapAngle = (d: number): number => {
@@ -56,7 +59,7 @@ export class MobRenderer {
       seen.add(s[0]);
       const v = this.views.get(s[0]);
       if (!v) {
-        this.views.set(s[0], { prev: s, next: s, t0: now - 100, t1: now, x: s[2], y: s[3], z: s[4], yaw: s[5], walk: 0, swing: 0, attack: 0, hurt: 0, dying: 0 });
+        this.views.set(s[0], { prev: s, next: s, t0: now - 100, t1: now, x: s[2], y: s[3], z: s[4], yaw: s[5], walk: 0, swing: 0, attack: 0, hurt: 0, dying: 0, rest: s[8] & MobFlag.Sitting ? 1 : 0, flat: 0 });
         continue;
       }
       // Vom gerade gezeigten Stand aus weiterblenden (kein Springen bei ungleichmässigen Paketen)
@@ -89,7 +92,7 @@ export class MobRenderer {
       const pin = this.pinned;
       if (pin && pin.id === v.next[0]) [v.x, v.y, v.z, v.yaw] = [pin.x, pin.y, pin.z, pin.yaw];
       const flags = v.next[8];
-      const scale = flags & MobFlag.Baby ? 0.55 : 1;
+      const scale = flags & MobFlag.Baby ? 0.55 : v.next[1] === MobType.Glutfalter ? 0.7 : 1;
       const speed = Math.hypot(v.x - px, v.z - pz) / Math.max(1e-3, dt);
       v.walk += Math.min(speed, 8) * dt * (3.4 / scale) * (def.height < 1 ? 1.4 : 1);
       v.swing += (Math.min(1, speed / 2.2) - v.swing) * Math.min(1, dt * 10);
@@ -111,15 +114,18 @@ export class MobRenderer {
         grazing: (flags & MobFlag.Grazing) !== 0,
         variant: v.next[9],
         sneaking: false,
+        resting: (v.rest += ((flags & MobFlag.Sitting ? 1 : 0) - v.rest) * Math.min(1, dt * 9)),
       };
+      // Der Schlickling liegt flach im Schlamm, bis er sich aufrichtet
+      v.flat += ((v.next[1] === MobType.Schlickling && flags & MobFlag.Grazing ? 1 : 0) - v.flat) * Math.min(1, dt * 7);
       // Lage: Füsse, Drehung, Umfallen beim Tod
       this.base.makeRotationY(v.yaw);
       if (v.dying > 0) this.base.multiply(this.rot.makeRotationZ((Math.min(1, v.dying * 1.4) * Math.PI) / 2));
-      this.base.multiply(this.rot.makeScale(scale, scale, scale));
+      this.base.multiply(this.rot.makeScale(scale * (1 + v.flat * 0.25), scale * (1 - v.flat * 0.74), scale * (1 + v.flat * 0.25)));
       this.base.setPosition(v.x, v.y + (v.dying > 0 ? def.width * 0.3 * v.dying : 0), v.z);
       entityLight(world, v.x, v.y + def.height * 0.6 * scale, v.z, env, this.light);
       // Quallen leuchten selbst, silberne Schuppen fangen auch in der Tiefe noch Licht
-      const own = v.next[1] === MobType.Glimmqualle ? 0.95 : v.next[1] === MobType.Silberling ? 0.45 : 0;
+      const own = v.next[1] === MobType.Glimmqualle || v.next[1] === MobType.Glutfalter ? 0.95 : v.next[1] === MobType.Silberling ? 0.45 : 0;
       if (own) for (let i = 0; i < 3; i++) this.light[i] = Math.max(this.light[i], own);
       if (flags & MobFlag.Fire) {
         this.light[0] = Math.max(this.light[0], 1);

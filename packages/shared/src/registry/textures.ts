@@ -319,6 +319,12 @@ export const TEXTURE_NAMES = [
   'elixier_kraft',
   'elixier_kraft_lang',
   'elixier_kraft_stark',
+  // Sternkunde
+  'linse_messing',
+  'linse_rohr',
+  'linse_glas',
+  'linse_glas_wach',
+  'falterglas',
 ] as const;
 
 export type TextureName = (typeof TEXTURE_NAMES)[number];

@@ -27,13 +27,14 @@ Jeder Seed ergibt eine neue Welt mit Flüssen, Bergen, Dschungel, Savanne und ti
 Fälle Bäume, baue Werkzeug, richte dir ein Haus mit Türen, Treppen und Bett ein und bestelle deine Felder.
 Züchte Wollböcke und Hornrinder, handle mit Siedlern im Dorf und stelle dich nachts Moderlingen,
 Dornlingen und Sporlingen. Tief unten warten Lumit, Runenkristalle und der Steinhüter.
-25 Ziele zeigen dir den Weg. Im Kreativmodus baust du ohne Grenzen.
+Rudere zu zweit im Kahn, angle, zähme einen Moosfuchs, braue Elixiere und baue Maschinen mit dem Glimmwerk.
+Rund 30 Ziele zeigen dir den Weg. Im Kreativmodus baust du ohne Grenzen.
 Deine Welten werden automatisch im Browser gespeichert.
 Mit Freunden spielen: Öffne deine Welt als Raum und teile den Code.
 
 **Steuerung:**
 WASD bewegen · Leertaste springen · Shift schleichen · R sprinten · Linksklick abbauen und angreifen ·
-Rechtsklick platzieren und benutzen (halten: essen, Bogen) · E Inventar · 1–9 Hotbar · G Ziele ·
+Rechtsklick platzieren und benutzen (halten: essen, Bogen, Schild) · E Inventar · F Nebenhand · 1–9 Hotbar · M Karte · G Ziele ·
 V Ansicht · T Chat · Tab Spielerliste · Esc Pause
 
 ## Text auf Englisch
@@ -45,6 +46,7 @@ Build, dig, farm and fight in an endless block world – right in your browser.
 Every seed creates a new world with rivers, mountains, jungle, savanna and deep caves.
 Chop trees, craft tools, build a house with doors, stairs and a bed, and tend your fields.
 Breed animals, trade with villagers and stand your ground against the creatures of the night.
-Rare ores, runes and a stone guardian are waiting deep below. 25 goals show you the way.
+Rare ores, runes and a stone guardian are waiting deep below. Row a boat for two, go fishing, tame a moss fox,
+brew elixirs and wire up machines. About 30 goals show you the way.
 In creative mode you build without limits. Your worlds are saved in your browser.
 Play with friends: open your world as a room and share the code. The game itself is in German.

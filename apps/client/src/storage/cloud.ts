@@ -5,7 +5,7 @@
  *
  * Ausserhalb von Toki passiert nichts.
  */
-import { createGenerator, decodeColumnFull, encodeDiff, packWorld, unpackWorld, type MobSave, type PackedColumn } from '@blockcraft/shared';
+import { createGenerator, knownGenerator, decodeColumnFull, encodeDiff, packWorld, unpackWorld, type MobSave, type PackedColumn } from '@blockcraft/shared';
 import { signal } from '@preact/signals';
 import { testMode } from '../config/env';
 import type { PlayerSave, SavedItem, WorldMeta, WorldStore } from './WorldStore';
@@ -79,7 +79,7 @@ export function copyWorld(store: WorldStore, id: string, gentle = false): Promis
 
 async function copy(store: WorldStore, id: string, gentle: boolean): Promise<void> {
   const meta = await store.getWorld(id);
-  if (!meta) return;
+  if (!meta || !knownGenerator(meta.genVersion ?? 2)) return;
   const gen = createGenerator(meta.seed, meta.genVersion ?? 2);
   const columns: PackedColumn[] = [];
   const fresh: { cx: number; cz: number; diff: Uint8Array; rev: number }[] = [];

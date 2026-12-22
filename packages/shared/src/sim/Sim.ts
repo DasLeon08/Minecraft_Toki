@@ -5,6 +5,8 @@
  */
 import { TICKS_PER_SECOND, WORLD_HEIGHT } from '../constants';
 import type { ItemEntity, ItemEntitySnapshot } from '../entity/ItemEntity';
+import type { Biome } from '../gen/biomes';
+import type { WorldGenerator } from '../gen/generator';
 import type { LightEngine } from '../light/light';
 import { MobManager } from '../mobs/MobManager';
 import { MobType } from '../mobs/registry';
@@ -24,12 +26,14 @@ import {
   isWater,
   LAVA_LEVEL,
   LOOT_CHEST,
+  MOTH_GLASS,
+  SANDSTONE,
   SPAWNER,
   STONE,
   VILLAGE_STONE,
   WOOL,
 } from '../registry/blocks';
-import { ARROW, getItem, isValidItem, maxStack, MILK_BUCKET, SHEARS, XP_ORB } from '../registry/items';
+import { ARROW, BOTTLE, getItem, isValidItem, maxStack, MILK_BUCKET, SHEARS, XP_ORB } from '../registry/items';
 import { blockDrops } from '../registry/mining';
 import { hashInts, Rng } from '../util/hash';
 import { columnIndex } from '../world/coords';
@@ -69,6 +73,8 @@ export interface SimOptions {
   spawnMobs?: boolean;
   /** Obergrenze feindlicher Kreaturen pro Spieler. */
   maxMobs?: number;
+  /** Generator der Welt: Biome für Kreaturen, Bauwerke für passende Beute. */
+  generator?: WorldGenerator;
 }
 
 /** Setzt einen Block inkl. Licht-Update und Dirty-Markierung. */
@@ -121,6 +127,7 @@ const NEIGHBORS = [
 
 export class Sim {
   readonly world: World;
+  readonly generator: WorldGenerator | null;
   private readonly light: LightEngine;
   time: number;
   readonly dayLengthTicks: number;
@@ -158,6 +165,7 @@ export class Sim {
   private sleepShown = '';
 
   constructor(opts: SimOptions) {
+    this.generator = opts.generator ?? null;
     this.world = opts.world;
     this.light = opts.light;
     this.time = opts.time;
@@ -231,6 +239,11 @@ export class Sim {
 
   particles(kind: ParticleKind, x: number, y: number, z: number, count: number, block?: number): void {
     this.emit({ t: 'particles', kind, x, y, z, count, block });
+  }
+
+  /** Biom an einer Stelle (null, wenn der Generator unbekannt ist). */
+  biomeAt(x: number, z: number): Biome | null {
+    return this.generator?.sample(x, z).biome ?? null;
   }
 
   notice(p: PlayerState, text: string): void {
@@ -628,7 +641,31 @@ export class Sim {
       this.goal(p, 'melken');
       return;
     }
+    if (m.def.type === MobType.Glutfalter && held === BOTTLE) {
+      // Ein Falter passt in eine Glasflasche und leuchtet darin weiter
+      this.mobs.list.delete(m.id);
+      if (p.mode === 'creative') p.inventory.add({ id: MOTH_GLASS, count: 1 });
+      else this.actions.swapBucket(p, MOTH_GLASS);
+      p.dirty = true;
+      this.sound('pickup', m.x, m.y, m.z);
+      return;
+    }
+    if (m.def.brain === 'begleiter') {
+      this.mobs.useFox(p, m);
+      return;
+    }
     this.mobs.feed(p, m);
+  }
+
+  /** Blick durch die Sternenlinse: nachts bei klarem Himmel weisen die Sterne den Weg zu Bauwerken. */
+  lookThroughLens(p: PlayerState, x: number, y: number, z: number): void {
+    this.sound('click', x + 0.5, y + 0.8, z + 0.5, undefined, 1.4);
+    if (!this.isNight()) return this.notice(p, 'Durch die Linse siehst du nur Himmelblau. Komm in der Nacht wieder.');
+    if (this.weather !== 0) return this.notice(p, 'Wolken verdecken die Sterne.');
+    this.particles('rune', x + 0.5, y + 1.1, z + 0.5, 14);
+    this.goal(p, 'sternwarte');
+    // Die Karte liegt beim Spieler, darum sucht der Client die Orte aus dem Seed heraus
+    this.emit({ t: 'lens', x, y, z }, p.id);
   }
 
   // -------------------------------------------------------------------------
@@ -838,7 +875,7 @@ export class Sim {
     let be = col.blockEntities.get(key);
     if (!be || be.type !== type) {
       be = createBlockEntity(type);
-      if (blockId === LOOT_CHEST) fillLoot(be.container, this.seed, x, y, z);
+      if (blockId === LOOT_CHEST) fillLoot(be.container, this.seed, x, y, z, this.generator?.landmarks?.at(x, z)?.kind);
       col.blockEntities.set(key, be);
       col.modified = true;
     }
@@ -848,7 +885,7 @@ export class Sim {
   /** Beschriftet eine Schrifttafel. */
   private setText(p: PlayerState, x: number, y: number, z: number, lines: unknown): void {
     if (![x, y, z].every(Number.isInteger) || !inReach(p, x, y, z, 3)) return;
-    const be = this.getBlockEntity(x, y, z);
+    const be = this.ensureBlockEntity(x, y, z, this.world.getBlock(x, y, z));
     if (be?.type !== 'tafel') return;
     be.lines = cleanSign(lines);
     const col = this.world.getColumn(x >> 4, z >> 4);
@@ -1047,7 +1084,8 @@ export class Sim {
       let count = 0;
       for (const m of this.mobs.list.values()) if (m.def.hostile && Math.hypot(m.x - x, m.y - y, m.z - z) < 10) count++;
       if (count >= 5) continue;
-      const type = [MobType.Moderling, MobType.Krabbler, MobType.Dornling][hashInts(this.seed, x, y, z) % 3];
+      // Der Brutstein im Wüstenbrunnen steht auf Sandstein und ruft Sandläufer
+      const type = this.world.getBlock(x, y - 1, z) === SANDSTONE ? MobType.Sandlaeufer : [MobType.Moderling, MobType.Krabbler, MobType.Dornling][hashInts(this.seed, x, y, z) % 3];
       for (let i = 0; i < 6 && count < 5; i++) {
         const sx = x + this.rand(9) - 4;
         const sz = z + this.rand(9) - 4;

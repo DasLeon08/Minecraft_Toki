@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { PROTOCOL_VERSION, ChunkColumn, decodeColumnFull, decodeFrame, encodeColumn, encodeFrame, Frame, STONE, BRICKS, AIR, type AnyServerEvent } from '@blockcraft/shared';
+import { PROTOCOL_VERSION, ChunkColumn, decodeColumnFull, decodeFrame, encodeColumn, encodeFrame, Frame, STONE, BRICKS, AIR, SIGN, GENERATOR_VERSION, type AnyServerEvent } from '@blockcraft/shared';
 import { loadConfig } from '../src/config';
 import { createLogger } from '../src/log';
 import { RateLimiter } from '../src/rooms/RoomManager';
@@ -99,7 +99,7 @@ class Client {
 async function hostRoom(name = 'Host', uploads: [number, number, Uint8Array][] = [], extra: object = {}): Promise<{ host: Client; code: string }> {
   const host = new Client(name);
   await host.ready;
-  host.send({ t: 'createRoom', seed: 4242, time: 1000, mode: 'creative', worldName: 'Testwelt', spawn: { x: 0.5, y: 80, z: 0.5 }, ...extra });
+  host.send({ t: 'createRoom', seed: 4242, time: 1000, mode: 'creative', worldName: 'Testwelt', spawn: { x: 0.5, y: 80, z: 0.5 }, genVersion: GENERATOR_VERSION, ...extra });
   const created = await host.wait('roomCreated');
   for (const [cx, cz, data] of uploads) host.ws.send(encodeFrame(Frame.Upload, cx, cz, data));
   host.send({ t: 'uploadDone' });
@@ -220,7 +220,7 @@ describe('Multiplayer-Räume', () => {
     guest.send({ t: 'joinRoom', code });
     const joined = await guest.wait('joined');
     expect(joined.rules.difficulty).toBe(0);
-    expect(joined.genVersion).toBe(3);
+    expect(joined.genVersion).toBe(GENERATOR_VERSION);
     const room = server.rooms.get(code)!;
     room.sim.mobs.spawning = false;
     const a = await host.wait('mobs', (e) => e.list.length >= 2);
@@ -244,7 +244,8 @@ describe('Multiplayer-Räume', () => {
 
     host.send({ t: 'leave' });
     const state = await host.wait('hostState');
-    expect(state.mobs?.map((m) => m.type).sort()).toEqual(['grunzel', 'hornrind']);
+    // Vor dem Abschalten können schon einzelne Tiere von selbst erschienen sein
+    expect(state.mobs?.map((m) => m.type)).toEqual(expect.arrayContaining(['grunzel', 'hornrind']));
     expect(state.items?.some((i) => i.item.id === BRICKS)).toBe(true);
     expect(state.rules?.difficulty).toBe(0);
     host.close();
@@ -279,6 +280,50 @@ describe('Multiplayer-Räume', () => {
     await host.waitFor(() => !boat.riders[1]);
     host.send({ t: 'dismount' });
     await host.wait('ride', (e) => e.mob === 0);
+    host.close();
+  });
+
+  it('Welten behalten im Mehrspieler ihren Generator, unbekannte Versionen werden abgelehnt', async () => {
+    for (const v of [2, 3, 4]) {
+      const { host, code } = await hostRoom('Host', [], { genVersion: v });
+      const j = await host.wait('joined');
+      expect(j.genVersion).toBe(v);
+      const room = server.rooms.get(code)!;
+      expect(room.sim.generator?.version).toBe(v);
+      room.close('Test');
+      host.close();
+      await host.waitFor(() => !server.rooms.get(code));
+    }
+    const c = new Client('Neu');
+    await c.ready;
+    c.send({ t: 'createRoom', seed: 1, time: 0, mode: 'survival', worldName: 'X', spawn: { x: 0, y: 80, z: 0 }, genVersion: 99 });
+    expect((await c.wait('error')).message).toContain('Spielversion');
+    c.close();
+  });
+
+  it('Tafel und Moosfuchs: Text kommt beim Gast an, der Fuchs folgt nur seiner Bezugsperson', async () => {
+    const col = new ChunkColumn(0, 0);
+    for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) col.setBlock(x, 50, z, STONE);
+    col.setBlock(8, 51, 6, SIGN[2]);
+    const { host, code } = await hostRoom('Host', [[0, 0, encodeColumn(col)]], { mode: 'survival', spawn: { x: 8.5, y: 51, z: 8.5 }, mobs: [{ type: 'moosfuchs', x: 9.5, y: 51, z: 8.5, yaw: 0, health: 20, variant: 1, sit: true }] });
+    const guest = new Client('Gast');
+    await guest.ready;
+    guest.send({ t: 'joinRoom', code });
+    await guest.wait('joined');
+    const room = server.rooms.get(code)!;
+    room.sim.mobs.spawning = false;
+    await guest.waitFor(() => room.world.hasColumn(0, 0));
+    host.send({ t: 'setText', x: 8, y: 51, z: 6, lines: ['Willkommen'] });
+    const text = await guest.wait('text');
+    expect(text.lines[0]).toBe('Willkommen');
+    const fox = [...room.sim.mobs.list.values()].find((m) => m.def.key === 'moosfuchs')!;
+    expect([fox.variant, fox.sitting]).toEqual([1, true]);
+    guest.send({ t: 'useMob', mob: fox.id });
+    await guest.waitFor(() => fox.owner === 2 && !fox.sitting);
+    host.send({ t: 'useMob', mob: fox.id });
+    await host.wait('notice', (e) => e.text.includes('jemand anderem'));
+    expect(fox.owner).toBe(2);
+    guest.close();
     host.close();
   });
 
@@ -334,7 +379,7 @@ describe('Multiplayer-Räume', () => {
     const b = await hostRoom('B');
     const c = new Client('C');
     await c.ready;
-    c.send({ t: 'createRoom', seed: 1, time: 0, mode: 'creative', worldName: 'W', spawn: { x: 0, y: 80, z: 0 } });
+    c.send({ t: 'createRoom', seed: 1, time: 0, mode: 'creative', worldName: 'W', spawn: { x: 0, y: 80, z: 0 }, genVersion: GENERATOR_VERSION });
     expect((await c.wait('error')).code).toBe('too_many_rooms');
     for (const x of [a.host, b.host, c]) x.close();
   });

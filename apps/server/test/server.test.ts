@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
+import { PROTOCOL_VERSION } from '@blockcraft/shared';
 import { loadConfig } from '../src/config';
 import { createLogger } from '../src/log';
 import { originAllowed, startServer, type RunningServer } from '../src/server';
@@ -63,7 +64,7 @@ describe('Server', () => {
     ws.close();
     const hello = JSON.parse(first);
     expect(hello.t).toBe('hello');
-    expect(hello.protocol).toBe(2);
+    expect(hello.protocol).toBe(PROTOCOL_VERSION);
   });
 
   it('Origin-Prüfung', () => {

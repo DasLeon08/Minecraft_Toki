@@ -170,6 +170,8 @@ export type ServerEvent =
   | { t: 'text'; x: number; y: number; z: number; lines: string[] }
   /** Eigene Tafel gesetzt oder angeklickt: Eingabefenster öffnen. */
   | { t: 'editText'; x: number; y: number; z: number; lines: string[] }
+  /** Blick durch eine Sternenlinse: Orte in der Nähe auf der Karte eintragen. */
+  | { t: 'lens'; x: number; y: number; z: number }
   | { t: 'death'; message: string };
 
 /** Alles, was ein Client senden bzw. empfangen kann (Spiel + Räume). */

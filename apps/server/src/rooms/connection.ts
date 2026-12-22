@@ -2,7 +2,7 @@
 import type { WebSocket } from 'ws';
 import {
   cleanRules,
-  GENERATOR_VERSION,
+  knownGenerator,
   decodeFrame,
   Frame,
   GAME_NAME,
@@ -119,6 +119,7 @@ export function handleConnection(ws: WebSocket, ip: string, manager: RoomManager
         if (!Number.isInteger(msg.seed) || !Number.isFinite(msg.time) || !msg.spawn || ![msg.spawn.x, msg.spawn.y, msg.spawn.z].every(Number.isFinite)) {
           return fail('bad_request', 'Ungültige Weltdaten.');
         }
+        if (!knownGenerator(msg.genVersion)) return fail('bad_request', 'Diese Welt stammt aus einer anderen Spielversion.');
         pendingRoom = manager.create({
           seed: msg.seed >>> 0,
           time: Math.max(0, Math.floor(msg.time)),
@@ -127,7 +128,7 @@ export function handleConnection(ws: WebSocket, ip: string, manager: RoomManager
           spawn: msg.spawn,
           dayLengthTicks,
           rules: cleanRules(msg.rules),
-          genVersion: msg.genVersion === 2 ? 2 : GENERATOR_VERSION,
+          genVersion: msg.genVersion,
           mobs: Array.isArray(msg.mobs) ? msg.mobs.slice(0, 600) : undefined,
           items: Array.isArray(msg.items) ? msg.items.slice(0, 2000) : undefined,
         });

@@ -134,6 +134,8 @@ export class PlayerState {
   /** Restliche Ticks: Brand, Verlangsamung, Regeneration. */
   fire = 0;
   slow = 0;
+  /** Kreatur, mit der zuletzt gekämpft wurde (für Begleiter). */
+  foe = 0;
   regen = 0;
   /** Aktive Elixiere: Wirkung → Stufe und Restzeit (Ticks). */
   readonly effects = new Map<Effect, { level: number; ticks: number }>();

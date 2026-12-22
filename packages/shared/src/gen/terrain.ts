@@ -1,5 +1,5 @@
 /**
- * Weltgenerierung (Generator 3). Alle Funktionen sind rein und deterministisch:
+ * Weltgenerierung (Generator 3 und 4). Version 4 hat dieselbe Landschaft, dazu Glimmerz und Wahrzeichen. Alle Funktionen sind rein und deterministisch:
  * gleicher Seed + gleiche Koordinaten → gleiche Blöcke (Client wie Server).
  */
 import { CHUNK_SIZE, COLUMN_VOLUME, SEA_LEVEL, WORLD_HEIGHT } from '../constants';
@@ -15,6 +15,7 @@ import {
   COAL_ORE,
   COPPER_ORE,
   DAISY,
+  DEEP_GLIMM_ORE,
   DEEP_GOLD_ORE,
   DEEP_IRON_ORE,
   DEEP_LUMIT_ORE,
@@ -24,6 +25,7 @@ import {
   DRY_SHRUB,
   EMBER_POPPY,
   FERN,
+  GLIMM_ORE,
   GOLD_ORE,
   GRASS,
   GRAVEL,
@@ -55,6 +57,7 @@ import {
 import { hashInts, Rng } from '../util/hash';
 import { Biome, GENERATOR_VERSION } from './biomes';
 import type { ColumnSample, WorldGenerator } from './generator';
+import { LandmarkPlanner } from './landmarks';
 import { SimplexNoise } from './noise';
 import { StructurePlanner } from './structures';
 import { TerrainGeneratorV2 } from './terrainV2';
@@ -113,7 +116,6 @@ export interface TerrainSample extends ColumnSample {
 }
 
 export class TerrainGenerator implements WorldGenerator {
-  readonly version = GENERATOR_VERSION;
   private readonly continental: SimplexNoise;
   private readonly erosion: SimplexNoise;
   private readonly detail: SimplexNoise;
@@ -127,8 +129,12 @@ export class TerrainGenerator implements WorldGenerator {
   private readonly variety: SimplexNoise;
   private readonly cliff: SimplexNoise;
   readonly structures: StructurePlanner;
+  readonly landmarks?: LandmarkPlanner;
 
-  constructor(readonly seed: number) {
+  constructor(
+    readonly seed: number,
+    readonly version: number = GENERATOR_VERSION,
+  ) {
     const n = (salt: number): SimplexNoise => new SimplexNoise(hashInts(seed, salt));
     this.continental = n(1);
     this.erosion = n(2);
@@ -143,6 +149,7 @@ export class TerrainGenerator implements WorldGenerator {
     this.variety = n(11);
     this.cliff = n(12);
     this.structures = new StructurePlanner(this);
+    if (version >= 4) this.landmarks = new LandmarkPlanner(this);
   }
 
   /** Höhe, Biom und Zusatzwerte an einer Weltposition (rein, ohne Höhlen und Überhänge). */
@@ -232,6 +239,7 @@ export class TerrainGenerator implements WorldGenerator {
     this.placePlants(out, cx, cz, heights, biomes);
     for (let nz = cz - 1; nz <= cz + 1; nz++) for (let nx = cx - 1; nx <= cx + 1; nx++) this.placeTrees(out, cx, cz, nx, nz);
     this.structures.applySurface(put, cx, cz);
+    this.landmarks?.apply(put);
     return out;
   }
 
@@ -412,6 +420,7 @@ export class TerrainGenerator implements WorldGenerator {
       [DIRT, 0, 6, 24, 100, 10, 24, 204],
       [MOSSY_COBBLE, 0, 1, 24, 60, 6, 14, 209],
     ];
+    if (this.version >= 4) veins.push([GLIMM_ORE, DEEP_GLIMM_ORE, 6, 5, 32, 3, 7, 210]);
     for (const [id, deepId, count, minY, maxY, minSize, maxSize, salt] of veins) {
       const rng = new Rng(hashInts(this.seed, cx, cz, salt));
       for (let v = 0; v < count; v++) {
@@ -569,7 +578,7 @@ export class TerrainGenerator implements WorldGenerator {
         default:
           break;
       }
-      if (!kind || s.mountain > 0.35 || (kind !== 'cactus' && this.entrance(wx, wz) > 0.36) || this.structures.blocksTrees(wx, wz)) continue;
+      if (!kind || s.mountain > 0.35 || (kind !== 'cactus' && this.entrance(wx, wz) > 0.36) || this.structures.blocksTrees(wx, wz) || this.landmarks?.blocksTrees(wx, wz)) continue;
       placed.push([wx, wz]);
       const lx = wx - cx * 16;
       const lz = wz - cz * 16;
@@ -605,7 +614,7 @@ export class TerrainGenerator implements WorldGenerator {
         const x = Math.round(Math.cos(angle) * r * 24);
         const z = Math.round(Math.sin(angle) * r * 24);
         const s = this.sample(x, z);
-        if (good.has(s.biome) && s.height > SEA_LEVEL && s.mountain < 0.3 && this.entrance(x, z) < 0.3 && !this.structures.blocksTrees(x, z)) return { x: x + 0.5, y: s.height + 1, z: z + 0.5 };
+        if (good.has(s.biome) && s.height > SEA_LEVEL && s.mountain < 0.3 && this.entrance(x, z) < 0.3 && !this.structures.blocksTrees(x, z) && !this.landmarks?.blocksTrees(x, z)) return { x: x + 0.5, y: s.height + 1, z: z + 0.5 };
       }
     }
     const s = this.sample(0, 0);
@@ -621,7 +630,12 @@ export interface BlockWriter {
   get(x: number, y: number, z: number): number;
 }
 
-/** Erstellt den passenden Generator; Welten vor Version 3 behalten ihre alte Landschaft. */
+/** Kennt diese Spielversion den Generator einer Welt? */
+export function knownGenerator(version: unknown): version is number {
+  return Number.isInteger(version) && (version as number) >= 2 && (version as number) <= GENERATOR_VERSION;
+}
+
+/** Erstellt den passenden Generator; bestehende Welten behalten ihre Landschaft. */
 export function createGenerator(seed: number, version: number | undefined = GENERATOR_VERSION): WorldGenerator {
-  return version < 3 ? new TerrainGeneratorV2(seed) : new TerrainGenerator(seed);
+  return version < 3 ? new TerrainGeneratorV2(seed) : new TerrainGenerator(seed, Math.min(version, GENERATOR_VERSION));
 }

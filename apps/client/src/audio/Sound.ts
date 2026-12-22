@@ -219,6 +219,19 @@ export class Sound {
       case MobType.Steinhueter:
         this.burst('stone', 0.7, x, y, z, 0.35);
         return v(46, 'sawtooth', [150, 220], { noise: 0.8, vol: 0.8, glide: 0.8 });
+      case MobType.Moosfuchs:
+        // Zwei kurze, heisere Laute
+        for (let i = 0; i < (kind === 'idle' ? 2 : 1); i++) setTimeout(() => this.voice({ freq: 430 * k, len: 0.12, glide: [1.6, 0.7], type: 'triangle', form: [1500, 900], noise: 0.25, vol: 0.4 }, x, y, z), i * 170);
+        return;
+      case MobType.Sandlaeufer:
+        for (let i = 0; i < 4; i++) setTimeout(() => this.burst('sand', 0.22, x, y, z, 1.5 + i * 0.25), i * 55);
+        return v(240, 'square', [700, 1500], { noise: 0.7, wobble: 40, vol: 0.3 });
+      case MobType.Schlickling:
+        this.burst('water', 0.4, x, y, z, 0.45);
+        return v(95, 'sine', [260, 180], { wobble: 9, noise: 0.3, vol: 0.6 });
+      case MobType.Glutfalter:
+        if (kind !== 'idle') this.tone(1900, 1200, 0.12, 0.08, 'sine', x, y, z);
+        return;
       case MobType.Siedler:
         return v(MOBS[mob].pitch * 150, 'sawtooth', [600, 1000], { glide: 1.3, vol: 0.35 });
     }

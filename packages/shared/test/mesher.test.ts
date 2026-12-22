@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { meshSection, quadCount } from '../src/mesh/mesher';
 import { PAD_VOLUME, padIndex, fillPadded } from '../src/mesh/padded';
-import { AIR, GLASS, OAK_LEAVES, STONE, TALL_GRASS, WATER } from '../src/registry/blocks';
+import { AIR, GLASS, OAK_LEAVES, SLABS, STONE, TALL_GRASS, WATER } from '../src/registry/blocks';
 import { makeWorld } from './helpers';
 
 function padded(fill: (x: number, y: number, z: number) => number): { b: Uint16Array; l: Uint8Array } {
@@ -34,6 +34,18 @@ describe('Greedy Mesher', () => {
   it('ebene 16×16-Platte in Luft → 6 Quads', () => {
     const { b, l } = padded((x, y, z) => (y === 3 && x >= 0 && x < 16 && z >= 0 && z < 16 ? STONE : AIR));
     expect(quadCount(meshSection(b, l))).toBe(6);
+  });
+
+  it('ein voller Block neben einer Stufe steht nicht schwarz da', () => {
+    const { b, l } = padded((x, y, z) => (x === 5 && y === 5 && z === 5 ? STONE : x === 6 && y === 5 && z === 5 ? SLABS[0][0] : AIR));
+    l[padIndex(5, 5, 5)] = 0;
+    l[padIndex(6, 5, 5)] = 0; // Stufen filtern Licht, ihre Zelle ist dunkel
+    const before = l.slice();
+    const m = meshSection(b, l).opaque!;
+    let min = 15;
+    for (let i = 0; i < m.light.length; i += 4) min = Math.min(min, m.light[i + 1]);
+    expect(min).toBeGreaterThan(10);
+    expect(l).toEqual(before); // die übergebenen Lichtdaten bleiben unverändert
   });
 
   it('Glas neben Glas zeichnet keine innere Fläche, Laub kommt in den Cutout-Layer', () => {

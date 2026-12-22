@@ -7,7 +7,7 @@ import type { MobSave } from '../mobs/Mob';
 import type { SavedItemEntity } from '../sim/items';
 import type { WorldRules } from '../sim/rules';
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 /** Alphabet für Raumcodes (ohne verwechselbare Zeichen wie 0/O, 1/I). */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -60,7 +60,8 @@ export type LobbyClientMessage =
       player?: PlayerPersist;
       position?: { x: number; y: number; z: number };
       rules?: WorldRules;
-      genVersion?: number;
+      /** Generator der Welt; muss dem Server bekannt sein, sonst passt die Landschaft nicht zu den Spalten. */
+      genVersion: number;
       /** Tiere, Siedler und herumliegende Items der Welt. */
       mobs?: MobSave[];
       items?: SavedItemEntity[];

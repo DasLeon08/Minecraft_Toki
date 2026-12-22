@@ -172,7 +172,7 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
     if (d.key.endsWith('pilz')) return supportsTop(below);
     return isSoil(below);
   }
-  if (d.key === 'bc:schneedecke' || d.key === 'bc:laterne') return supportsTop(below);
+  if (d.key === 'bc:schneedecke' || d.key === 'bc:laterne' || d.key === 'bc:falterglas') return supportsTop(below);
   return true;
 }
 
@@ -193,7 +193,8 @@ export function needsSupport(id: number): boolean {
     id === CACTUS ||
     id === LILY_PAD ||
     d.key === 'bc:schneedecke' ||
-    d.key === 'bc:laterne'
+    d.key === 'bc:laterne' ||
+    d.key === 'bc:falterglas'
   );
 }
 
@@ -293,6 +294,9 @@ export function resolvePlacement(get: GetBlock, base: number, hit: PlaceHit, yaw
     case 'trichter':
       id = stateOf(def.base, hit.ny !== 0 || inPlace ? 0 : ((facingOf(hit.nx, hit.nz) + 2) & 3) + 1);
       break;
+    case 'linse':
+      id = stateOf(def.base, look);
+      break;
     case 'tafel':
       if (hit.ny === 0 && !inPlace) id = stateOf(def.base, 4 + facingOf(hit.nx, hit.nz));
       else id = stateOf(def.base, (look + 2) & 3);
@@ -339,6 +343,8 @@ export function displayState(id: number): number {
       return stateOf(id, 2);
     case 'taster':
       return stateOf(id, 4);
+    case 'linse':
+      return stateOf(id, 1);
     default:
       return id;
   }
