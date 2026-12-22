@@ -61,8 +61,8 @@ export class WindowManager {
       const be = this.sim.getBlockEntity(x, y, z) ?? this.sim.ensureBlockEntity(x, y, z, id);
       if (!be) return false;
       if (id === LOOT_CHEST) this.sim.goal(p, 'schatz');
-      const win = new Window(be.type === 'chest' ? 'chest' : 'furnace', this.nextId++);
-      if (be.type === 'chest') for (let i = 0; i < 27; i++) win.add(be.container, i, 'normal', 'other');
+      const win = new Window(be.type, this.nextId++);
+      if (be.type !== 'furnace') for (let i = 0; i < be.container.size; i++) win.add(be.container, i, 'normal', 'other');
       else {
         win.add(be.container, 0, 'input', 'other');
         win.add(be.container, 1, 'fuel', 'other');
@@ -80,7 +80,7 @@ export class WindowManager {
       }
       win.addPlayer(p.inventory);
       p.window = { win, pos };
-      this.sim.sound('open', x + 0.5, y + 0.5, z + 0.5, id);
+      if (be.type === 'chest' || be.type === 'furnace') this.sim.sound('open', x + 0.5, y + 0.5, z + 0.5, id);
     } else if (id === RUNE_TABLE) {
       const win = new Window('runes', this.nextId++);
       const grid = new Container(2);

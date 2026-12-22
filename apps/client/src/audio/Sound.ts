@@ -229,7 +229,32 @@ export class Sound {
     this.burst(materialOf(block), 0.2, x, y, z, 0.95);
   }
 
-  play(name: SoundName, x?: number, y?: number, z?: number, block?: number, mob?: number): void {
+  /** Klangstein: Klangfarbe nach dem Block darunter, `pitch` in Halbtönen (0–24). */
+  private note(pitch: number, below: number, x?: number, y?: number, z?: number): void {
+    const f = 185 * 2 ** (pitch / 12);
+    const mat = below ? materialOf(below) : 'grass';
+    switch (mat) {
+      case 'stone': // dumpfe Trommel
+        this.tone(f * 0.5, f * 0.25, 0.22, 0.6, 'sine', x, y, z);
+        this.burst('dirt', 0.25, x, y, z, 0.7);
+        break;
+      case 'wood': // gezupfter Bass
+        this.tone(f * 0.5, f * 0.495, 0.5, 0.45, 'triangle', x, y, z);
+        break;
+      case 'sand': // Rassel
+        this.burst('sand', 0.5, x, y, z, 0.8 + pitch / 24);
+        break;
+      case 'glass': // helles Glöckchen
+        this.tone(f * 4, f * 4, 0.5, 0.2, 'sine', x, y, z);
+        this.tone(f * 8.1, f * 8.1, 0.2, 0.08, 'sine', x, y, z);
+        break;
+      default: // Zupfsaite
+        this.tone(f * 2, f * 1.99, 0.45, 0.3, 'triangle', x, y, z);
+        this.tone(f * 4, f * 3.98, 0.18, 0.08, 'sawtooth', x, y, z);
+    }
+  }
+
+  play(name: SoundName, x?: number, y?: number, z?: number, block?: number, mob?: number, pitch = 1): void {
     if (!this.ctx) return;
     switch (name) {
       case 'mobIdle':
@@ -241,6 +266,21 @@ export class Sound {
       case 'door':
         this.burst('wood', 0.5, x, y, z, 0.7);
         this.tone(210, 150, 0.12, 0.14, 'sawtooth', x, y, z);
+        break;
+      case 'click':
+        this.tone(420 + pitch * 180, 380 + pitch * 180, 0.05, 0.22, 'square', x, y, z);
+        break;
+      case 'note':
+        this.note(pitch, block ?? 0, x, y, z);
+        break;
+      case 'piston':
+        this.burst('stone', 0.45, x, y, z, pitch ? 0.8 : 0.6);
+        this.burst('wood', 0.4, x, y, z, pitch ? 1.1 : 0.8);
+        this.tone(pitch ? 90 : 150, pitch ? 150 : 80, 0.16, 0.25, 'sawtooth', x, y, z);
+        break;
+      case 'dispense':
+        this.burst('wood', 0.5, x, y, z, 1.4);
+        this.tone(300, 160, 0.08, 0.2, 'square', x, y, z);
         break;
       case 'hoe':
         this.burst('dirt', 0.6, x, y, z, 0.8);

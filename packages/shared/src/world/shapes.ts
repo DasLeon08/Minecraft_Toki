@@ -88,6 +88,7 @@ export function selectionBoxes(id: number, get: GetBlock, x: number, y: number, 
     case Shape.Cross:
       return PLANT_BOX;
     case Shape.Torch:
+      if (d.kind === 'glimmfackel') return d.state % 5 === 0 ? TORCH_BOX : WALL_TORCH_BOX[(d.state % 5) - 1];
       return d.kind === 'torch' ? WALL_TORCH_BOX[d.state] : TORCH_BOX;
     case Shape.Box:
       return renderBoxes(d, get(x, y, z - 1), get(x + 1, y, z), get(x, y, z + 1), get(x - 1, y, z));

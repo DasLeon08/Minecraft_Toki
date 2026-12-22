@@ -6,10 +6,14 @@
 import { TEXTURE_NAMES, type TextureName } from '../registry/textures';
 import { hashString, Rng } from '../util/hash';
 import { BLOCK_PAINTERS } from './blockPaint';
-import { Canvas, S, type Pixels } from './canvas';
+import { Canvas, S, type Painter, type Pixels } from './canvas';
+import { GLIMM_PAINTERS } from './glimmPaint';
 import { ITEM_PAINTERS } from './itemPaint';
 
 export type { Pixels } from './canvas';
+
+/** Texturen von Blöcken (in groben Stilen gröber) und von Items (immer fein). */
+const BLOCKS: Partial<Record<TextureName, Painter>> = { ...BLOCK_PAINTERS, ...GLIMM_PAINTERS };
 
 /** Grösse eines «Pixels» in Texeln (1 = fein, 2 = pixelig, 4 = sehr pixelig). */
 let pixelSize = 1;
@@ -60,16 +64,16 @@ function chunky(c: Canvas, size: number): void {
 }
 
 /** Feine Motive, die auch in groben Stilen scharf bleiben (Items, dünne Bauteile, Pflanzen). */
-const KEEP_FINE = new Set<string>(['fackel', 'leiter', 'laterne', 'brutstein', 'glas', 'seerose', 'schilf', 'farn', 'duerrstrauch', 'grasbueschel']);
+const KEEP_FINE = new Set<string>(['fackel', 'leiter', 'laterne', 'brutstein', 'glas', 'seerose', 'schilf', 'farn', 'duerrstrauch', 'grasbueschel', 'glimmstaub', 'hebel', 'glimmfackel', 'glimmfackel_aus', 'falltuer', 'eisenfalltuer']);
 
 /** Erzeugt die Pixel einer Textur (deterministisch). */
 export function paintTexture(name: TextureName): Pixels {
-  const painter = BLOCK_PAINTERS[name] ?? ITEM_PAINTERS[name];
+  const painter = BLOCKS[name] ?? ITEM_PAINTERS[name];
   if (!painter) throw new Error(`Keine Textur für ${name}`);
   const c = new Canvas();
   painter(c, new Rng(hashString(`tex:${name}`)));
   const plant = /^(weizen_|karotten_|ranke_|setzling_|.*blume$|.*pilz$|lavendel|margerite|glutmohn|sonnenkelch|tuer_)/.test(name);
-  if (pixelSize > 1 && BLOCK_PAINTERS[name] && !KEEP_FINE.has(name) && !plant) chunky(c, pixelSize);
+  if (pixelSize > 1 && BLOCKS[name] && !KEEP_FINE.has(name) && !plant) chunky(c, pixelSize);
   return c.data;
 }
 
@@ -82,5 +86,5 @@ export function paintAllTextures(): Uint8Array {
 
 /** Alle Texturen, für die ein Maler fehlt (für Tests). */
 export function missingPainters(): string[] {
-  return TEXTURE_NAMES.filter((n) => !BLOCK_PAINTERS[n] && !ITEM_PAINTERS[n]);
+  return TEXTURE_NAMES.filter((n) => !BLOCKS[n] && !ITEM_PAINTERS[n]);
 }

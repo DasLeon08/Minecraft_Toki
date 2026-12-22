@@ -3,7 +3,7 @@ import type { TextureName } from '../registry/textures';
 import { bevel, Canvas, cells, cut, mix, patches, pebble, ramp, S, shade, sprite, tileNoise, type Painter } from './canvas';
 
 /** Farbrampen von dunkel nach hell. */
-const P = {
+export const P = {
   stone: [0x67646f, 0x74717d, 0x817e8a, 0x8d8a97],
   deep: [0x35323d, 0x3f3c48, 0x4a4754, 0x565362],
   dirt: [0x6b4329, 0x7b4f31, 0x8b5b3a, 0x9a6945],
@@ -22,7 +22,7 @@ const P = {
   water: [0x2459b4, 0x2d69c6, 0x3879d4, 0x4a8be0],
 };
 type Wood = { bark: number[]; wood: number[] };
-const WOOD: Record<string, Wood> = {
+export const WOOD: Record<string, Wood> = {
   eiche: { bark: [0x4a3322, 0x5c402a, 0x6d4e34, 0x7e5c3e], wood: [0x8e6236, 0xa87846, 0xbb8a55, 0xcc9d68] },
   birke: { bark: [0xb9b2a0, 0xd6d0bf, 0xe8e3d4, 0xf6f2e6], wood: [0xb29c62, 0xcab679, 0xd9c78d, 0xe6d7a4] },
   fichte: { bark: [0x33241a, 0x423024, 0x523c2c, 0x624a36], wood: [0x533820, 0x6a4a2d, 0x7c593a, 0x8e6948] },
@@ -48,8 +48,8 @@ const rock = (pal: number[], count = 6): Painter => (c, rng) => {
       else if (id[up] !== id[i] && edge[i] < 2) c.set(x, y, shade(c.get(x, y), 1.1));
     }
 };
-const stone = rock(P.stone);
-const deepstone: Painter = (c, rng) => {
+export const stone = rock(P.stone);
+export const deepstone: Painter = (c, rng) => {
   rock(P.deep, 7)(c, rng);
   // senkrechte Risse
   for (let k = 0; k < 2; k++) {
@@ -141,7 +141,7 @@ const bedrock: Painter = (c, rng) => {
   c.fill((x, y) => (edge[y * S + x] < 0.8 ? 0x141219 : ramp(P.bedrock, tone[id[y * S + x]])));
 };
 
-const cobble = (pal: number[], gap: number): Painter => (c, rng) => {
+export const cobble = (pal: number[], gap: number): Painter => (c, rng) => {
   const { id, edge } = cells(rng, 8);
   const tone = Array.from({ length: 16 }, () => 0.35 + rng.next() * 0.45);
   c.fill((x, y) => {
@@ -178,7 +178,7 @@ const bricks = (pal: number[], mortar: number, rowH = 4, len = 8): Painter => (c
   });
 };
 
-const polished = (pal: number[]): Painter => (c, rng) => {
+export const polished = (pal: number[]): Painter => (c, rng) => {
   patches(c, rng, [pal[1], mix(pal[1], pal[2], 0.5), pal[2]], 4, 0.4);
   bevel(c, pal[3], shade(pal[0], 0.86));
   c.set(15, 0, pal[1]);
@@ -186,7 +186,7 @@ const polished = (pal: number[]): Painter => (c, rng) => {
 };
 
 /** Erz: Gestein mit Adern aus klar umrandeten Kristallen bzw. Klumpen. */
-const ore = (base: Painter, gem: [number, number, number], kind: 'kristall' | 'klumpen'): Painter => (c, rng) => {
+export const ore = (base: Painter, gem: [number, number, number], kind: 'kristall' | 'klumpen'): Painter => (c, rng) => {
   base(c, rng);
   const spots: [number, number][] = kind === 'kristall' ? [[3, 3], [10, 5], [5, 10], [12, 12]] : [[2, 3], [9, 2], [6, 8], [12, 9], [3, 12]];
   const [dark, mid, light] = gem;
@@ -279,7 +279,7 @@ const rings = (w: Wood): Painter => (c) => {
   });
   c.rect(7, 7, 2, 2, w.wood[0]);
 };
-const planks = (wood: number[]): Painter => (c, rng) => {
+export const planks = (wood: number[]): Painter => (c, rng) => {
   for (let row = 0; row < 4; row++) {
     const tone = rng.int(1, 2);
     const seam = (3 + row * 6 + rng.int(0, 2)) % S;

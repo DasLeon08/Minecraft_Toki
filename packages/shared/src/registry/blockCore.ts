@@ -49,7 +49,23 @@ export type BlockKind =
   | 'furnace'
   | 'crop'
   | 'sapling'
-  | 'farmland';
+  | 'farmland'
+  // Glimmwerk
+  | 'glimmstaub'
+  | 'hebel'
+  | 'taster'
+  | 'platte'
+  | 'glimmfackel'
+  | 'verzoegerer'
+  | 'glimmlampe'
+  | 'stoesser'
+  | 'stoesserkopf'
+  | 'werfer'
+  | 'trichter'
+  | 'klangstein'
+  | 'sonnenauge'
+  | 'merker'
+  | 'falltuer';
 
 /** Einfärbung nach Biom: 0 = keine, 1 = Gras, 2 = Laub. */
 export type TintKind = 0 | 1 | 2;
@@ -101,6 +117,10 @@ export interface BlockDef {
   kind: BlockKind;
   /** Quader für Kollision und Darstellung (nur Shape.Box). */
   boxes: readonly Box[] | null;
+  /** Eigene Textur je Quader (−1 = die Flächen des Blocks). */
+  boxTex: readonly number[] | null;
+  /** Eigenes flaches Bild als Item (−1 = aus der Blockform). */
+  icon: number;
   /** Item, das diesen Block bzw. Zustand repräsentiert. */
   item: number;
   /** Grundzustand und Zustandsindex (für Blöcke mit mehreren Zuständen). */
@@ -146,6 +166,8 @@ export interface BlockInput {
   interactive?: boolean;
   kind?: BlockKind;
   boxes?: Box[];
+  boxTex?: (TextureName | undefined)[];
+  icon?: TextureName;
   item?: number;
   base?: number;
   state?: number;
@@ -175,7 +197,7 @@ export const defs: BlockDef[] = [];
 
 /** Zustands-IDs ohne eigenes Item beginnen hier (256–511 sind für Items reserviert). */
 export const FIRST_STATE_ID = 512;
-export const MAX_BLOCK_ID = 1024;
+export const MAX_BLOCK_ID = 4096;
 
 export function define(id: number, input: BlockInput): number {
   if (defs[id]) throw new Error(`Block-ID ${id} doppelt vergeben`);
@@ -214,6 +236,8 @@ export function define(id: number, input: BlockInput): number {
     interactive: input.interactive ?? false,
     kind: input.kind ?? 'normal',
     boxes: input.boxes ?? null,
+    boxTex: input.boxTex ? input.boxTex.map((t) => (t ? textureLayer(t) : -1)) : null,
+    icon: input.icon ? textureLayer(input.icon) : -1,
     item: input.item ?? id,
     base: input.base ?? id,
     state: input.state ?? 0,

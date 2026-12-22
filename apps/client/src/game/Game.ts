@@ -530,7 +530,7 @@ export class Game {
         tokiAchievement(ev.id);
         break;
       case 'sound':
-        this.sound.play(ev.name, ev.x, ev.y, ev.z, ev.block, ev.mob);
+        this.sound.play(ev.name, ev.x, ev.y, ev.z, ev.block, ev.mob, ev.pitch);
         break;
       case 'teleport':
         this.player.body.setPosition(ev.x, ev.y, ev.z);

@@ -101,7 +101,7 @@ export class Particles {
   }
 
   emit(kind: ParticleKind, x: number, y: number, z: number, count: number, block?: number): void {
-    const colors = block ? this.palette(block) : [0xffffff];
+    const colors = block && kind !== 'note' ? this.palette(block) : [0xffffff];
     switch (kind) {
       case 'break':
         return this.burst(x, y, z, count, colors, { spread: 0.38, speed: 1.7, up: 1 });
@@ -127,6 +127,11 @@ export class Particles {
         return this.burst(x, y, z, count, [0x2fc4b2, 0xb6fff0, 0x7ae8d8], { spread: 0.5, speed: 0.5, up: 1, gravity: -0.8, max: 1.2, collide: false, glow: true });
       case 'growth':
         return this.burst(x, y, z, count, [0x9ae05a, 0x66c83a, 0xd8ff9a], { spread: 0.45, speed: 0.25, up: 0.4, gravity: -0.3, max: 0.9, collide: false, glow: true });
+      case 'note': {
+        // Farbe nach Tonhöhe (hier in `block`)
+        const h = new THREE.Color().setHSL(((block ?? 0) / 25) * 0.85, 0.9, 0.6);
+        return this.burst(x, y, z, count, [h.getHex()], { spread: 0.05, speed: 0.1, up: 1.2, gravity: 0, size: 0.16, max: 0.8, collide: false, glow: true });
+      }
       case 'explosion':
         this.burst(x, y, z, count, [0xffe29a, 0xffa03a, 0xf06a24], { spread: 0.8, speed: 5, gravity: 1, max: 0.45, size: 0.32, collide: false, glow: true, drag: 4 });
         return this.burst(x, y, z, count, [0x55555c, 0x77777f, 0x9a9aa2], { spread: 1.2, speed: 3, gravity: -0.8, max: 1.5, size: 0.36, collide: false, drag: 3 });

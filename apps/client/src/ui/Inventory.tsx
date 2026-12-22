@@ -226,6 +226,18 @@ function WindowBody({ w, onHover }: { w: WindowSnapshot; onHover: SlotProps['onH
           <PlayerGrid from={0} slots={s} onHover={onHover} />
         </>
       );
+    case 'werfer':
+    case 'trichter': {
+      const n = w.kind === 'werfer' ? 9 : 5;
+      return (
+        <>
+          <div class="win-top center">
+            <Grid from={0} count={n} cols={w.kind === 'werfer' ? 3 : 5} slots={s} onHover={onHover} />
+          </div>
+          <PlayerGrid from={n} slots={s} onHover={onHover} />
+        </>
+      );
+    }
     case 'chest':
       return (
         <>
@@ -242,6 +254,8 @@ const TITLES: Record<WindowSnapshot['kind'], string> = {
   crafting: 'Werktisch',
   furnace: 'Schmelze',
   chest: 'Truhe',
+  werfer: 'Werfer',
+  trichter: 'Trichter',
   runes: 'Runentisch',
   anvil: 'Amboss',
   trade: 'Handel',

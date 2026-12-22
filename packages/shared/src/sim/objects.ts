@@ -4,7 +4,7 @@ import { MobType } from '../mobs/registry';
 import type { Mob } from '../mobs/Mob';
 import { AABB } from '../physics/aabb';
 import { moveBox } from '../physics/move';
-import { BLAST_BARREL, defs, FLUID_KIND, isLava } from '../registry/blocks';
+import { BLAST_BARREL, defs, DIR_X, DIR_Y, DIR_Z, FLUID_KIND, isLava } from '../registry/blocks';
 import { ARROW, EGG, THORN } from '../registry/items';
 import { rayBox, raycast } from '../world/raycast';
 import type { PlayerState } from './PlayerState';
@@ -77,6 +77,20 @@ export class ObjectManager {
     o.damage = m.def.attack;
     o.owner = -m.id;
     this.sim.sound('bow', m.x, m.y + 1, m.z);
+  }
+
+  /** Geschoss aus einem Werfer. */
+  launch(what: 'pfeil' | 'ei', x: number, y: number, z: number, dir: number): void {
+    const o = this.add(what === 'pfeil' ? ObjKind.Arrow : ObjKind.Egg, x, y, z);
+    const speed = what === 'pfeil' ? 1.3 : 1.1;
+    const jitter = (): number => (this.sim.random() - 0.5) * 0.06;
+    o.vx = DIR_X[dir] * speed + jitter();
+    o.vy = DIR_Y[dir] * speed + (dir < 4 ? 0.1 : 0) + jitter();
+    o.vz = DIR_Z[dir] * speed + jitter();
+    if (what === 'pfeil') {
+      o.damage = 2.5;
+      o.pickup = true;
+    }
   }
 
   throwEgg(p: PlayerState): void {

@@ -20,6 +20,7 @@ import {
   defs as BLOCKS,
 } from '../registry/blocks';
 import { TINT_STRIDE, type TintMap } from '../gen/tints';
+import { isWire, wireLinks, wirePoints } from '../world/glimmWire';
 import { renderBoxes } from '../world/shapes';
 import { PAD, padIndex } from './padded';
 
@@ -137,7 +138,8 @@ const AXES: [number, number, number][] = [
   [0, 0, 1],
 ];
 
-// Masken-Layout A: Textur+1 (10 Bit) | AO×4 (8 Bit) | Block-ID (10 Bit) | Absenkung der Oberkante in 1/16 (4 Bit)
+// Masken-Layout A: Textur+1 (10 Bit) | AO×4 (8 Bit) | Absenkung der Oberkante in 1/16 (4 Bit, ab Bit 28)
+// Masken-Layout C: Farbschlüssel (18 Bit) | Block-ID (ab Bit 18)
 
 /** Erzeugt die Mesh-Daten einer Section aus gepaddeten Daten (18³). `tints`: Farben für Gras und Laub an den Blockecken der Spalte. */
 export function meshSection(blocks: Uint16Array, light: Uint8Array, tints?: TintMap): SectionMeshData {
@@ -247,8 +249,8 @@ export function meshSection(blocks: Uint16Array, light: Uint8Array, tints?: Tint
             bl[0] = bl[1] = bl[2] = bl[3] = 15;
           }
           const tex = BLOCKS[b].faces[d];
-          maskC[k] = tintKey(b, corner[0], corner[2], k);
-          maskA[k] = ((tex + 1) | (ao[0] << 10) | (ao[1] << 12) | (ao[2] << 14) | (ao[3] << 16) | (b << 18) | (drop << 28)) >>> 0;
+          maskC[k] = (tintKey(b, corner[0], corner[2], k) | (b << 18)) >>> 0;
+          maskA[k] = ((tex + 1) | (ao[0] << 10) | (ao[1] << 12) | (ao[2] << 14) | (ao[3] << 16) | (drop << 28)) >>> 0;
           maskB[k] =
             (sk[0] | (sk[1] << 4) | (sk[2] << 8) | (sk[3] << 12) | (bl[0] << 16) | (bl[1] << 20) | (bl[2] << 24) | (bl[3] << 28)) >>> 0;
         }
@@ -277,7 +279,7 @@ export function meshSection(blocks: Uint16Array, light: Uint8Array, tints?: Tint
             h++;
           }
           // Quad ausgeben
-          const blockId = (a >>> 18) & 0x3ff;
+          const blockId = tint >>> 18;
           const tex = (a & 0x3ff) - 1;
           const drop = (a >>> 28) & 15;
           const layerKind = LAYER[blockId];
@@ -363,6 +365,7 @@ export function meshSection(blocks: Uint16Array, light: Uint8Array, tints?: Tint
         if (shape === Shape.Cross) meshPlant(id, x, y, z, light[p], tint, CROSS_QUADS);
         else if (shape === Shape.Crop) meshPlant(id, x, y, z, light[p], tint, CROP_QUADS);
         else if (shape === Shape.Torch) meshTorch(id, x, y, z, light[p]);
+        else if (isWire(id)) meshWire(blocks, light, id, x, y, z, p);
         else meshBoxes(blocks, light, id, x, y, z, p, tint);
       }
 
@@ -415,9 +418,12 @@ function meshTorch(id: number, x: number, y: number, z: number, l: number): void
   const builder = builders[1];
   const sky = l >> 4;
   // Verschiebung von Fuss und Kopf in 1/16 (nur Wandfackel)
-  const wall = def.kind === 'torch';
-  const nx = wall ? [0, 1, 0, -1][def.state] : 0;
-  const nz = wall ? [-1, 0, 1, 0][def.state] : 0;
+  const glimm = def.kind === 'glimmfackel';
+  const side = glimm ? (def.state % 5) - 1 : def.kind === 'torch' ? def.state : -1;
+  const wall = side >= 0;
+  const nx = wall ? [0, 1, 0, -1][side] : 0;
+  const nz = wall ? [-1, 0, 1, 0][side] : 0;
+  const glow = LIGHT_EMISSION[id] > 0 ? 15 : l & 15;
   const lift = wall ? 3 : 0;
   const f = wall ? -6 : 0;
   const t = wall ? -2 : 0;
@@ -437,9 +443,47 @@ function meshTorch(id: number, x: number, y: number, z: number, l: number): void
     [2, [[0, true, 2, 7, 8], [2, true, 2, 9, 8], [2, true, 0, 9, 6], [0, true, 0, 7, 6]]],
   ];
   for (const [n, pts] of quads) {
-    for (const [dx, top, dz, u, v] of pts) builder.vertex(X0(top) + dx, top ? y1 : y0, Z0(top) + dz, n, u / 16, v / 16, tex, 3, sky, 15);
+    for (const [dx, top, dz, u, v] of pts) builder.vertex(X0(top) + dx, top ? y1 : y0, Z0(top) + dz, n, u / 16, v / 16, tex, 3, sky, glow);
     builder.quadIndices(false);
   }
+}
+
+/** Glimmstaub: flache Streifen in alle verbundenen Richtungen, an Wänden auch hinauf. */
+function meshWire(blocks: Uint16Array, light: Uint8Array, id: number, x: number, y: number, z: number, p: number): void {
+  const links = wireLinks((dx, dy, dz) => blocks[p + dx + dz * PAD + dy * PAD * PAD]);
+  const mask = links.some(Boolean) ? wirePoints(links) : 0;
+  const builder = builders[1];
+  const tex = BLOCKS[id].faces[2];
+  const sky = light[p] >> 4;
+  // Leuchtet leicht mit dem Signal
+  const glow = Math.max(light[p] & 15, BLOCKS[id].state ? 5 + (BLOCKS[id].state >> 1) : 0);
+  const X = x * 16;
+  const Y = y * 16 + 1;
+  const Z = z * 16;
+  const flat = (x0: number, z0: number, x1: number, z1: number): void => {
+    for (const [px, pz] of [[x0, z1], [x1, z1], [x1, z0], [x0, z0]]) builder.vertex(X + px, Y, Z + pz, 2, px / 16, pz / 16, tex, 3, sky, glow);
+    builder.quadIndices(false);
+  };
+  if (mask === 0) {
+    // Einzelner Punkt mit kurzen Ausläufern
+    flat(5, 5, 11, 11);
+    flat(7, 3, 9, 13);
+    flat(3, 7, 13, 9);
+    return;
+  }
+  flat(6, 6, 10, 10);
+  if (mask & 1) flat(6, 0, 10, 6);
+  if (mask & 2) flat(10, 6, 16, 10);
+  if (mask & 4) flat(6, 10, 10, 16);
+  if (mask & 8) flat(0, 6, 6, 10);
+  const wall = (pts: [number, number, number, number, number][], n: number): void => {
+    for (const [px, py, pz, u, v] of pts) builder.vertex(X + px, y * 16 + py, Z + pz, n, u / 16, v / 16, tex, 3, sky, glow);
+    builder.quadIndices(false);
+  };
+  if (links[0] === 2) wall([[6, 0, 1, 6, 16], [10, 0, 1, 10, 16], [10, 16, 1, 10, 0], [6, 16, 1, 6, 0]], 4);
+  if (links[2] === 2) wall([[10, 0, 15, 6, 16], [6, 0, 15, 10, 16], [6, 16, 15, 10, 0], [10, 16, 15, 6, 0]], 5);
+  if (links[1] === 2) wall([[15, 0, 6, 6, 16], [15, 0, 10, 10, 16], [15, 16, 10, 10, 0], [15, 16, 6, 6, 0]], 1);
+  if (links[3] === 2) wall([[1, 0, 10, 6, 16], [1, 0, 6, 10, 16], [1, 16, 6, 10, 0], [1, 16, 10, 6, 0]], 0);
 }
 
 const NEIGHBOR = [1, -1, PAD * PAD, -PAD * PAD, PAD, -PAD];
@@ -462,7 +506,9 @@ function meshBoxes(blocks: Uint16Array, light: Uint8Array, id: number, x: number
   const X = x * 16;
   const Y = y * 16;
   const Z = z * 16;
-  for (const [x0, y0, z0, x1, y1, z1] of boxes) {
+  for (let i = 0; i < boxes.length; i++) {
+    const [x0, y0, z0, x1, y1, z1] = boxes[i];
+    const own = def.boxTex?.[i] ?? -1;
     for (let d = 0; d < 6; d++) {
       const onEdge = d === 0 ? x1 === 16 : d === 1 ? x0 === 0 : d === 2 ? y1 === 16 : d === 3 ? y0 === 0 : d === 4 ? z1 === 16 : z0 === 0;
       const n = p + NEIGHBOR[d];
@@ -481,7 +527,7 @@ function meshBoxes(blocks: Uint16Array, light: Uint8Array, id: number, x: number
           }
         }
       }
-      const tex = def.faces[d];
+      const tex = own >= 0 ? own : def.faces[d];
       // Ecken und Texturkoordinaten (Texel) je Fläche, gegen den Uhrzeigersinn von aussen
       let q: [number, number, number, number, number][];
       switch (d) {
@@ -506,7 +552,7 @@ function meshBoxes(blocks: Uint16Array, light: Uint8Array, id: number, x: number
       for (const [px, py, pz, u0, v0] of q) {
         let u = u0;
         let v = v0;
-        if (d === 2 && def.topRot) {
+        if (d === 2 && def.topRot && own < 0) {
           for (let r = 0; r < def.topRot; r++) [u, v] = [v, 16 - u];
         }
         builder.vertex(X + px, Y + py, Z + pz, d, u / 16, v / 16, tex, 3, s, b, tint);

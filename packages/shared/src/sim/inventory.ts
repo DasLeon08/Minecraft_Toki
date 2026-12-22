@@ -68,6 +68,25 @@ export class Container {
   isEmpty(): boolean {
     return this.slots.every((s) => s === null);
   }
+
+  /** Legt einen Stapel ab und gibt den Rest zurück (oder null). */
+  add(stack: ItemStack): ItemStack | null {
+    return addToSlots(this.slots, stack);
+  }
+
+  /** Legt ein einzelnes Item in einen bestimmten Platz. */
+  addTo(index: number, one: ItemStack): boolean {
+    const s = this.slots[index];
+    if (!s) this.slots[index] = { ...one, count: 1 };
+    else if (sameItem(s, one) && s.count < stackLimit(s)) s.count++;
+    else return false;
+    return true;
+  }
+
+  /** Hätte noch mindestens ein Item dieser Art Platz? */
+  fits(one: ItemStack): boolean {
+    return this.slots.some((s) => !s || (sameItem(s, one) && s.count < stackLimit(s)));
+  }
 }
 
 /** Spielerinventar: 36 Plätze (0–8 = Hotbar) + 4 Rüstungsplätze. */
@@ -149,7 +168,7 @@ export interface SlotRef {
   group: 'player' | 'hotbar' | 'other';
 }
 
-export type WindowKind = 'inventory' | 'crafting' | 'furnace' | 'chest' | 'runes' | 'anvil' | 'trade';
+export type WindowKind = 'inventory' | 'crafting' | 'furnace' | 'chest' | 'werfer' | 'trichter' | 'runes' | 'anvil' | 'trade';
 
 /** Ein geöffnetes Fenster: geordnete Liste von Slot-Verweisen. */
 export class Window {

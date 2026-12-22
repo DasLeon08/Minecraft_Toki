@@ -248,7 +248,7 @@ export const LAVA_FALLING = LAVA_LEVELS[4];
 // ---------------------------------------------------------------------------
 
 /** Dünne Platte an der Seite, deren Normale `f` ist (0 = −Z …): liegt an der gegenüberliegenden Wand. */
-function wallPlate(f: number, t: number): Box {
+export function wallPlate(f: number, t: number): Box {
   return (
     [
       [0, 0, 16 - t, 16, 16, 16],

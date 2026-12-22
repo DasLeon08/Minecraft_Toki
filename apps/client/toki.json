@@ -224,6 +224,22 @@
       "icon": "🗿"
     },
     {
+      "id": "glimm",
+      "name": "Let there be glow",
+      "name_de": "Es werde Glimm",
+      "description": "Light up a glow lamp with a signal.",
+      "description_de": "Bringe eine Glimmlampe zum Leuchten.",
+      "icon": "💡"
+    },
+    {
+      "id": "stoesser",
+      "name": "Under pressure",
+      "name_de": "Unter Hochdruck",
+      "description": "Push a block with a piston.",
+      "description_de": "Lass einen Stösser einen Block verschieben.",
+      "icon": "🔧"
+    },
+    {
       "id": "lumitruestung",
       "name": "Master smith",
       "name_de": "Meisterschmied",

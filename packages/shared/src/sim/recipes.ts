@@ -22,42 +22,57 @@ import {
   COPPER_ORE,
   CRAFTING_TABLE,
   DAISY,
+  DEEP_GLIMM_ORE,
   DEEP_GOLD_ORE,
   DEEP_IRON_ORE,
   DEEP_LUMIT_ORE,
   DEEP_RUNE_ORE,
   DEEPSTONE,
+  DISPENSER,
   EMBER_GLASS,
   EMBER_POPPY,
   FENCE_GATE,
   FERN,
   FURNACE,
   GLASS,
+  GLIMM_BLOCK,
+  GLIMM_DUST,
+  GLIMM_LAMP,
+  GLIMM_ORE,
+  GLIMM_TORCH,
   GOLD_BLOCK,
   GOLD_ORE,
   HAY,
+  HOPPER,
   IRON_BLOCK,
+  IRON_DOOR,
   IRON_ORE,
+  IRON_TRAPDOOR,
   JUNGLE_LOG,
   JUNGLE_PLANKS,
   LADDER,
   LANTERN,
   LAVENDER,
+  LEVER,
   LIGHT_CRYSTAL,
   LUMIT_BLOCK,
   LUMIT_ORE,
   MOSSY_COBBLE,
+  NOTE_BLOCK,
   OAK_DOOR,
   OAK_FENCE,
   OAK_LOG,
   OAK_PLANKS,
+  OBSERVER,
   PART_MATERIALS,
+  PISTON,
   PLASTER,
   POLISHED_DEEPSTONE,
   POLISHED_STONE,
   PUMPKIN,
   PUMPKIN_LAMP,
   REED,
+  REPEATER,
   RUNE_ORE,
   RUNE_TABLE,
   SAND,
@@ -71,10 +86,17 @@ import {
   SPRUCE_PLANKS,
   STAIRS,
   STAR_FLOWER,
+  STICKY_PISTON,
   STONE,
   STONE_BRICKS,
+  STONE_BUTTON,
+  STONE_PLATE,
+  SUN_EYE,
   SUNCUP,
   TORCH,
+  TRAPDOOR,
+  WOOD_BUTTON,
+  WOOD_PLATE,
   WOOL,
 } from '../registry/blocks';
 import {
@@ -272,6 +294,28 @@ shaped(['ggg', 'gag', 'ggg'], { g: GOLD_COIN, a: APPLE }, GOLD_APPLE);
 shapeless([MOSS_CLUMP], COMPOST, 3);
 shapeless([WHEAT_ITEM, WHEAT_ITEM, FERN], COMPOST, 4);
 
+// --- Version 0.3: Glimmwerk ------------------------------------------------------
+shaped(['###', '###', '###'], { '#': GLIMM_DUST[0] }, GLIMM_BLOCK);
+shapeless([GLIMM_BLOCK], GLIMM_DUST[0], 9);
+shaped(['g', '|'], { g: GLIMM_DUST[0], '|': STICK }, GLIMM_TORCH[0]);
+shaped(['|', '#'], { '|': STICK, '#': COBBLESTONE }, LEVER[0]);
+shapeless([STONE], STONE_BUTTON[0]);
+shapeless([PLANKS], WOOD_BUTTON[0]);
+shaped(['##'], { '#': STONE }, STONE_PLATE[0]);
+shaped(['##'], { '#': PLANKS }, WOOD_PLATE[0]);
+shaped(['igi', '###'], { i: GLIMM_TORCH[0], g: GLIMM_DUST[0], '#': STONE }, REPEATER[0]);
+shaped([' g ', 'gcg', ' g '], { g: GLIMM_DUST[0], c: LIGHT_CRYSTAL }, GLIMM_LAMP[0]);
+shaped(['ppp', '#i#', '#g#'], { p: PLANKS, '#': STONES, i: IRON_INGOT, g: GLIMM_DUST[0] }, PISTON[0]);
+shapeless([PISTON[0], MOSS_CLUMP], STICKY_PISTON[0]);
+shaped(['###', '#b#', '#g#'], { '#': STONES, b: BOW, g: GLIMM_DUST[0] }, DISPENSER[0]);
+shaped(['i i', 'ici', ' i '], { i: IRON_INGOT, c: CHEST }, HOPPER[0]);
+shaped(['ppp', 'pgp', 'ppp'], { p: PLANKS, g: GLIMM_DUST[0] }, NOTE_BLOCK[0]);
+shaped(['###', 'rrr', 'ppp'], { '#': GLASS, r: RUNE_CRYSTAL, p: PLANKS }, SUN_EYE[0]);
+shaped(['###', 'ggr', '###'], { '#': STONES, g: GLIMM_DUST[0], r: RUNE_CRYSTAL }, OBSERVER[0]);
+shaped(['###', '###'], { '#': PLANKS }, TRAPDOOR[0], 2);
+shaped(['##', '##'], { '#': IRON_INGOT }, IRON_TRAPDOOR[0]);
+shaped(['##', '##', '##'], { '#': IRON_INGOT }, IRON_DOOR[0], 3);
+
 /** Sucht ein passendes Rezept für ein w×h-Raster (Zeilen nacheinander). */
 export function matchRecipe(grid: Slot[], w: number, h: number): ItemStack | null {
   // Auf das kleinste Rechteck mit Inhalt zuschneiden
@@ -341,6 +385,8 @@ const SMELTING = new Map<number, ItemStack>([
   [DEEP_GOLD_ORE, { id: GOLD_INGOT, count: 1 }],
   [RUNE_ORE, { id: RUNE_CRYSTAL, count: 1 }],
   [DEEP_RUNE_ORE, { id: RUNE_CRYSTAL, count: 1 }],
+  [GLIMM_ORE, { id: GLIMM_DUST[0], count: 1 }],
+  [DEEP_GLIMM_ORE, { id: GLIMM_DUST[0], count: 1 }],
   [RAW_GRUNZEL, { id: COOKED_GRUNZEL, count: 1 }],
   [RAW_HORNRIND, { id: COOKED_HORNRIND, count: 1 }],
   [RAW_PICKHUHN, { id: COOKED_PICKHUHN, count: 1 }],

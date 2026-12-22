@@ -33,5 +33,7 @@ export const GOALS: readonly GoalDef[] = [
   { id: 'handel', name: 'Handelseinig', info: 'Schliesse einen Handel ab.', icon: 'goldmuenze', needs: 'dorf' },
   { id: 'schatz', name: 'Schatzsucher', info: 'Öffne eine Schatztruhe.', icon: 'goldbarren' },
   { id: 'hueter', name: 'Fels in der Brandung', info: 'Besiege einen Steinhüter.', icon: 'lumit_schwert', needs: 'schatz' },
+  { id: 'glimm', name: 'Es werde Glimm', info: 'Bringe eine Glimmlampe zum Leuchten.', icon: 'glimmlampe', needs: 'eisen' },
+  { id: 'stoesser', name: 'Unter Hochdruck', info: 'Lass einen Stösser einen Block verschieben.', icon: 'stoesser', needs: 'glimm' },
   { id: 'lumitruestung', name: 'Meisterschmied', info: 'Trage eine volle Lumitrüstung.', icon: 'lumit_brustpanzer', needs: 'ruestung' },
 ];

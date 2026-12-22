@@ -1,5 +1,5 @@
 /** Handel mit Siedlern: Berufe und Angebote (Währung: Goldmünzen). */
-import { BOOKSHELF, BROWN_MUSHROOM, COBBLESTONE, GLASS, HAY, LANTERN, OAK_LOG, PUMPKIN, WOOL } from '../registry/blocks';
+import { BOOKSHELF, BROWN_MUSHROOM, COBBLESTONE, GLASS, GLIMM_DUST, HAY, LANTERN, OAK_LOG, PUMPKIN, WOOL } from '../registry/blocks';
 import {
   ARMOR,
   ARROW,
@@ -61,7 +61,7 @@ const POOL: Record<(typeof PROFESSIONS)[number], { sells: TradeOffer[]; buys: Tr
   },
   Gelehrter: {
     sells: [sell(PAPER, 20), sell(BOOK, 4), sell(MOSS_CLUMP, 10), sell(BROWN_MUSHROOM, 10)],
-    buys: [buy(BOOKSHELF, 1, 6, 6), buy(RUNE_CRYSTAL, 3, 4, 6), buy(GLASS, 8, 1), buy(BOOK, 2, 2)],
+    buys: [buy(BOOKSHELF, 1, 6, 6), buy(RUNE_CRYSTAL, 3, 4, 6), buy(GLASS, 8, 1), buy(BOOK, 2, 2), buy(GLIMM_DUST[0], 6, 2, 8)],
   },
   Jäger: {
     sells: [sell(LEATHER, 6), sell(THREAD, 12), sell(FEATHER, 16), sell(THORN, 14), sell(SPORE_POWDER, 6)],

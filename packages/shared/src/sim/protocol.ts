@@ -19,7 +19,7 @@ export type ClientMessage =
   | { t: 'startBreak'; x: number; y: number; z: number }
   | { t: 'breakBlock'; seq: number; x: number; y: number; z: number }
   /** Zelle (x, y, z) mit dem Block-Item `id`; `hit` und `yaw` bestimmen die Ausrichtung. */
-  | { t: 'placeBlock'; seq: number; x: number; y: number; z: number; id: number; hit?: PlaceHit; yaw?: number }
+  | { t: 'placeBlock'; seq: number; x: number; y: number; z: number; id: number; hit?: PlaceHit; yaw?: number; pitch?: number }
   /** Item aus der Hand auf einen Block anwenden (Hacke, Eimer, Kompost, Feuerstahl …). */
   | { t: 'useItem'; hit: PlaceHit }
   | { t: 'attack'; mob: number }
@@ -116,9 +116,13 @@ export type SoundName =
   | 'mobHurt'
   | 'mobDeath'
   | 'burst'
-  | 'stomp';
+  | 'stomp'
+  | 'click'
+  | 'note'
+  | 'piston'
+  | 'dispense';
 
-export type ParticleKind = 'break' | 'hit' | 'crit' | 'smoke' | 'spores' | 'heart' | 'splash' | 'flame' | 'crumble' | 'rune' | 'land' | 'growth' | 'explosion';
+export type ParticleKind = 'break' | 'hit' | 'crit' | 'smoke' | 'spores' | 'heart' | 'splash' | 'flame' | 'crumble' | 'rune' | 'land' | 'growth' | 'explosion' | 'note';
 
 export type WeatherKind = 0 | 1 | 2;
 
@@ -144,7 +148,7 @@ export type ServerEvent =
   | { t: 'notice'; text: string }
   | { t: 'goal'; id: string }
   /** `mob` = Kreaturentyp für artspezifische Laute. */
-  | { t: 'sound'; name: SoundName; x: number; y: number; z: number; block?: number; mob?: number }
+  | { t: 'sound'; name: SoundName; x: number; y: number; z: number; block?: number; mob?: number; pitch?: number }
   | { t: 'teleport'; x: number; y: number; z: number }
   | { t: 'death'; message: string };
 

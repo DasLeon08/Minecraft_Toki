@@ -21,7 +21,7 @@ import {
   WHEAT_ITEM,
   WHEAT_SEEDS,
 } from '../registry/items';
-import { WOOL } from '../registry/blocks';
+import { GLIMM_DUST, WOOL } from '../registry/blocks';
 import type { ItemStack } from '../sim/inventory';
 
 export enum MobType {
@@ -206,7 +206,7 @@ export const MOBS: readonly MobDef[] = [
     food: [],
     sunWeak: false,
     pitch: 2.2,
-    loot: (r) => stack(THREAD, n(r, 0, 2)),
+    loot: (r) => [...stack(THREAD, n(r, 0, 2)), ...stack(GLIMM_DUST[0], r() < 0.4 ? n(r, 1, 2) : 0)],
   },
   {
     type: MobType.Sporling,

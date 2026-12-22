@@ -2,7 +2,7 @@
  * Icons aus der prozeduralen Pixel-Art: Blöcke isometrisch, Items flach,
  * dazu HUD-Symbole (Herz, Hunger, Rüstung, Luft) als eigene Mini-Sprites.
  */
-import { BLOCKS, getItem, paintTexture, renderBoxes, Shape, stateOf, type BlockDef, TEXTURE_NAMES, TEXTURE_SIZE, type TextureName } from '@blockcraft/shared';
+import { BLOCKS, displayState, getItem, paintTexture, renderBoxes, Shape, stateOf, type BlockDef, TEXTURE_NAMES, TEXTURE_SIZE, type TextureName } from '@blockcraft/shared';
 
 const urlCache = new Map<number, string>();
 const canvasCache = new Map<number, HTMLCanvasElement>();
@@ -43,9 +43,20 @@ function drawBoxes(ctx: CanvasRenderingContext2D, block: BlockDef): void {
   const u = 20 / 16;
   const h = 22 / 16;
   // Weltpunkt (x, y, z) in 1/16 → Bildpunkt; gleiche Lage wie beim vollen Würfel (+Z links, +X rechts)
-  const at = (x: number, y: number, z: number): [number, number] => [24 + (x - z) * u, 4 + ((x + z) * 10) / 16 + (16 - y) * h];
-  const sorted = [...boxes].sort((a, b) => a[1] - b[1] || a[0] + a[5] - (b[0] + b[5]));
-  for (const [x0, y0, z0, x1, y1, z1] of sorted) {
+  const raw = (x: number, y: number, z: number): [number, number] => [24 + (x - z) * u, 4 + ((x + z) * 10) / 16 + (16 - y) * h];
+  // Kleine Teile (Taster, Laterne) vergrössert und mittig zeigen
+  const pts = boxes.flatMap((b) => [0, 3].flatMap((i) => [1, 4].flatMap((j) => [2, 5].map((k) => raw(b[i], b[j], b[k])))));
+  const [minX, maxX] = [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0]))];
+  const [minY, maxY] = [Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))];
+  const zoom = Math.min(2, Math.max(1, 30 / Math.max(maxX - minX, maxY - minY)));
+  const [cx, cy] = zoom > 1 ? [(minX + maxX) / 2, (minY + maxY) / 2] : [24, 24];
+  const at = (x: number, y: number, z: number): [number, number] => {
+    const [a, b] = raw(x, y, z);
+    return [24 + (a - cx) * zoom, 24 + (b - cy) * zoom];
+  };
+  const sorted = boxes.map((b, i) => ({ b, tex: block.boxTex?.[i] ?? -1 })).sort(({ b: a }, { b }) => a[1] - b[1] || a[0] + a[5] - (b[0] + b[5]));
+  for (const { b: box, tex } of sorted) {
+    const [x0, y0, z0, x1, y1, z1] = box;
     // Oben
     const face = (layer: number, bright: number, a: [number, number], ux: number, uy: number, vx: number, vy: number, sx: number, sy: number, sw: number, sh: number): void => {
       if (sw <= 0 || sh <= 0) return;
@@ -56,16 +67,16 @@ function drawBoxes(ctx: CanvasRenderingContext2D, block: BlockDef): void {
     const t0 = p(x0, y1, z1);
     const t1 = p(x1, y1, z1);
     const t2 = p(x0, y1, z0);
-    face(block.faces[2], 1, t2, t1[0] - t0[0], t1[1] - t0[1], t0[0] - t2[0], t0[1] - t2[1], x0, z0, x1 - x0, z1 - z0);
+    face(tex >= 0 ? tex : block.faces[2], 1, t2, t1[0] - t0[0], t1[1] - t0[1], t0[0] - t2[0], t0[1] - t2[1], x0, z0, x1 - x0, z1 - z0);
     // Vorderseite (+Z) links, Seite (+X) rechts
     const f0 = p(x0, y1, z1);
     const f1 = p(x1, y1, z1);
     const f2 = p(x0, y0, z1);
-    face(block.faces[4], 0.78, f0, f1[0] - f0[0], f1[1] - f0[1], f2[0] - f0[0], f2[1] - f0[1], x0, 16 - y1, x1 - x0, y1 - y0);
+    face(tex >= 0 ? tex : block.faces[4], 0.78, f0, f1[0] - f0[0], f1[1] - f0[1], f2[0] - f0[0], f2[1] - f0[1], x0, 16 - y1, x1 - x0, y1 - y0);
     const r0 = p(x1, y1, z1);
     const r1 = p(x1, y1, z0);
     const r2 = p(x1, y0, z1);
-    face(block.faces[0], 0.62, r0, r1[0] - r0[0], r1[1] - r0[1], r2[0] - r0[0], r2[1] - r0[1], 16 - z1, 16 - y1, z1 - z0, y1 - y0);
+    face(tex >= 0 ? tex : block.faces[0], 0.62, r0, r1[0] - r0[0], r1[1] - r0[1], r2[0] - r0[0], r2[1] - r0[1], 16 - z1, 16 - y1, z1 - z0, y1 - y0);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
@@ -81,10 +92,10 @@ export function itemIconCanvas(id: number): HTMLCanvasElement {
   ctx.imageSmoothingEnabled = false;
   const k = 1 / TEXTURE_SIZE;
   const def = getItem(id);
-  const block = def?.block !== undefined ? BLOCKS[def.block] : undefined;
+  const block = def?.block !== undefined ? BLOCKS[displayState(def.block)] : undefined;
   if (!def) {
     // unbekannt: leer
-  } else if (!block || id >= 256 || block.shape === Shape.Cross || block.shape === Shape.Torch || block.shape === Shape.Crop || block.kind === 'ladder') {
+  } else if (!block || id >= 256 || block.icon >= 0 || block.shape === Shape.Cross || block.shape === Shape.Torch || block.shape === Shape.Crop || block.kind === 'ladder') {
     ctx.drawImage(texCanvas(def.icon, 1), 4, 4, 40, 40);
   } else if (block.kind === 'door') {
     // Beide Hälften übereinander, schmal wie eine Tür

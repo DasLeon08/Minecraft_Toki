@@ -1,6 +1,6 @@
 /** 3D-Formen für Items: Blöcke als Würfel bzw. Quader, alles andere als dickes Pixelbild. */
 import * as THREE from 'three';
-import { defs, getItem, meshSection, PAD_VOLUME, padIndex, paintTexture, Shape, stateOf, TEXTURE_NAMES, TEXTURE_SIZE, type MeshLayerData, type TextureName } from '@blockcraft/shared';
+import { defs, displayState, getItem, meshSection, PAD_VOLUME, padIndex, paintTexture, Shape, stateOf, TEXTURE_NAMES, TEXTURE_SIZE, type MeshLayerData, type TextureName } from '@blockcraft/shared';
 import type { ChunkUniforms } from './ChunkMeshStore';
 
 const S = TEXTURE_SIZE;
@@ -137,8 +137,8 @@ export class ItemModels {
     if (!m) {
       const def = getItem(itemId);
       const block = def?.block !== undefined ? defs[def.block] : undefined;
-      const solid = block && itemId < 256 && (block.shape === Shape.Cube || block.shape === Shape.Box) && !FLAT_KINDS.has(block.kind);
-      m = solid ? { geometry: blockGeometry(block.id), flat: false } : { geometry: flatGeometry(def?.icon ?? 0, block?.kind === 'door' ? defs[stateOf(block.id, 8)].faces[0] : undefined), flat: true };
+      const solid = block && itemId < 256 && (block.shape === Shape.Cube || block.shape === Shape.Box) && !FLAT_KINDS.has(block.kind) && block.icon < 0;
+      m = solid ? { geometry: blockGeometry(displayState(block.id)), flat: false } : { geometry: flatGeometry(def?.icon ?? 0, block?.kind === 'door' ? defs[stateOf(block.id, 8)].faces[0] : undefined), flat: true };
       this.cache.set(itemId, m);
     }
     return m;

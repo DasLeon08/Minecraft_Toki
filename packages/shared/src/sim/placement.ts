@@ -8,6 +8,9 @@ import {
   CHEST,
   CHESTS,
   defs,
+  DIR_X,
+  DIR_Y,
+  DIR_Z,
   DIRT,
   DRY_SHRUB,
   FARMLAND,
@@ -80,6 +83,7 @@ export function supportsTop(id: number): boolean {
   if (d.kind === 'slab') return d.state === 1;
   if (d.kind === 'stairs') return d.state >= 4;
   if (d.kind === 'farmland') return true;
+  if (d.kind === 'trichter' || (d.kind === 'falltuer' && d.state >= 8 && !(d.state & 4))) return true;
   return d.shape === Shape.Cube;
 }
 
@@ -108,6 +112,30 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
       if (d.state >= 8) return defs[below]?.base === d.base && defs[below].state < 8;
       const up = get(x, y + 1, z);
       return supportsTop(below) && defs[up]?.base === d.base && defs[up].state >= 8;
+    }
+    case 'glimmstaub':
+    case 'platte':
+    case 'verzoegerer':
+      return supportsTop(below);
+    case 'hebel':
+    case 'taster':
+    case 'glimmfackel': {
+      // Wandseite: die Zelle hinter dem Bauteil muss ein voller Block sein
+      const wall = d.kind === 'glimmfackel' ? (d.state % 5) - 1 : d.state % (d.kind === 'hebel' ? 6 : 5);
+      if (wall < 0 || wall > 3) return supportsTop(below);
+      const w = get(x - FDX[wall], y, z - FDZ[wall]);
+      return w < 0 || IS_OPAQUE[w] === 1;
+    }
+    case 'stoesser': {
+      if (d.state < 6) return true;
+      const f = d.state - 6;
+      const h = get(x + DIR_X[f], y + DIR_Y[f], z + DIR_Z[f]);
+      return h < 0 || (defs[h]?.kind === 'stoesserkopf' && defs[h].state % 6 === f);
+    }
+    case 'stoesserkopf': {
+      const f = d.state % 6;
+      const b = get(x - DIR_X[f], y - DIR_Y[f], z - DIR_Z[f]);
+      return b < 0 || (defs[b]?.kind === 'stoesser' && defs[b].state === f + 6);
     }
     case 'bed': {
       const f = d.state & 3;
@@ -139,6 +167,8 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
   return true;
 }
 
+const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf']);
+
 /** Blöcke mit eigenen Regeln für `canStay` (sonst muss nichts geprüft werden). */
 export function needsSupport(id: number): boolean {
   const d = defs[id];
@@ -150,6 +180,7 @@ export function needsSupport(id: number): boolean {
     d.kind === 'ladder' ||
     d.kind === 'door' ||
     d.kind === 'bed' ||
+    SUPPORTED.has(d.kind) ||
     id === CACTUS ||
     id === LILY_PAD ||
     d.key === 'bc:schneedecke' ||
@@ -161,7 +192,7 @@ export function needsSupport(id: number): boolean {
  * Bestimmt die zu setzenden Zellen für ein Block-Item (`base` = Grundblock).
  * Gibt bei Misserfolg eine Begründung zurück.
  */
-export function resolvePlacement(get: GetBlock, base: number, hit: PlaceHit, yaw: number): Cell[] | string {
+export function resolvePlacement(get: GetBlock, base: number, hit: PlaceHit, yaw: number, pitch = 0): Cell[] | string {
   const def = defs[base];
   if (!def) return 'Unbekannter Block';
   const clicked = get(hit.x, hit.y, hit.z);
@@ -223,6 +254,39 @@ export function resolvePlacement(get: GetBlock, base: number, hit: PlaceHit, yaw
         { x: hx, y, z: hz, id: BED[look + 4] },
       ];
     }
+    case 'glimmfackel':
+    case 'hebel':
+    case 'taster': {
+      const floor = def.kind === 'hebel' ? 4 + (look & 1) : def.kind === 'taster' ? 4 : 0;
+      const wall = (f: Facing): number => stateOf(def.base, def.kind === 'glimmfackel' ? f + 1 : f);
+      const down = stateOf(def.base, floor);
+      if (hit.ny === 0 && !inPlace) id = wall(facingOf(hit.nx, hit.nz));
+      else if (canStay(get, x, y, z, down)) id = down;
+      else {
+        const f = ([0, 1, 2, 3] as Facing[]).find((k) => canStay(get, x, y, z, wall(k)));
+        if (f === undefined) return 'Braucht einen festen Halt';
+        id = wall(f);
+      }
+      break;
+    }
+    case 'verzoegerer':
+      id = stateOf(def.base, look);
+      break;
+    case 'stoesser':
+    case 'werfer':
+      // Vorderseite zum Spieler
+      id = stateOf(def.base, pitch < -0.8 ? 4 : pitch > 0.8 ? 5 : (look + 2) & 3);
+      break;
+    case 'merker':
+      // Das Auge schaut in Blickrichtung
+      id = stateOf(def.base, pitch < -0.8 ? 5 : pitch > 0.8 ? 4 : look);
+      break;
+    case 'trichter':
+      id = stateOf(def.base, hit.ny !== 0 || inPlace ? 0 : ((facingOf(hit.nx, hit.nz) + 2) & 3) + 1);
+      break;
+    case 'falltuer':
+      id = stateOf(def.base, (hit.ny === 0 && !inPlace ? facingOf(hit.nx, hit.nz) : (look + 2) & 3) + (upper ? 8 : 0));
+      break;
     default:
       break;
   }
@@ -250,4 +314,19 @@ export function stateOf(base: number, state: number): number {
     STATES.set(base, list);
   }
   return list[state] ?? base;
+}
+
+/** Zustand, in dem ein Block als Item gezeigt wird (Vorderseite sichtbar). */
+export function displayState(id: number): number {
+  switch (defs[id]?.kind) {
+    case 'stoesser':
+      return stateOf(id, 4);
+    case 'werfer':
+    case 'merker':
+      return stateOf(id, 2);
+    case 'taster':
+      return stateOf(id, 4);
+    default:
+      return id;
+  }
 }

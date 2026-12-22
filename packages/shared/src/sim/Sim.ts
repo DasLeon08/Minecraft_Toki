@@ -40,6 +40,7 @@ import { blockEntityTypeFor, createBlockEntity, type BlockEntity } from './block
 import { explode } from './explosion';
 import { FluidSim, keyPos, LAVA_TYPE, posKey, WATER_TYPE } from './fluids';
 import { tickFurnaces } from './furnaces';
+import { Glimmwerk } from './glimm';
 import { addToSlots, type ItemStack } from './inventory';
 import { ItemManager, type SavedItemEntity } from './items';
 import { fillLoot } from './loot';
@@ -134,6 +135,7 @@ export class Sim {
   readonly objects: ObjectManager;
   readonly windows: WindowManager;
   readonly actions: BlockActions;
+  readonly glimm: Glimmwerk;
   readonly itemManager: ItemManager;
   /** Weltspawn (wird vom Spiel gesetzt). */
   spawn = { x: 0.5, y: 80, z: 0.5 };
@@ -141,6 +143,8 @@ export class Sim {
   /** Mehrere Zellen werden gerade gemeinsam gesetzt (Tür, Bett): Halt erst danach prüfen. */
   placing = false;
   private noDrops = false;
+  /** Vorherige Blöcke beim gemeinsamen Setzen (für das Glimmwerk). */
+  private readonly glimmOld = new Map<number, number>();
   private readonly listeners: Listener[] = [];
   private readonly rng: Rng;
   private nextEntityId = 1;
@@ -167,6 +171,7 @@ export class Sim {
     this.objects = new ObjectManager(this);
     this.windows = new WindowManager(this);
     this.actions = new BlockActions(this);
+    this.glimm = new Glimmwerk(this);
     if (opts.spawnMobs === false) this.mobs.spawning = false;
     if (opts.maxMobs !== undefined) {
       this.mobs.hostileCap = opts.maxMobs;
@@ -210,8 +215,9 @@ export class Sim {
     for (const l of this.listeners) l(ev, to);
   }
 
-  sound(name: SoundName, x: number, y: number, z: number, block?: number): void {
-    this.emit({ t: 'sound', name, x, y, z, block });
+  /** `pitch` = Tonhöhe (Klangstein) bzw. an/aus (Schalter, Stösser). */
+  sound(name: SoundName, x: number, y: number, z: number, block?: number, pitch?: number): void {
+    this.emit(pitch === undefined ? { t: 'sound', name, x, y, z, block } : { t: 'sound', name, x, y, z, block, pitch });
   }
 
   mobSound(name: SoundName, m: Mob): void {
@@ -795,7 +801,17 @@ export class Sim {
       const pos = p.window?.pos;
       if (pos && pos.x === x && pos.y === y && pos.z === z && (id === AIR || blockEntityTypeFor(id) !== blockEntityTypeFor(old))) this.windows.close(p);
     }
-    if (!this.placing) this.afterChange(x, y, z);
+    if (this.placing) this.glimmOld.set(posKey(x, y, z), old);
+    else this.afterChange(x, y, z, old);
+  }
+
+  /**
+   * Tauscht nur den Zustand eines Bauteils (Leitungsstärke, Auslöser …). Form, Licht und Halt bleiben gleich,
+   * darum ohne Folgen für die Nachbarn.
+   */
+  swapState(x: number, y: number, z: number, id: number): void {
+    if (!applyBlockChange(this.world, this.light, x, y, z, id)) return;
+    this.emit({ t: 'blockChanged', x, y, z, id });
   }
 
   /** Führt `fn` aus, ohne dass mitgerissene Blöcke Items fallen lassen (Kreativ). */
@@ -806,8 +822,9 @@ export class Sim {
     this.noDrops = before;
   }
 
-  /** Folgen einer Änderung: Flüssigkeiten, Halt der Nachbarn, Schwerkraft. */
-  afterChange(x: number, y: number, z: number): void {
+  /** Folgen einer Änderung: Flüssigkeiten, Halt der Nachbarn, Schwerkraft, Signale. */
+  afterChange(x: number, y: number, z: number, old = this.glimmOld.get(posKey(x, y, z)) ?? -1): void {
+    if (this.glimmOld.size) this.glimmOld.delete(posKey(x, y, z));
     this.water.onBlockChanged(x, y, z, this.time);
     this.lava.onBlockChanged(x, y, z, this.time);
     this.fluidContact(x, y, z);
@@ -817,6 +834,7 @@ export class Sim {
       this.checkSupport(x + dx, y + dy, z + dz);
       if (dy === 1) this.checkGravity(x, y + 1, z);
     }
+    this.glimm.changed(x, y, z, old);
   }
 
   private readonly get = (x: number, y: number, z: number): number => (y < 0 || y >= WORLD_HEIGHT ? AIR : this.world.getBlockOrUnloaded(x, y, z));
@@ -869,20 +887,35 @@ export class Sim {
     } else if (id > 0 && isWater(id)) for (const [dx, dy, dz] of NEIGHBORS) harden(x + dx, y + dy, z + dz);
   }
 
-  /** Öffnet bzw. schliesst eine Tür (beide Hälften). */
-  toggleDoor(x: number, y: number, z: number): void {
+  /** Öffnet bzw. schliesst eine Tür (beide Hälften); `want` = gewünschter Zustand (sonst umschalten). */
+  toggleDoor(x: number, y: number, z: number, want?: boolean): void {
     const d = defs[this.world.getBlock(x, y, z)];
     if (d.kind !== 'door') return;
     const y0 = d.state >= 8 ? y - 1 : y;
     const lower = defs[this.world.getBlock(x, y0, z)];
     const upper = defs[this.world.getBlock(x, y0 + 1, z)];
     if (lower.base !== d.base || upper.base !== d.base) return;
-    const open = (lower.state & 4) === 0;
+    const open = want ?? (lower.state & 4) === 0;
+    if (open === ((lower.state & 4) !== 0)) return;
     this.placing = true;
     this.setBlock(x, y0, z, stateOf(d.base, (lower.state & 3) + (open ? 4 : 0)));
     this.setBlock(x, y0 + 1, z, stateOf(d.base, (lower.state & 3) + (open ? 4 : 0) + 8));
     this.placing = false;
+    // Beide Hälften gemeinsam melden (Merker, Leitungen)
+    this.afterChange(x, y0, z);
+    this.afterChange(x, y0 + 1, z);
     this.sound('door', x + 0.5, y0 + 1, z + 0.5, d.id);
+  }
+
+  /** Öffnet bzw. schliesst ein Zauntor oder eine Falltür. */
+  toggleFlap(x: number, y: number, z: number, want?: boolean): void {
+    const d = defs[this.world.getBlock(x, y, z)];
+    const bit = d.kind === 'gate' ? 2 : d.kind === 'falltuer' ? 4 : 0;
+    if (!bit) return;
+    const open = want ?? (d.state & bit) === 0;
+    if (open === ((d.state & bit) !== 0)) return;
+    this.setBlock(x, y, z, stateOf(d.base, d.state ^ bit));
+    this.sound('door', x + 0.5, y + 0.5, z + 0.5, d.id);
   }
 
   explode(x: number, y: number, z: number, power: number, killer: string): void {
@@ -915,6 +948,7 @@ export class Sim {
         for (let i = s.indexOf(id); i >= 0; i = s.indexOf(id, i + 1)) set.add(posKey(col.cx * 16 + (i & 15), sy * 16 + (i >> 8), col.cz * 16 + ((i >> 4) & 15)));
       }
     }
+    this.glimm.scan(col);
   }
 
   private tickStructures(): void {
@@ -1027,6 +1061,7 @@ export class Sim {
     this.itemManager.tick();
     this.objects.tick();
     this.mobs.tick();
+    this.glimm.tick();
     this.tickStructures();
     this.tickSleep();
     for (const p of this.players.values()) this.tickPlayer(p);

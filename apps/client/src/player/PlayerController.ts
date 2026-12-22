@@ -432,14 +432,14 @@ export class PlayerController {
     const id = held ? getItem(held.id)?.block : undefined;
     if (id === undefined) return false;
     const hit = hitOf(t);
-    const cells = resolvePlacement((x, y, z) => this.world.getBlockOrUnloaded(x, y, z), id, hit, this.yaw);
+    const cells = resolvePlacement((x, y, z) => this.world.getBlockOrUnloaded(x, y, z), id, hit, this.yaw, this.pitch);
     if (typeof cells === 'string') return false;
     const me = this.body.box();
     for (const c of cells)
       for (const b of collisionBoxes(c.id, () => 0, c.x, c.y, c.z))
         if (new AABB(c.x + b[0] / 16, c.y + b[1] / 16, c.z + b[2] / 16, c.x + b[3] / 16, c.y + b[4] / 16, c.z + b[5] / 16).intersects(me)) return false;
     this.onPredict?.(cells);
-    this.send({ t: 'placeBlock', seq: ++this.seq, x: cells[0].x, y: cells[0].y, z: cells[0].z, id, hit, yaw: this.yaw });
+    this.send({ t: 'placeBlock', seq: ++this.seq, x: cells[0].x, y: cells[0].y, z: cells[0].z, id, hit, yaw: this.yaw, pitch: this.pitch });
     return true;
   }
 

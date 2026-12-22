@@ -14,6 +14,7 @@ import {
   COAL_ORE,
   COBBLESTONE,
   COPPER_ORE,
+  DEEP_GLIMM_ORE,
   DEEP_GOLD_ORE,
   DEEP_LUMIT_ORE,
   DEEP_RUNE_ORE,
@@ -23,6 +24,8 @@ import {
   FERN,
   getBlock,
   GLASS,
+  GLIMM_DUST,
+  GLIMM_ORE,
   GOLD_ORE,
   GRASS,
   GRAVEL,
@@ -142,6 +145,8 @@ export function blockDrops(blockId: number, toolItem: number | null, rand: () =>
       return def.state >= 4 ? [] : one(def.item);
     case 'farmland':
       return one(DIRT);
+    case 'stoesserkopf':
+      return [];
     case 'crop': {
       const ripe = def.state === (def.base === WHEAT[0] ? 7 : 3);
       if (def.base === WHEAT[0]) return ripe ? [{ id: WHEAT_ITEM, count: 1 }, ...one(WHEAT_SEEDS, range(1, 3 + (ctx.fortune ?? 0)))] : one(WHEAT_SEEDS);
@@ -166,6 +171,9 @@ export function blockDrops(blockId: number, toolItem: number | null, rand: () =>
     case RUNE_ORE:
     case DEEP_RUNE_ORE:
       return one(RUNE_CRYSTAL, lucky(range(2, 4)));
+    case GLIMM_ORE:
+    case DEEP_GLIMM_ORE:
+      return one(GLIMM_DUST[0], range(4, 5) + (ctx.fortune ? range(0, ctx.fortune) : 0));
     case COPPER_ORE:
     case GOLD_ORE:
     case DEEP_GOLD_ORE:
@@ -214,6 +222,9 @@ export function blockXp(blockId: number, rand: () => number, silk: boolean): num
     case RUNE_ORE:
     case DEEP_RUNE_ORE:
       return r(2, 5);
+    case GLIMM_ORE:
+    case DEEP_GLIMM_ORE:
+      return r(1, 5);
     case SPAWNER:
       return r(15, 40);
     default:

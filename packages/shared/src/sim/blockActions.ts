@@ -29,7 +29,7 @@ import { blockDrops, blockXp, breakTicks, canHarvest } from '../registry/mining'
 import { collisionBoxes } from '../world/shapes';
 import { AABB } from '../physics/aabb';
 import type { PlayerState } from './PlayerState';
-import { canStay, resolvePlacement, stateOf, type Cell, type PlaceHit } from './placement';
+import { canStay, resolvePlacement, type Cell, type PlaceHit } from './placement';
 import { fertilizeGrass, growCrop, growSapling } from './randomTicks';
 import { Rune, runeLevel } from './runes';
 import type { Sim } from './Sim';
@@ -49,6 +49,21 @@ function validHit(h: PlaceHit | undefined): h is PlaceHit {
     Math.abs(h.nx) + Math.abs(h.ny) + Math.abs(h.nz) <= 1 &&
     [h.hx, h.hy, h.hz].every((v) => Number.isFinite(v) && v >= -0.01 && v <= 1.6)
   );
+}
+
+/** Düngt eine Pflanze oder Wiese. Gibt false zurück, wenn hier nichts wächst. */
+export function fertilize(sim: Sim, x: number, y: number, z: number): boolean {
+  const id = sim.world.getBlock(x, y, z);
+  const d = getBlock(id);
+  if (d.kind === 'crop') {
+    if (!growCrop(sim, x, y, z, 2 + sim.rand(3))) return false;
+  } else if (d.kind === 'sapling') {
+    if (sim.random() < 0.45) growSapling(sim, x, y, z);
+  } else if (id === GRASS && y + 1 < WORLD_HEIGHT && sim.world.getBlock(x, y + 1, z) === AIR) fertilizeGrass(sim, x, y, z, GRASS_PLANTS);
+  else return false;
+  sim.particles('growth', x + 0.5, y + (d.kind === 'normal' ? 1.1 : 0.5), z + 0.5, 12);
+  sim.sound('place', x + 0.5, y + 0.5, z + 0.5, GRASS);
+  return true;
 }
 
 export class BlockActions {
@@ -131,7 +146,7 @@ export class BlockActions {
     if (def.hardness > 0 && getItem(tool ?? 0)?.tool?.type !== 'bogen' && p.damageHeldTool(getItem(tool ?? 0)?.tool?.type === 'schwert' ? 2 : 1)) sim.sound('toolBreak', p.x, p.y, p.z);
   }
 
-  place(p: PlayerState, seq: number, m: { x: number; y: number; z: number; id: number; hit?: PlaceHit; yaw?: number }): void {
+  place(p: PlayerState, seq: number, m: { x: number; y: number; z: number; id: number; hit?: PlaceHit; yaw?: number; pitch?: number }): void {
     const { sim } = this;
     const { x, y, z, id } = m;
     if (![x, y, z].every(Number.isInteger)) return;
@@ -143,7 +158,7 @@ export class BlockActions {
     let hit = m.hit;
     if (!validHit(hit) || Math.max(Math.abs(hit.x - x), Math.abs(hit.y - y), Math.abs(hit.z - z)) > 1) hit = { x, y, z, nx: 0, ny: 1, nz: 0, hx: 0.5, hy: 0, hz: 0.5 };
     const get = (a: number, b: number, c: number): number => (b < 0 || b >= WORLD_HEIGHT ? AIR : sim.world.getBlockOrUnloaded(a, b, c));
-    const cells = resolvePlacement(get, id, hit, Number.isFinite(m.yaw) ? m.yaw! : p.yaw);
+    const cells = resolvePlacement(get, id, hit, Number.isFinite(m.yaw) ? m.yaw! : p.yaw, Number.isFinite(m.pitch) ? m.pitch! : p.pitch);
     if (typeof cells === 'string') return this.reject(p, seq, cells, x, y, z);
     if (this.blocked(cells)) return this.reject(p, seq, 'Da steht jemand im Weg', x, y, z);
     sim.placing = true;
@@ -177,14 +192,14 @@ export class BlockActions {
     const d = getBlock(id);
     if (sim.windows.openBlock(p, x, y, z)) return;
     if (d.kind === 'door') {
-      sim.toggleDoor(x, y, z);
+      if (d.interactive) sim.toggleDoor(x, y, z);
       return;
     }
     if (d.kind === 'gate') {
-      sim.setBlock(x, y, z, stateOf(d.base, d.state ^ 2));
-      sim.sound('door', x + 0.5, y + 0.5, z + 0.5, id);
+      sim.toggleFlap(x, y, z);
       return;
     }
+    if (sim.glimm.use(p, x, y, z, d)) return;
     if (d.kind === 'bed') {
       sim.sleep(p, x, y, z);
       return;
@@ -226,20 +241,7 @@ export class BlockActions {
       return;
     }
     if (held.id === COMPOST) {
-      const d = getBlock(id);
-      let ok = false;
-      if (d.kind === 'crop') ok = growCrop(sim, x, y, z, 2 + sim.rand(3));
-      else if (d.kind === 'sapling') {
-        ok = true;
-        if (sim.random() < 0.45) growSapling(sim, x, y, z);
-      } else if (id === GRASS && above === AIR) {
-        ok = true;
-        fertilizeGrass(sim, x, y, z, GRASS_PLANTS);
-      }
-      if (!ok) return;
-      p.consumeHeld();
-      sim.particles('growth', x + 0.5, y + (d.kind === 'normal' ? 1.1 : 0.5), z + 0.5, 12);
-      sim.sound('place', x + 0.5, y + 0.5, z + 0.5, GRASS);
+      if (fertilize(sim, x, y, z)) p.consumeHeld();
       return;
     }
     if (def.bucket) this.useBucket(p, hit, def.bucket);
