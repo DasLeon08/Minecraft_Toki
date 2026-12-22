@@ -2,24 +2,24 @@
   "title": "Blockcraft",
   "description": "Build, dig and survive in an endless block world, right in your browser.",
   "description_de": "Baue, grabe und überlebe in einer unendlichen Blockwelt, direkt im Browser.",
-  "controls": "WASD move, Space jump, Shift sneak, R sprint, left click mine or attack, right click place or use (hold: eat, bow, shield), E inventory, F swap hands, 1-9 hotbar, M map, G goals, V camera, T chat, Esc pause",
+  "controls": "WASD move, Space jump, Shift sneak, R sprint, left click mine or attack, right click place or use (hold: eat, bow, shield), E inventory, F swap hands, 1-9 hotbar, M map, B blueprints, G goals, V camera, T chat, Esc pause",
   "category": "adventure",
   "engine": "Three.js",
-  "version": "0.3.0",
-  "update_title": "Water, wiring and wild new places",
+  "version": "0.4.0",
+  "update_title": "The Star Rim",
   "notes": [
-    "Row a boat for two, go fishing and find shipwrecks",
-    "World map with waypoints (M) and a compass",
-    "Glimmwerk: wires, switches, lamps, pistons and more",
-    "Shield, off hand (F) and a kettle for brewing elixirs",
-    "Tame a moss fox and look for observatories in new worlds"
+    "Wake a star lens and travel to floating islands under endless night",
+    "Face the Pale Moth: only light makes it vulnerable",
+    "Low gravity, glowing ferns, star glass and silver trees",
+    "Blueprints (B): save, rotate and share your buildings",
+    "Boats, fishing, wiring, elixirs, tameable moss foxes"
   ],
   "cover_image": "bilder/titelbild.png",
   "screenshots": [
     "bilder/screenshot-1-landschaft.jpg",
+    "bilder/screenshot-6-sternenrand.jpg",
     "bilder/screenshot-2-dorf.jpg",
     "bilder/screenshot-3-nacht.jpg",
-    "bilder/screenshot-4-werkstatt.jpg",
     "bilder/screenshot-5-mehrspieler.jpg"
   ],
   "score_order": "high",
@@ -40,6 +40,7 @@
   ],
   "multiplayer": true,
   "max_players": 4,
+  "creations": true,
   "entry": "index.html",
   "achievements": [
     {
@@ -265,6 +266,14 @@
       "description": "Pull something out of the water with a fishing rod.",
       "description_de": "Zieh mit der Angel etwas aus dem Wasser.",
       "icon": "🎣"
+    },
+    {
+      "id": "fahlmotte",
+      "name": "Lightbringer",
+      "name_de": "Lichtbringer",
+      "description": "Defeat the Pale Moth at the Star Rim.",
+      "description_de": "Besiege die Fahlmotte am Sternenrand.",
+      "icon": "🦋"
     },
     {
       "id": "lumitruestung",
