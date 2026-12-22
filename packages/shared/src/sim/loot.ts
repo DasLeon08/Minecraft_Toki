@@ -23,9 +23,11 @@ import {
   GOLD_INGOT,
   IRON_INGOT,
   LUMIT,
+  MOTH_DUST,
   RAW_GOLDBARSCH,
   RUNE_CRYSTAL,
   SPORE_POWDER,
+  STAR_SHARD,
   THREAD,
   TOOLS,
   WATER_BOTTLE,
@@ -73,7 +75,17 @@ const RARE: Entry[] = [
 ];
 
 /** Zusätzliche Fundstücke je Wahrzeichen (Generator 4). */
-const THEMES: Record<LandmarkKind, Entry[]> = {
+const THEMES: Record<LandmarkKind | 'rand', Entry[]> = {
+  rand: [
+    [STAR_SHARD, 3, 9, 12],
+    [LUMIT, 2, 5, 8],
+    [RUNE_CRYSTAL, 6, 14, 8],
+    [MOTH_DUST, 2, 6, 7],
+    [ELIXIRS.kraft.stark!, 1, 1, 5],
+    [ELIXIRS.heilung.stark!, 1, 2, 7],
+    [ARMOR.lumit[1], 1, 1, 2, true],
+    [TOOLS.schwert[3], 1, 1, 2, true],
+  ],
   wrack: [
     [COMPASS, 1, 1, 8],
     [GOLD_COIN, 6, 18, 10],
@@ -111,7 +123,7 @@ const THEMES: Record<LandmarkKind, Entry[]> = {
   ],
 };
 
-export function fillLoot(c: Container, seed: number, x: number, y: number, z: number, theme?: LandmarkKind): void {
+export function fillLoot(c: Container, seed: number, x: number, y: number, z: number, theme?: LandmarkKind | 'rand'): void {
   const rng = new Rng(hashInts(seed, x, y, z, 901));
   const put = (list: Entry[]): void => {
     let r = rng.next() * list.reduce((a, e) => a + e[3], 0);

@@ -2,6 +2,7 @@
 import type { TextureName } from '../registry/textures';
 import { shade, sprite, type Painter } from './canvas';
 import { DEKO_ITEM_PAINTERS } from './dekoPaint';
+import { RIM_ITEM_PAINTERS } from './rimPaint';
 import { ITEM_PAINTERS_3 } from './itemPaint3';
 
 const HANDLE = { h: 0x9a6c40, H: 0x5e4024 };
@@ -258,6 +259,7 @@ export const ITEM_PAINTERS: Partial<Record<TextureName, Painter>> = {
   ...NEW,
   ...ITEM_PAINTERS_3,
   ...DEKO_ITEM_PAINTERS,
+  ...RIM_ITEM_PAINTERS,
   stock: stick,
   kohle: coal,
   eisenbarren: ingot,

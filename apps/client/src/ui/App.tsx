@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { DIFFICULTY_NAMES, GAME_NAME, GAME_VERSION, MAX_AIR, type Difficulty, type GameMode } from '@blockcraft/shared';
+import { BLIND_LANTERNS, RIM_LANTERNS, DIFFICULTY_NAMES, GAME_NAME, GAME_VERSION, MAX_AIR, type Difficulty, type GameMode } from '@blockcraft/shared';
 import { benchMode, env } from '../config/env';
 import { ACTION_LABELS, conflicts, keybindings, keyLabel, resetBindings, setBinding, type Action } from '../input/keybindings';
 import { settings, updateSettings, DEFAULT_SETTINGS } from '../settings';
@@ -32,6 +32,7 @@ import { SignScreen } from './SignScreen';
 import { PixelText } from './PixelText';
 import { Hotbar, InventoryScreen } from './Inventory';
 import {
+  bossInfo,
   buildInfo,
   aiming,
   attackCharge,
@@ -559,6 +560,7 @@ function Hud() {
       <EffectList />
       <GoalToast />
       {buildInfo.value && <BuildBar info={buildInfo.value} />}
+      {bossInfo.value && <BossBar />}
       {playing && eatProgress.value > 0 && (
         <div class="eat-bar">
           <div style={{ width: `${Math.round(eatProgress.value * 100)}%` }} />
@@ -884,6 +886,26 @@ function ErrorScreen() {
         <p>{errorText.value}</p>
         <Button onClick={() => location.reload()}>Neu laden</Button>
       </div>
+    </div>
+  );
+}
+
+/** Lebensbalken der Fahlmotte; die Punkte zeigen, wie viele Sternlaternen brennen. */
+function BossBar() {
+  const b = bossInfo.value!;
+  return (
+    <div class={`boss-bar ${b.blind ? 'blind' : ''}`}>
+      <b>
+        <PixelText text={b.name} px={2} />
+      </b>
+      <span class="boss-life">
+        <i style={{ width: `${b.health * 100}%` }} />
+      </span>
+      <span class="boss-lamps" title="Brennende Sternlaternen">
+        {Array.from({ length: RIM_LANTERNS }, (_, i) => (
+          <i key={i} class={`${i < b.lit ? 'on' : ''} ${i === BLIND_LANTERNS - 1 ? 'mark' : ''}`} />
+        ))}
+      </span>
     </div>
   );
 }

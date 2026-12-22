@@ -3,6 +3,8 @@
  * Fortschritt pro Tick = Tempo / Härte / (abbaubar ? 30 : 100).
  */
 import {
+  STAR_GLASS,
+  SILVER_LEAVES,
   ACACIA_LEAVES,
   AIR,
   BERRY_BUSH,
@@ -54,7 +56,7 @@ import {
   VILLAGE_STONE,
   WHEAT,
 } from './blocks';
-import { APPLE, BERRIES, BOOK, CARROT, COAL, FLINT, getItem, LUMIT, PUMPKIN_SEEDS, RUNE_CRYSTAL, SHEARS, STICK, WHEAT_ITEM, WHEAT_SEEDS } from './items';
+import { APPLE, BERRIES, BOOK, CARROT, COAL, FLINT, getItem, LUMIT, PUMPKIN_SEEDS, RUNE_CRYSTAL, SHEARS, STAR_SHARD, STICK, WHEAT_ITEM, WHEAT_SEEDS } from './items';
 import type { ItemStack } from '../sim/inventory';
 
 /** Laubart → Setzling (Index in SAPLINGS). */
@@ -175,6 +177,11 @@ export function blockDrops(blockId: number, toolItem: number | null, rand: () =>
     case RUNE_ORE:
     case DEEP_RUNE_ORE:
       return one(RUNE_CRYSTAL, lucky(range(2, 4)));
+    case STAR_GLASS:
+      // Höchstens vier: aus vier Splittern lässt sich wieder ein Block bauen
+      return one(STAR_SHARD, Math.min(4, lucky(range(1, 3))));
+    case SILVER_LEAVES:
+      return shears ? one(blockId) : rand() < 0.06 ? one(STICK) : [];
     case GLIMM_ORE:
     case DEEP_GLIMM_ORE:
       return one(GLIMM_DUST[0], range(4, 5) + (ctx.fortune ? range(0, ctx.fortune) : 0));
@@ -236,6 +243,7 @@ export function blockXp(blockId: number, rand: () => number, silk: boolean): num
       return r(2, 5);
     case GLIMM_ORE:
     case DEEP_GLIMM_ORE:
+    case STAR_GLASS:
       return r(1, 5);
     case SPAWNER:
       return r(15, 40);

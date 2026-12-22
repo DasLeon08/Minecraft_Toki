@@ -7,6 +7,7 @@ import { TICKS_PER_SECOND, WORLD_HEIGHT } from '../constants';
 import type { ItemEntity, ItemEntitySnapshot } from '../entity/ItemEntity';
 import type { Biome } from '../gen/biomes';
 import type { WorldGenerator } from '../gen/generator';
+import { inRim } from '../gen/rim';
 import type { LightEngine } from '../light/light';
 import { MobManager } from '../mobs/MobManager';
 import { MobType } from '../mobs/registry';
@@ -25,6 +26,7 @@ import {
   isLava,
   isWater,
   LAVA_LEVEL,
+  LIGHT_HEART,
   LOOT_CHEST,
   MOTH_GLASS,
   SANDSTONE,
@@ -58,6 +60,7 @@ import { tickRandom } from './randomTicks';
 import { cleanRules, DEFAULT_RULES, type WorldRules } from './rules';
 import { Rune, runeLevel } from './runes';
 import { useRod } from './fishing';
+import { Rim } from './rim';
 import { Vehicles } from './vehicles';
 import { WindowManager } from './windows';
 
@@ -147,6 +150,7 @@ export class Sim {
   readonly windows: WindowManager;
   readonly actions: BlockActions;
   readonly builder: Builder;
+  readonly rim: Rim;
   readonly glimm: Glimmwerk;
   readonly vehicles: Vehicles;
   readonly itemManager: ItemManager;
@@ -186,6 +190,7 @@ export class Sim {
     this.windows = new WindowManager(this);
     this.actions = new BlockActions(this);
     this.builder = new Builder(this);
+    this.rim = new Rim(this);
     this.glimm = new Glimmwerk(this);
     this.vehicles = new Vehicles(this);
     if (opts.spawnMobs === false) this.mobs.spawning = false;
@@ -292,11 +297,12 @@ export class Sim {
   /** Wirksame Helligkeit (0–15) aus Blocklicht und gedämpftem Sonnenlicht. */
   lightAt(x: number, y: number, z: number): number {
     const l = this.world.getLight(Math.floor(x), Math.floor(y), Math.floor(z));
-    return Math.max(l & 15, (l >> 4) - this.darkness());
+    // Am Sternenrand herrscht immer dasselbe Dämmerlicht
+    return Math.max(l & 15, (l >> 4) - (inRim(x) ? 7 : this.darkness()));
   }
 
   isRainingAt(x: number, y: number, z: number): boolean {
-    return this.weather > 0 && this.world.getLight(Math.floor(x), Math.floor(y), Math.floor(z)) >> 4 === 15;
+    return this.weather > 0 && !inRim(x) && this.world.getLight(Math.floor(x), Math.floor(y), Math.floor(z)) >> 4 === 15;
   }
 
   setWeather(kind: WeatherKind, ticks?: number): void {
@@ -511,7 +517,7 @@ export class Sim {
     }
     if (m.sprinting && dist < 2) p.addExhaustion(0.1 * dist);
     if (m.jumped) p.addExhaustion(m.sprinting ? 0.2 : 0.05);
-    const safe = 3 + 1.5 * p.effect(Effect.Sprung);
+    const safe = (3 + 1.5 * p.effect(Effect.Sprung)) * (inRim(p.x) ? 3 : 1);
     if (m.landedFrom > safe && !m.inWater) {
       // Heuballen federn den Sturz ab
       const below = this.world.getBlock(Math.floor(p.x), Math.floor(p.y - 0.3), Math.floor(p.z));
@@ -732,6 +738,10 @@ export class Sim {
     const f = d.state & 3;
     const fx = d.state >= 4 ? x - [0, 1, 0, -1][f] : x;
     const fz = d.state >= 4 ? z - [-1, 0, 1, 0][f] : z;
+    if (inRim(x)) {
+      this.notice(p, 'Unter diesen Sternen findest du keinen Schlaf.');
+      return;
+    }
     const had = p.spawn;
     p.spawn = { x: fx + 0.5, y: y + 0.6, z: fz + 0.5 };
     p.dirty = true;
@@ -884,7 +894,7 @@ export class Sim {
     let be = col.blockEntities.get(key);
     if (!be || be.type !== type) {
       be = createBlockEntity(type);
-      if (blockId === LOOT_CHEST) fillLoot(be.container, this.seed, x, y, z, this.generator?.landmarks?.at(x, z)?.kind);
+      if (blockId === LOOT_CHEST) fillLoot(be.container, this.seed, x, y, z, inRim(x) ? 'rand' : this.generator?.landmarks?.at(x, z)?.kind);
       col.blockEntities.set(key, be);
       col.modified = true;
     }
@@ -916,6 +926,8 @@ export class Sim {
       const k = posKey(x, y, z);
       if (id === SPAWNER) this.spawners.add(k);
       else if (old === SPAWNER) this.spawners.delete(k);
+      if (id === LIGHT_HEART) this.rim.hearts.add(k);
+      else if (old === LIGHT_HEART) this.rim.hearts.delete(k);
     }
     this.emit({ t: 'blockChanged', x, y, z, id });
     // Fenster schliessen, wenn ihr Block verschwindet
@@ -1063,6 +1075,7 @@ export class Sim {
       if (!s) continue;
       for (const [id, set] of [
         [SPAWNER, this.spawners],
+        [LIGHT_HEART, this.rim.hearts],
         [GUARD_STONE[0], this.guards],
         [VILLAGE_STONE[0], this.villages],
         [VILLAGE_STONE[1], this.villages],
@@ -1186,6 +1199,7 @@ export class Sim {
     this.mobs.tick();
     this.glimm.tick();
     this.builder.tick();
+    this.rim.tick();
     this.tickStructures();
     this.tickSleep();
     for (const p of this.players.values()) this.tickPlayer(p);

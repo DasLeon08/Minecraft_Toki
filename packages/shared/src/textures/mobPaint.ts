@@ -203,6 +203,41 @@ const PAINTERS: Record<string, Painter> = {
   falter_fluegel: (c) => c.fill((x, y) => ((x + y) % 6 === 0 ? 0x5a3018 : (x * 3 + y) % 7 < 2 ? 0xffd878 : 0xff9a2e)),
   falter_leib: plain(0x5a3018),
   falter_glut: plain(0xfff2b8),
+  // Fahlfalter und Fahlmotte: staubiger Pelz, fahle Flügel mit dunklen Adern und Augenflecken
+  motte_pelz: (c, rng) => {
+    patches(c, rng, [0x9a9078, 0xb0a68c, 0xc6bca2, 0xd8d0b8], 4, 0.5);
+    for (let y = 0; y < S; y += 4) for (let x = 0; x < S; x++) if ((x + y) % 3) c.set(x, y, 0x857b64);
+  },
+  motte_kragen: (c, rng) => {
+    patches(c, rng, [0xcfc6ae, 0xe0d8c4, 0xf0eadc], 4, 0.5);
+    for (let x = 0; x < S; x += 2) for (let y = 0; y < S; y += 5) c.set(x, y, 0xa89e86);
+  },
+  motte_gesicht: face(hide([0x9a9078, 0xb0a68c, 0xc6bca2]), ['..........', '.kkk..kkk.', 'kKrkk.kkrK', 'kkkkk.kkkk', '.kkk..kkk.', '....dd....', '...d..d...', '..d....d..', '..........'], { k: 0x14101c, K: 0x8a5cff, r: 0xe0c8ff, d: 0x5a503c }),
+  motte_gesicht_klein: face(hide([0x9a9078, 0xb0a68c]), ['...', 'k.k', '...'], { k: 0x5a2a9a }),
+  motte_fuehler: (c) => c.fill((x, y) => ((x + y) % 3 === 0 ? 0xe0d8c4 : 0x6e6450)),
+  motte_fluegel: (c, rng) => {
+    patches(c, rng, [0xa89e88, 0xbab09a, 0xccc4b0], 4, 0.5);
+    for (let i = 0; i < S; i++) {
+      c.set(i, (i * 5) % 16, 0x6e6450);
+      c.set(i, 0, 0x5a503c);
+    }
+  },
+  motte_fluegel_hinten: (c, rng) => {
+    patches(c, rng, [0x8a7f98, 0xa094b0, 0xb6aac4], 4, 0.5);
+    for (let i = 0; i < S; i++) c.set((i * 3) % 16, i, 0x5a4e6c);
+  },
+  motte_auge: (c, rng) => {
+    patches(c, rng, [0xa89e88, 0xbab09a, 0xccc4b0], 4, 0.5);
+    for (let y = 0; y < S; y++)
+      for (let x = 0; x < S; x++) {
+        const d = Math.hypot(x - 9, y - 7.5);
+        if (d < 1.4) c.set(x, y, 0xf4ecff);
+        else if (d < 3) c.set(x, y, 0x2a1840);
+        else if (d < 4.2) c.set(x, y, 0x8a5cc8);
+        else if (d < 5) c.set(x, y, 0x4a3c50);
+        else if ((x * 5 + y) % 16 === 0) c.set(x, y, 0x6e6450);
+      }
+  },
   metall: (c) => c.fill((x, y) => (y % 8 === 0 ? 0xffffff : y % 8 === 7 ? 0xa8a8a8 : (x + y) % 9 === 0 ? 0xf4f4f4 : 0xd8d8d8)),
 };
 

@@ -5,6 +5,7 @@ import { EGG, getItem } from '../registry/items';
 import type { PlayerState } from '../sim/PlayerState';
 import type { Sim } from '../sim/Sim';
 import { Biome } from '../gen/biomes';
+import { inRim } from '../gen/rim';
 import { think } from './ai';
 import { isFlyer, spawnMoths } from './air';
 import { foxOwner, recall } from './fox';
@@ -128,7 +129,8 @@ export class MobManager {
   }
 
   private despawn(m: Mob): boolean {
-    if (m.persistent) return false;
+    // Die Fahlmotte räumt sich selbst auf (Kokon und Laternen)
+    if (m.persistent || m.def.brain === 'motte') return false;
     let near = Infinity;
     for (const p of this.sim.players.values()) near = Math.min(near, Math.hypot(p.x - m.x, p.y - m.y, p.z - m.z));
     if (near > 110 || (near > 40 && this.sim.rand(600) === 0)) {
@@ -155,12 +157,17 @@ export class MobManager {
       }
     }
     // Moos- und Pflanzenwesen vertragen keine direkte Sonne: sie zerbröseln
-    if (m.def.sunWeak && day && !m.inWater && sim.tickCount % 20 === m.id % 20) {
+    if (m.def.sunWeak && day && !inRim(m.x) && !m.inWater && sim.tickCount % 20 === m.id % 20) {
       const l = sim.world.getLight(Math.floor(m.x), Math.floor(m.y + m.height * 0.8), Math.floor(m.z));
       if (l >> 4 === 15) {
         sim.particles('crumble', m.x, m.y + m.height / 2, m.z, 6);
         this.hurt(m, 2, null);
       }
+    }
+    // Im Schein eines Lichtherzens zerfallen feindliche Kreaturen
+    if (m.def.hostile && m.def.brain !== 'motte' && !m.persistent && sim.tickCount % 20 === m.id % 20 && sim.rim.guarded(m.x, m.y, m.z)) {
+      sim.particles('rune', m.x, m.y + m.height / 2, m.z, 4);
+      this.hurt(m, 4, null);
     }
     // Kaktus sticht
     if (sim.tickCount % 10 === m.id % 10 && sim.touchesCactus(m.box())) this.hurt(m, 1, null);
@@ -216,6 +223,10 @@ export class MobManager {
     const sim = this.sim;
     // Gezähmte Begleiter nehmen von Spielern keinen Schaden
     if (by && m.def.brain === 'begleiter' && m.variant > 0) return false;
+    if (m.def.brain === 'motte' && sim.rim.deflects(m, by)) {
+      m.hurtTime = 10;
+      return false;
+    }
     m.health -= amount;
     m.hurtTime = 10;
     m.grazing = 0;
@@ -247,6 +258,10 @@ export class MobManager {
       return true;
     }
     sim.mobSound('mobHurt', m);
+    if (m.def.brain === 'motte') {
+      sim.rim.wounded(m);
+      return true;
+    }
     if (m.def.brain === 'tier') {
       if (m.def.attack > 0 && by && !m.baby) {
         m.angry = 200;
@@ -271,6 +286,7 @@ export class MobManager {
     m.path = null;
     m.swell = 0;
     sim.mobSound('mobDeath', m);
+    if (m.def.brain === 'motte') sim.rim.defeated(m);
     if (m.baby) return;
     const killer = sim.tickCount - m.lastPlayerHit < 200 ? sim.players.get(m.lastPlayer) : undefined;
     for (const s of m.def.loot(() => sim.random(), { burning: m.fire > 0, sheared: m.sheared, variant: m.variant })) sim.spawnItem(s, m.x, m.y + 0.4, m.z);
@@ -453,6 +469,10 @@ export class MobManager {
     const sim = this.sim;
     if (sim.rules.difficulty === 0 || sim.tickCount % 4 !== 0) return;
     for (const p of sim.players.values()) {
+      if (inRim(p.x)) {
+        if (sim.tickCount % 60 === 0) sim.rim.spawn(p, this.hostileCap);
+        continue;
+      }
       if (this.count(p, true, 96) >= this.hostileCap || this.list.size > this.hostileCap * 4) continue;
       const a = sim.random() * Math.PI * 2;
       const r = 24 + sim.random() * 36;
@@ -468,7 +488,7 @@ export class MobManager {
         y = Math.max(5, Math.min(top - 4, Math.floor(p.y) + sim.rand(41) - 20));
         for (let k = 0; k < 12 && y > 4 && !IS_OPAQUE[sim.world.getBlock(x, y - 1, z)]; k++) y--;
       }
-      if (!this.darkEnough(x, y, z, 2) || !this.farFromPlayers(x, y, z, 24)) continue;
+      if (!this.darkEnough(x, y, z, 2) || !this.farFromPlayers(x, y, z, 24) || sim.rim.guarded(x, y, z)) continue;
       const local = cave ? null : BIOME_WEIGHTS[sim.biomeAt(x, z) ?? -1];
       const t = pick(cave ? CAVE_WEIGHTS : (local ?? SURFACE_WEIGHTS), sim.random());
       const n = 1 + (sim.random() < 0.4 ? sim.rand(sim.rules.difficulty + 1) : 0);

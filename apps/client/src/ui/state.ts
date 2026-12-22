@@ -115,6 +115,8 @@ export const goalToast = signal<string | null>(null);
 export const burning = signal(false);
 /** Schrifttafel, die gerade beschriftet wird. */
 export const signEdit = signal<{ x: number; y: number; z: number; lines: string[] } | null>(null);
+/** Endgegner in der Nähe: Lebensbalken und brennende Laternen. */
+export const bossInfo = signal<{ name: string; health: number; lit: number; blind: boolean } | null>(null);
 /** Laufende Baustelle eines Bauplans. */
 export const buildInfo = signal<{ name: string; done: number; total: number } | null>(null);
 /** Bauplan, der beim Öffnen der Liste ausgewählt ist (z. B. von Toki geöffnet). */

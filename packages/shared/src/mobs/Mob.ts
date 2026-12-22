@@ -64,6 +64,9 @@ export class Mob {
   busyWith = 0;
   /** Spielernummer der Bezugsperson eines gezähmten Begleiters (0 = keine). */
   owner = 0;
+  /** Phase eines Endgegners und verbleibende Ticks darin. */
+  mode = 0;
+  modeTicks = 0;
   sitting = false;
 
   // KI

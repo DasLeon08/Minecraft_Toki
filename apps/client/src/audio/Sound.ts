@@ -232,6 +232,11 @@ export class Sound {
       case MobType.Glutfalter:
         if (kind !== 'idle') this.tone(1900, 1200, 0.12, 0.08, 'sine', x, y, z);
         return;
+      case MobType.Fahlfalter:
+        return v(520, 'sawtooth', [2200, 1500], { noise: 0.5, wobble: 60, vol: 0.22 });
+      case MobType.Fahlmotte:
+        this.burst('sand', 0.8, x, y, z, 0.4);
+        return v(58, 'sawtooth', [420, 900], { noise: 0.5, wobble: 26, vol: 0.9, glide: 1.6 });
       case MobType.Siedler:
         return v(MOBS[mob].pitch * 150, 'sawtooth', [600, 1000], { glide: 1.3, vol: 0.35 });
     }

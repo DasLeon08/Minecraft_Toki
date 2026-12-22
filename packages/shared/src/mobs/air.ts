@@ -3,10 +3,11 @@ import { AIR, FLUID_KIND, GRASS, TALL_GRASS } from '../registry/blocks';
 import { moveBox } from '../physics/move';
 import type { Sim } from '../sim/Sim';
 import type { World } from '../world/World';
+import { acquire } from './ai';
 import type { Mob } from './Mob';
 import { MobType, type MobBrain } from './registry';
 
-export const isFlyer = (b: MobBrain): boolean => b === 'falter';
+export const isFlyer = (b: MobBrain): boolean => b === 'falter' || b === 'fahlfalter' || b === 'motte';
 
 /** Freies Schweben mit weichem Ausgleiten; Wasser meidet der Falter. */
 export function fly(m: Mob, world: World): void {
@@ -17,6 +18,17 @@ export function fly(m: Mob, world: World): void {
   m.vy += m.moveY * m.moveSpeed + (feet ? 0.03 : 0);
   m.vz += m.moveZ * m.moveSpeed;
   if (m.dying > 0) m.vy -= 0.03;
+  if (m.def.brain === 'motte' && m.dying === 0) {
+    // Die Fahlmotte ist zu gross für Bäume und Säulen: sie streift hindurch
+    m.x += m.vx;
+    m.y += m.vy;
+    m.z += m.vz;
+    m.vx *= 0.88;
+    m.vy *= 0.88;
+    m.vz *= 0.88;
+    m.fallDistance = 0;
+    return;
+  }
   const r = moveBox(world, m.box(), m.vx, m.vy, m.vz, 0, false);
   m.x = (r.box.minX + r.box.maxX) / 2;
   m.y = r.box.minY;
@@ -74,6 +86,37 @@ export function thinkMoth(sim: Sim, m: Mob): void {
   m.moveZ = dz / l + (dx / l) * wob * 0.5;
   m.moveSpeed = s;
   if (Math.hypot(dx, dz) > 0.1) m.turnTo(Math.atan2(-dx, -dz), 0.25);
+}
+
+/** Fahlfalter: lauert in der Höhe, stösst auf Spieler herab und steigt nach dem Biss wieder auf. */
+export function thinkPale(sim: Sim, m: Mob): void {
+  const s = m.def.speed;
+  if (m.attackCooldown > 0) m.attackCooldown--;
+  const p = acquire(sim, m, 24);
+  const wob = Math.sin((sim.tickCount + m.id * 11) * 0.4) * 0.6;
+  let [gx, gy, gz] = [m.goalX, m.goalY, m.goalZ];
+  if (p) {
+    const back = m.attackCooldown > 0;
+    const a = m.id * 1.7 + sim.tickCount * 0.03;
+    [gx, gy, gz] = back ? [p.x + Math.cos(a) * 5, p.y + 5, p.z + Math.sin(a) * 5] : [p.x, p.y + 1.1, p.z];
+    m.lookAt(p.x, p.y + 1.2, p.z);
+    if (!back && Math.hypot(p.x - m.x, p.y + 1 - m.y, p.z - m.z) < 1.25) {
+      m.attackCooldown = 45;
+      sim.mobs.hitPlayer(m, p, m.def.attack);
+    }
+  } else if (m.idleTimer-- <= 0 || m.hitWall) {
+    m.idleTimer = 40 + sim.rand(60);
+    const ground = Math.max(sim.mobs.surface(Math.floor(m.x), Math.floor(m.z)), Math.floor(m.y) - 6);
+    [gx, gy, gz] = [m.x + sim.random() * 14 - 7, ground + 2 + sim.random() * 4, m.z + sim.random() * 14 - 7];
+    [m.goalX, m.goalY, m.goalZ] = [gx, gy, gz];
+  }
+  const [dx, dy, dz] = [gx - m.x, gy - m.y, gz - m.z];
+  const l = Math.hypot(dx, dy, dz) || 1;
+  m.moveX = dx / l;
+  m.moveY = dy / l + wob * 0.4;
+  m.moveZ = dz / l;
+  m.moveSpeed = p ? s : s * 0.5;
+  if (Math.hypot(dx, dz) > 0.2) m.turnTo(Math.atan2(-dx, -dz), 0.25);
 }
 
 /** Setzt in klaren Nächten Falter über Wiesen und Waldboden. */

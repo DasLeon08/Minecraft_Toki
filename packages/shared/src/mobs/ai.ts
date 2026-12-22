@@ -6,7 +6,7 @@ import type { World } from '../world/World';
 import { canStand, findPath } from './pathfind';
 import { MobType } from './registry';
 import type { Mob } from './Mob';
-import { thinkMoth } from './air';
+import { thinkMoth, thinkPale } from './air';
 import { thinkFox } from './fox';
 import { isSwimmer, thinkWater } from './water';
 
@@ -302,7 +302,7 @@ function chaseAndHit(sim: Sim, m: Mob, p: PlayerState, speed: number): boolean {
 }
 
 /** Ziel wählen bzw. behalten. */
-function acquire(sim: Sim, m: Mob, range: number): PlayerState | null {
+export function acquire(sim: Sim, m: Mob, range: number): PlayerState | null {
   if (sim.rules.difficulty === 0) return null;
   let p = sim.players.get(m.target);
   if (targetable(p)) {
@@ -483,6 +483,8 @@ export function think(sim: Sim, m: Mob): void {
   m.jump = false;
   if (isSwimmer(m.def.brain)) thinkWater(sim, m);
   else if (m.def.brain === 'falter') thinkMoth(sim, m);
+  else if (m.def.brain === 'fahlfalter') thinkPale(sim, m);
+  else if (m.def.brain === 'motte') sim.rim.thinkMoth(m);
   else if (m.def.brain === 'begleiter') thinkFox(sim, m);
   else if (m.def.brain === 'tier') thinkAnimal(sim, m);
   else if (m.def.brain === 'siedler') thinkSettler(sim, m);

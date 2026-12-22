@@ -394,6 +394,10 @@ export class Glimmwerk {
         if (on !== s >= 5) sim.swapState(x, y, z, stateOf(d.base, (s % 5) + (on ? 5 : 0)));
         break;
       }
+      case 'sternlaterne':
+        // Ein neues Signal entzündet sie; löschen kann sie nur eine Hand – oder die Fahlmotte
+        if (this.edge(posKey(x, y, z), this.signal(x, y, z) > 0) === 1 && !s) sim.setBlock(x, y, z, stateOf(d.base, 1));
+        break;
       case 'klangstein':
         if (this.edge(posKey(x, y, z), this.signal(x, y, z) > 0) === 1) this.playNote(x, y, z, s);
         break;

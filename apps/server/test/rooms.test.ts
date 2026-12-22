@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { PROTOCOL_VERSION, ChunkColumn, decodeColumnFull, decodeFrame, encodeColumn, encodeFrame, Frame, STONE, BRICKS, AIR, SIGN, GENERATOR_VERSION, encodeBlueprint, type AnyServerEvent } from '@blockcraft/shared';
+import { PROTOCOL_VERSION, ChunkColumn, decodeColumnFull, decodeFrame, encodeColumn, encodeFrame, Frame, STONE, BRICKS, AIR, SIGN, GENERATOR_VERSION, encodeBlueprint, RIM_ARRIVAL, type AnyServerEvent } from '@blockcraft/shared';
 import { loadConfig } from '../src/config';
 import { createLogger } from '../src/log';
 import { RateLimiter } from '../src/rooms/RoomManager';
@@ -252,6 +252,29 @@ describe('Multiplayer-Räume', () => {
     guest.close();
   });
 
+  it('herumliegende Items sieht auch, wer später beitritt oder erst hinläuft', async () => {
+    const col = new ChunkColumn(0, 0);
+    for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) col.setBlock(x, 50, z, STONE);
+    const { host, code } = await hostRoom('Host', [[0, 0, encodeColumn(col)]], { mode: 'survival', spawn: { x: 8.5, y: 51, z: 8.5 }, items: [{ item: { id: BRICKS, count: 3 }, x: 2.5, y: 51, z: 2.5, age: 0 }] });
+    const room = server.rooms.get(code)!;
+    room.sim.mobs.spawning = false;
+    await host.wait('items', (e) => e.list.some((i) => i.item.id === BRICKS));
+    await host.waitFor(() => [...room.sim.items.values()].every((e) => e.onGround && e.vx === 0));
+    await new Promise((r) => setTimeout(r, 1500)); // liegt längst still
+    const guest = new Client('Gast');
+    await guest.ready;
+    guest.send({ t: 'joinRoom', code });
+    await guest.wait('items', (e) => e.list.some((i) => i.item.id === BRICKS), 3000);
+    // Weggehen: verschwindet; wiederkommen: ist wieder da
+    const p = room.sim.getPlayer(2)!;
+    p.x += 200;
+    await guest.waitFor(() => (guest.events.filter((e) => e.t === 'items').at(-1) as { list: unknown[] }).list.length === 0, 3000);
+    p.x -= 200;
+    await guest.waitFor(() => (guest.events.filter((e) => e.t === 'items').at(-1) as { list: unknown[] }).list.length === 1, 3000);
+    guest.close();
+    host.close();
+  });
+
   it('Zwei Personen teilen sich einen Kahn, beim Trennen wird der Platz frei', async () => {
     const col = new ChunkColumn(0, 0);
     for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) col.setBlock(x, 50, z, STONE);
@@ -324,6 +347,33 @@ describe('Multiplayer-Räume', () => {
     await host.wait('notice', (e) => e.text.includes('jemand anderem'));
     expect(fox.owner).toBe(2);
     guest.close();
+    host.close();
+  });
+
+  it('Sternenrand im Mehrspieler: ein Gast reist hin, bekommt dort seine Spalten, der Host bleibt daheim', async () => {
+    const { host, code } = await hostRoom('Host', [], { mode: 'survival' });
+    const guest = new Client('Gast');
+    await guest.ready;
+    guest.send({ t: 'joinRoom', code });
+    await guest.wait('joined');
+    const room = server.rooms.get(code)!;
+    room.sim.mobs.spawning = false;
+    const p = room.sim.getPlayer(2)!;
+    const home = [p.x, p.y, p.z];
+    room.sim.rim.travel(p);
+    const e = await guest.wait('travel');
+    expect(e.x).toBe(RIM_ARRIVAL.x);
+    const key = `${Math.floor(e.x) >> 4},${Math.floor(e.z) >> 4}`;
+    await guest.waitFor(() => guest.chunks.has(key));
+    expect(host.chunks.has(key)).toBe(false);
+    // Was dort gebaut wird, bekommt der Host zum Speichern
+    room.sim.setBlock(Math.floor(e.x) + 1, 102, Math.floor(e.z), BRICKS);
+    room.sim.rim.travel(p);
+    expect([p.x, p.y, p.z]).toEqual(home);
+    guest.close();
+    host.send({ t: 'leave' });
+    await host.wait('syncDone');
+    expect(host.syncs.has(key)).toBe(true);
     host.close();
   });
 

@@ -44,5 +44,7 @@ export const GOALS: readonly GoalDef[] = [
   { id: 'bauplan', name: 'Architektur', info: 'Baue etwas mit einem Bauplan nach.', icon: 'bauplan', needs: 'eisen', toki: false },
   { id: 'fuchs', name: 'Freund auf vier Pfoten', info: 'Zähme einen Moosfuchs mit Waldbeeren.', icon: 'waldbeeren', needs: 'holz', toki: false },
   { id: 'sternwarte', name: 'Sternkunde', info: 'Blicke nachts durch die Linse einer Sternwarte.', icon: 'sternenlinse', needs: 'eisen', toki: false },
+  { id: 'sternenrand', name: 'Hinter dem Horizont', info: 'Wecke eine Sternenlinse in klarer Nacht mit Lumit und reise zum Sternenrand.', icon: 'sternglas', needs: 'sternwarte', toki: false },
+  { id: 'fahlmotte', name: 'Lichtbringer', info: 'Besiege die Fahlmotte am Sternenrand.', icon: 'lichtherz', needs: 'sternenrand' },
   { id: 'lumitruestung', name: 'Meisterschmied', info: 'Trage eine volle Lumitrüstung.', icon: 'lumit_brustpanzer', needs: 'ruestung' },
 ];

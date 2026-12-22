@@ -27,6 +27,7 @@ import {
   encodeColumn,
   getBlock,
   getItem,
+  inRim,
   isValidItem,
   LightEngine,
   LocalTransport,
@@ -76,6 +77,7 @@ import {
   hudHidden,
   mapPoints,
   notice,
+  bossInfo,
   buildInfo,
   signEdit,
   hurtAt,
@@ -591,6 +593,12 @@ export class Game {
         buildInfo.value = ev.end ? null : { name: ev.name, done: ev.done, total: ev.total };
         if (ev.end) showNotice(ev.skipped ? `«${ev.name}» gebaut: ${ev.done} gesetzt, ${ev.skipped} ausgelassen (Platz belegt oder kein Halt).` : `«${ev.name}» steht.`, 5000);
         break;
+      case 'travel':
+        this.travel(ev.x, ev.y, ev.z);
+        break;
+      case 'boss':
+        bossInfo.value = ev.health > 0 ? { name: ev.name, health: ev.health, lit: ev.lit, blind: ev.blind } : null;
+        break;
       case 'lens':
         this.starSight(ev.x, ev.z);
         break;
@@ -682,6 +690,19 @@ export class Game {
     for (const f of fresh) this.map.addPoint(f);
     if (fresh.length) showNotice(`Die Sterne weisen dir den Weg: ${fresh.map((f) => f.name).join(', ')}. Schau auf die Karte (M).`, 7000);
     else showNotice(found.length ? 'Diese Orte stehen schon auf deiner Karte.' : 'Über dieser Gegend zeigen die Sterne nichts Neues.', 4500);
+  }
+
+  /** Reise zu einem weit entfernten Ort: erst die Gegend laden, dann weiterspielen. */
+  private travel(x: number, y: number, z: number): void {
+    this.spawn = { x, y, z };
+    this.player.body.setPosition(x, y, z);
+    this.hasSave = true;
+    this.phase = 'loading';
+    bossInfo.value = null;
+    this.suppressPause = true;
+    loadingProgress.value = 0;
+    loadingText.value = 'Die Sterne ziehen vorbei …';
+    screen.value = 'loading';
   }
 
   openPlans(): void {
@@ -945,6 +966,8 @@ export class Game {
     r.items.update(dt, this.seconds, this.world, env, cam, this.chest);
     r.objects.update(dt, this.seconds, this.world, env);
     r.signs.update(dt, b.x, b.z, this.world, env);
+    const rim = inRim(b.x);
+    r.sky.rim = rim;
     r.nightVision = this.player.effect(Effect.Nachtsicht) > 0;
     r.particles.update(dt, this.world, env, r.canvas.height);
     r.inLava = getBlock(this.world.getBlock(Math.floor(cam.position.x), Math.floor(cam.position.y), Math.floor(cam.position.z))).lavaLevel >= 0;
@@ -955,8 +978,8 @@ export class Game {
       this.biome = this.generator.sample(Math.floor(b.x), Math.floor(b.z)).biome;
     }
     const kind = isDry(this.biome) ? 0 : isSnowy(this.biome, cam.position.y) ? 2 : 1;
-    r.weather.update(dt, cam.position, this.world, this.weather > 0, kind);
-    if (this.weather === 2 && dt > 0) {
+    r.weather.update(dt, cam.position, this.world, this.weather > 0 && !rim, kind);
+    if (this.weather === 2 && dt > 0 && !rim) {
       this.lightning -= dt;
       if (this.lightning <= 0) {
         this.lightning = 5 + Math.random() * 16;
@@ -1028,7 +1051,7 @@ export class Game {
   private caveDepth(): number {
     const b = this.player.body;
     const l = this.world.getLight(Math.floor(b.x), Math.floor(b.y + 1), Math.floor(b.z));
-    return l >> 4 > 2 || b.y > 58 ? 0 : 1;
+    return l >> 4 > 2 || b.y > 58 || inRim(b.x) ? 0 : 1;
   }
 
   private footsteps(wasGround: boolean): void {
@@ -1281,6 +1304,7 @@ export class Game {
     roomInfo.value = null;
     sleepInfo.value = null;
     buildInfo.value = null;
+    bossInfo.value = null;
     this.planTool.dispose();
     burning.value = false;
     aiming.value = false;

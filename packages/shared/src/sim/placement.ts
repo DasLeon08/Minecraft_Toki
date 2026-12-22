@@ -29,6 +29,7 @@ import {
   Shape,
   SLABS,
   SNOWY_GRASS,
+  STAR_MOSS,
   TORCH,
   WALL_TORCH,
   WATER_LEVEL,
@@ -87,7 +88,7 @@ export function supportsTop(id: number): boolean {
   return d.shape === Shape.Cube;
 }
 
-const isSoil = (id: number): boolean => id === GRASS || id === DIRT || id === SNOWY_GRASS || FARMLAND.includes(id);
+const isSoil = (id: number): boolean => id === GRASS || id === DIRT || id === SNOWY_GRASS || id === STAR_MOSS || FARMLAND.includes(id);
 
 /** Kann der Block `id` an dieser Stelle stehen (Boden, Wand, Partnerhälfte)? */
 export function canStay(get: GetBlock, x: number, y: number, z: number, id: number): boolean {

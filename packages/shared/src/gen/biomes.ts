@@ -15,6 +15,8 @@ export enum Biome {
   Meadow = 11,
   Jungle = 12,
   River = 13,
+  /** Sternenrand (Version 0.4). */
+  Rim = 14,
 }
 
 export const BIOME_NAMES: Record<Biome, string> = {
@@ -32,6 +34,7 @@ export const BIOME_NAMES: Record<Biome, string> = {
   [Biome.Meadow]: 'Blumenwiese',
   [Biome.Jungle]: 'Dschungel',
   [Biome.River]: 'Fluss',
+  [Biome.Rim]: 'Sternenrand',
 };
 
 /** Farbfaktoren für Gras und Laub je Biom (werden mit der Textur multipliziert). */
@@ -50,6 +53,7 @@ export const BIOME_TINT: Record<Biome, { grass: [number, number, number]; leaves
   [Biome.Meadow]: { grass: [0.92, 0.99, 0.92], leaves: [0.95, 1.02, 1] },
   [Biome.Jungle]: { grass: [0.64, 0.92, 0.58], leaves: [0.85, 1.08, 0.8] },
   [Biome.River]: { grass: [0.95, 1, 0.9], leaves: [1, 1, 1] },
+  [Biome.Rim]: { grass: [0.7, 0.95, 1.3], leaves: [0.9, 1, 1.2] },
 };
 /** Ist es hier kalt genug für Schnee statt Regen? In der Höhe fällt überall Schnee. */
 export function isSnowy(biome: Biome, y: number): boolean {
@@ -57,7 +61,7 @@ export function isSnowy(biome: Biome, y: number): boolean {
 }
 /** In der Wüste und Savanne regnet es nicht. */
 export function isDry(biome: Biome): boolean {
-  return biome === Biome.Desert || biome === Biome.Savanna;
+  return biome === Biome.Desert || biome === Biome.Savanna || biome === Biome.Rim;
 }
 
 /** Version der Weltgenerierung für neue Welten (wird in den Weltdaten gespeichert). */

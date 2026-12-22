@@ -207,7 +207,15 @@ export class BlockActions {
     }
     if (sim.glimm.use(p, x, y, z, d)) return;
     if (d.kind === 'linse') {
-      sim.lookThroughLens(p, x, y, z);
+      if (!sim.rim.useLens(p, x, y, z, d.state)) sim.lookThroughLens(p, x, y, z);
+      return;
+    }
+    if (d.kind === 'kokon') {
+      sim.rim.useCocoon(p, x, y, z, d.state);
+      return;
+    }
+    if (d.kind === 'sternlaterne') {
+      sim.rim.useLantern(x, y, z, d.state);
       return;
     }
     if (d.kind === 'topf') {

@@ -59,6 +59,7 @@ import { Biome, GENERATOR_VERSION } from './biomes';
 import type { ColumnSample, WorldGenerator } from './generator';
 import { LandmarkPlanner } from './landmarks';
 import { SimplexNoise } from './noise';
+import { RimWorld } from './rim';
 import { StructurePlanner } from './structures';
 import { TerrainGeneratorV2 } from './terrainV2';
 import { buildTree, type TreeKind } from './trees';
@@ -637,5 +638,5 @@ export function knownGenerator(version: unknown): version is number {
 
 /** Erstellt den passenden Generator; bestehende Welten behalten ihre Landschaft. */
 export function createGenerator(seed: number, version: number | undefined = GENERATOR_VERSION): WorldGenerator {
-  return version < 3 ? new TerrainGeneratorV2(seed) : new TerrainGenerator(seed, Math.min(version, GENERATOR_VERSION));
+  return new RimWorld(version < 3 ? new TerrainGeneratorV2(seed) : new TerrainGenerator(seed, Math.min(version, GENERATOR_VERSION)));
 }

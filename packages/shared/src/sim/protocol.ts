@@ -177,6 +177,10 @@ export type ServerEvent =
   | { t: 'build'; name: string; done: number; total: number; skipped: number; end: boolean }
   /** Blick durch eine Sternenlinse: Orte in der Nähe auf der Karte eintragen. */
   | { t: 'lens'; x: number; y: number; z: number }
+  /** Reise durch die Linse: weit entferntes Ziel, erst laden, dann weiterspielen. */
+  | { t: 'travel'; x: number; y: number; z: number }
+  /** Lebensbalken eines Endgegners (`health` 0 und leerer Name = vorbei). */
+  | { t: 'boss'; name: string; health: number; lit: number; blind: boolean }
   | { t: 'death'; message: string };
 
 /** Alles, was ein Client senden bzw. empfangen kann (Spiel + Räume). */

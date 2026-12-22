@@ -81,6 +81,12 @@ import {
   SAND,
   SANDSTONE,
   SIGN,
+  RIM_BRICK,
+  RIM_STONE,
+  SILVER_LOG,
+  SILVER_PLANKS,
+  STAR_GLASS,
+  STAR_LANTERN,
   STAR_LENS,
   SLABS,
   SNOW,
@@ -112,6 +118,9 @@ import {
   BOAT,
   BOTTLE,
   BLUEPRINT,
+  ELIXIRS,
+  MOTH_DUST,
+  STAR_SHARD,
   BOOK,
   BOW,
   BOWL,
@@ -162,6 +171,7 @@ import {
   THORN,
   THREAD,
   TOOLS,
+  WATER_BOTTLE,
   WHEAT_ITEM,
 } from '../registry/items';
 import type { ItemStack, Slot } from './inventory';
@@ -182,7 +192,7 @@ export interface ShapelessRecipe {
 
 export type Recipe = ShapedRecipe | ShapelessRecipe;
 
-const PLANKS = [OAK_PLANKS, BIRCH_PLANKS, SPRUCE_PLANKS, ACACIA_PLANKS, JUNGLE_PLANKS];
+const PLANKS = [OAK_PLANKS, BIRCH_PLANKS, SPRUCE_PLANKS, ACACIA_PLANKS, JUNGLE_PLANKS, SILVER_PLANKS];
 const LOGS = [OAK_LOG, BIRCH_LOG, SPRUCE_LOG, ACACIA_LOG, JUNGLE_LOG];
 /** Bruchstein-artige Steine für Werkzeuge und Schmelze. */
 const STONES = [COBBLESTONE, DEEPSTONE];
@@ -353,6 +363,12 @@ shaped(['###', '###', ' | '], { '#': PLANKS, '|': STICK }, SIGN[0], 3);
 shaped(['#i#', '###', ' # '], { '#': PLANKS, i: IRON_INGOT }, SHIELD);
 shaped(['# #', ' # '], { '#': GLASS }, BOTTLE, 3);
 shaped(['k k', 'k k', 'kkk'], { k: COPPER_INGOT }, KETTLE[0]);
+shaped(['ss', 'ss'], { s: STAR_SHARD }, STAR_GLASS);
+shapeless([STAR_GLASS], STAR_SHARD, 4);
+shaped(['##', '##'], { '#': RIM_STONE }, RIM_BRICK, 4);
+shaped(['#s#', 'sgs', '#s#'], { '#': RIM_BRICK, s: STAR_SHARD, g: GLIMM_DUST[0] }, STAR_LANTERN[0], 2);
+shapeless([SILVER_LOG], SILVER_PLANKS, 4);
+shapeless([MOTH_DUST, MOTH_DUST, WATER_BOTTLE], ELIXIRS.federleicht.normal!);
 shaped([' gl', 'kgk', 'ppp'], { g: GOLD_INGOT, l: LUMIT, k: COPPER_INGOT, p: POLISHED_DEEPSTONE }, STAR_LENS[0]);
 
 /** Sucht ein passendes Rezept für ein w×h-Raster (Zeilen nacheinander). */

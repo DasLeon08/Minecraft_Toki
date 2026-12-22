@@ -15,6 +15,10 @@ const DUSK_LOW = new THREE.Color(0xf79a58);
 const NIGHT_TOP = new THREE.Color(0x070d26);
 const NIGHT_LOW = new THREE.Color(0x1b2850);
 const STORM = new THREE.Color(0x5a6370);
+const RIM_TOP = new THREE.Color(0x0b0720);
+const RIM_LOW = new THREE.Color(0x2c1f5c);
+const RIM_GLOW = new THREE.Color(0x3fa8b8);
+const RIM_TINT = new THREE.Color(0.9, 0.88, 1.12);
 const DAY_TINT = new THREE.Color(1, 1, 1);
 const DUSK_TINT = new THREE.Color(1, 0.84, 0.7);
 const NIGHT_TINT = new THREE.Color(0.74, 0.84, 1.08);
@@ -60,6 +64,8 @@ export class Sky {
   /** 0–1: tief in einer Höhle (Himmel schwarz). */
   cave = 0;
   flash = 0;
+  /** Am Sternenrand: ewige Nacht, Sterne auch unter den Füssen, ein grosser Mond. */
+  rim = false;
   readonly state: SkyState = {
     daylight: 1,
     skyColor: DAY_LOW.clone(),
@@ -153,10 +159,10 @@ export class Sky {
     this.starMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { uAlpha: { value: 0 }, uSize: { value: 2 } },
+      uniforms: { uAlpha: { value: 0 }, uSize: { value: 2 }, uRim: { value: 0 } },
       // Am Horizont verblassen die Sterne, darunter gibt es keine
-      vertexShader: `varying float vA; uniform float uSize; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vec3 d = normalize(w.xyz - cameraPosition);
-        float big = step(0.86, fract(position.x * 0.37 + position.z * 0.71)); vA = smoothstep(0.0, 0.2, d.y) * (0.45 + 0.55 * fract(position.y * 0.913));
+      vertexShader: `varying float vA; uniform float uSize; uniform float uRim; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vec3 d = normalize(w.xyz - cameraPosition);
+        float big = step(0.86, fract(position.x * 0.37 + position.z * 0.71)); vA = max(uRim, smoothstep(0.0, 0.2, d.y)) * (0.45 + 0.55 * fract(position.y * 0.913));
         gl_PointSize = uSize * (1.0 + big * 0.7); gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `varying float vA; uniform float uAlpha; void main(){ gl_FragColor = vec4(0.92, 0.95, 1.0, vA * uAlpha); }`,
     });
@@ -188,6 +194,12 @@ export class Sky {
    * 0.5 = Sonnenuntergang, 0.75 = Mitternacht.
    */
   update(dayFraction: number, camera: THREE.Camera, totalSeconds: number, day = 0): void {
+    this.starMat.uniforms.uRim.value = this.rim ? 1 : 0;
+    this.moon.scale.setScalar(this.rim ? 150 : 60);
+    if (this.rim) {
+      this.updateRim(camera, totalSeconds);
+      return;
+    }
     const angle = dayFraction * Math.PI * 2;
     const sunY = Math.sin(angle);
     const wet = this.rain;
@@ -241,6 +253,32 @@ export class Sky {
     this.clouds.children.forEach((m, i) => m.position.set(ox + (i & 1) * size, CLOUD_Y, oz + (i >> 1) * size));
     const cloudBright = (0.2 + 0.8 * dayAmount) * (1 - wet * 0.42);
     (this.cloudMat.uniforms.uColor.value as THREE.Color).setRGB(cloudBright * (0.78 + 0.22 * dayAmount), cloudBright * (0.88 + 0.12 * dayAmount), cloudBright * (1.25 - 0.22 * dayAmount)).lerp(DUSK_LOW, dusk * 0.35 * (1 - wet));
+  }
+
+  private updateRim(camera: THREE.Camera, seconds: number): void {
+    const u = this.u;
+    this.flash = 0;
+    this.state.daylight = 0.62;
+    u.uSkyTop.value.copy(RIM_TOP);
+    u.uSkyLow.value.copy(RIM_LOW);
+    // Schimmer am Horizont, der langsam um die Welt wandert
+    u.uSkyGlow.value.copy(RIM_GLOW);
+    u.uSkyGlowAmount.value = 0.55 + Math.sin(seconds * 0.11) * 0.15;
+    u.uSkyGlowDir.value.set(Math.cos(seconds * 0.01), 0, Math.sin(seconds * 0.01));
+    this.sun.visible = this.clouds.visible = false;
+    this.moon.visible = this.stars.visible = true;
+    this.state.fogColor.copy(RIM_LOW);
+    this.state.skyColor.copy(RIM_LOW);
+    this.state.tint.copy(RIM_TINT);
+    const cam = camera.position;
+    this.dome.position.copy(cam);
+    this.moon.position.set(cam.x - 210, cam.y + 130, cam.z - 285);
+    this.moon.lookAt(cam);
+    this.moonMat.uniforms.uPhase.value = 0.5;
+    this.moonMat.uniforms.uAlpha.value = 1;
+    this.stars.position.copy(cam);
+    this.stars.rotation.z = seconds * 0.002;
+    this.starMat.uniforms.uAlpha.value = 1;
   }
 
   dispose(): void {

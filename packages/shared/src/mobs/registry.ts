@@ -13,6 +13,7 @@ import {
   LEATHER,
   LUMIT,
   MOSS_CLUMP,
+  MOTH_DUST,
   PUMPKIN_SEEDS,
   RAW_GRUNZEL,
   RAW_HORNRIND,
@@ -20,12 +21,13 @@ import {
   RAW_SILBERLING,
   RAW_WOLLBOCK,
   SPORE_POWDER,
+  STAR_SHARD,
   THORN,
   THREAD,
   WHEAT_ITEM,
   WHEAT_SEEDS,
 } from '../registry/items';
-import { CLAY, GLIMM_DUST, WOOL } from '../registry/blocks';
+import { CLAY, GLIMM_DUST, LIGHT_HEART, WOOL } from '../registry/blocks';
 import type { ItemStack } from '../sim/inventory';
 
 export enum MobType {
@@ -46,9 +48,11 @@ export enum MobType {
   Sandlaeufer = 14,
   Schlickling = 15,
   Glutfalter = 16,
+  Fahlfalter = 17,
+  Fahlmotte = 18,
 }
 
-export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter';
+export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter' | 'fahlfalter' | 'motte';
 
 export interface MobDef {
   type: MobType;
@@ -412,6 +416,46 @@ export const MOBS: readonly MobDef[] = [
     sunWeak: false,
     pitch: 2.4,
     loot: (r) => stack(GLIMM_DUST[0], r() < 0.5 ? 1 : 0),
+  },
+  {
+    // Brut der Fahlmotte: stösst herab, beisst und steigt wieder auf
+    type: MobType.Fahlfalter,
+    key: 'fahlfalter',
+    name: 'Fahlfalter',
+    killer: 'einem Fahlfalter',
+    hostile: true,
+    brain: 'fahlfalter',
+    health: 10,
+    width: 0.8,
+    height: 0.6,
+    speed: 0.036,
+    attack: 3,
+    heavy: 0,
+    xp: [5, 5],
+    food: [],
+    sunWeak: false,
+    pitch: 1.8,
+    loot: (r) => [...stack(MOTH_DUST, n(r, 0, 2)), ...(r() < 0.12 ? stack(STAR_SHARD, 1) : [])],
+  },
+  {
+    // Endgegner am Sternenrand (Verhalten in sim/rim.ts)
+    type: MobType.Fahlmotte,
+    key: 'fahlmotte',
+    name: 'Fahlmotte',
+    killer: 'der Fahlmotte',
+    hostile: true,
+    brain: 'motte',
+    health: 240,
+    width: 2.6,
+    height: 1.7,
+    speed: 0.055,
+    attack: 8,
+    heavy: 1,
+    xp: [160, 160],
+    food: [],
+    sunWeak: false,
+    pitch: 0.4,
+    loot: (r) => [{ id: LIGHT_HEART, count: 1 }, ...stack(STAR_SHARD, n(r, 6, 10)), ...stack(MOTH_DUST, n(r, 8, 14))],
   },
 ];
 

@@ -42,6 +42,8 @@ export interface MoveInput {
   haste?: number;
   leap?: number;
   glide?: boolean;
+  /** Anteil der normalen Schwerkraft (Sternenrand: weniger). */
+  gravity?: number;
 }
 
 export interface PhysicsEvents {
@@ -180,7 +182,7 @@ export class PlayerBody {
       }
       this.move(world, this.vx, this.vy, this.vz, this.sneaking && wasGround);
       if (this.onLadder && (this.horizontalCollision || input.jump)) this.vy = 0.2;
-      this.vy = (this.vy - GRAVITY) * AIR_DRAG;
+      this.vy = (this.vy - GRAVITY * (input.gravity ?? 1)) * AIR_DRAG;
       if (input.glide && this.vy < -0.12) {
         this.vy = -0.12;
         this.fallDistance = 0;

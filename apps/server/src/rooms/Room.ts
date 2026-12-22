@@ -126,6 +126,7 @@ export class Room {
     });
     this.sim.spawn = { ...opts.spawn };
     this.sim.loadItems(opts.items);
+    this.itemList = this.sim.itemSnapshots();
     this.sim.mobs.load(opts.mobs);
     this.sim.onEvent((ev, to) => {
       if (to !== null) {
@@ -146,7 +147,9 @@ export class Room {
 
   /** Zuletzt gemeldete Items (werden gebündelt und nur in der Nähe verschickt). */
   private latestItems: ItemEntitySnapshot[] | null = null;
-  private readonly hadItems = new Set<number>();
+  private itemList: ItemEntitySnapshot[] = [];
+  /** Zuletzt an jeden Spieler geschickte Items (IDs), damit auch Ruhendes auftaucht, wenn jemand näher kommt. */
+  private readonly sentItems = new Map<number, string>();
 
   private near(id: number, x: number, z: number, range: number): boolean {
     const p = this.sim.getPlayer(id);
@@ -154,14 +157,16 @@ export class Room {
   }
 
   private sendItems(): void {
-    const list = this.latestItems;
-    if (!list) return;
+    const changed = this.latestItems !== null;
+    if (this.latestItems) this.itemList = this.latestItems;
     this.latestItems = null;
+    if (!changed && this.ticks % 10 !== 0) return;
     for (const m of this.members.values()) {
-      const near = list.filter((i) => this.near(m.id, i.x, i.z, ITEM_RANGE));
-      if (near.length === 0 && !this.hadItems.has(m.id)) continue;
-      if (near.length) this.hadItems.add(m.id);
-      else this.hadItems.delete(m.id);
+      const near = this.itemList.filter((i) => this.near(m.id, i.x, i.z, ITEM_RANGE));
+      const key = near.map((i) => i.id).join();
+      const last = this.sentItems.get(m.id) ?? '';
+      if (key === last && (!changed || !near.length)) continue;
+      this.sentItems.set(m.id, key);
       m.conn.send({ t: 'items', list: near });
     }
   }
@@ -236,6 +241,7 @@ export class Room {
     if (m.host) this.syncToHost(m);
     this.sim.removePlayer(id);
     this.members.delete(id);
+    this.sentItems.delete(id);
     this.broadcast({ t: 'chat', from: '', text: `${m.name} hat den Raum verlassen.`, system: true });
     if (m.host && graceful) {
       // Der Host schliesst den Raum: die Welt gehört ihm

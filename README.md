@@ -6,7 +6,12 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 > Arbeitstitel. Alle Namen, Texturen, Sounds und der Code sind eigenständig
 > (siehe [docs/LEGAL.md](docs/LEGAL.md) und [docs/NAMING.md](docs/NAMING.md)).
 
-## Stand: Version 0.3
+## Stand: Version 0.4
+
+**Neu in 0.4: der Sternenrand**
+- Schwebende Inseln unter ewigem Sternenhimmel, geringe Schwerkraft, Sternglas, Leuchtfarne, Silberbäume und Schreine mit Schätzen
+- Hin kommt man durch eine Sternenlinse: in klarer Nacht mit Lumit wecken (Sternwarte in neuen Welten, sonst selbst herstellen)
+- Endgegner *Fahlmotte*: Sie frisst Licht und ist nur verwundbar, solange mindestens vier Sternlaternen brennen. Lohn: das *Lichtherz*, das Gegner fernhält
 
 **Neu in 0.3**
 - *Glimmwerk*: Leitungen, Hebel, Taster, Druckplatten, Lampen, Stösser, Werfer, Trichter, Klangstein, Sonnenauge, Merker, Eisentüren und Falltüren

@@ -6,13 +6,13 @@
   "category": "adventure",
   "engine": "Three.js",
   "version": "__VERSION__",
-  "update_title": "Blueprints: build it, share it",
+  "update_title": "The Star Rim",
   "notes": [
-    "Save buildings as blueprints (B), rotate and rebuild them anywhere",
-    "Share blueprints on Toki and use what others have built",
-    "Row a boat for two, go fishing, use the world map (M)",
-    "Glimmwerk: wires, lamps, pistons; shield, off hand (F) and elixirs",
-    "Tame a moss fox and look for observatories in new worlds"
+    "Wake a star lens and travel to floating islands under endless night",
+    "Face the Pale Moth: only light makes it vulnerable",
+    "Low gravity, glowing ferns, star glass and silver trees",
+    "Blueprints (B): save, rotate and share your buildings",
+    "Boats, fishing, wiring, elixirs, tameable moss foxes"
   ],
   "cover_image": "bilder/titelbild.png",
   "screenshots": [
@@ -266,6 +266,14 @@
       "description": "Pull something out of the water with a fishing rod.",
       "description_de": "Zieh mit der Angel etwas aus dem Wasser.",
       "icon": "🎣"
+    },
+    {
+      "id": "fahlmotte",
+      "name": "Lightbringer",
+      "name_de": "Lichtbringer",
+      "description": "Defeat the Pale Moth at the Star Rim.",
+      "description_de": "Besiege die Fahlmotte am Sternenrand.",
+      "icon": "🦋"
     },
     {
       "id": "lumitruestung",

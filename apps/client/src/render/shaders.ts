@@ -70,7 +70,8 @@ void main() {
     world.z += w * 0.6;
   }
   vRel = world.xyz - cameraPosition;
-  gl_Position = projectionMatrix * viewMatrix * world;
+  // Über modelViewMatrix gerechnet, damit weit draussen (Sternenrand) nichts zittert
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p + (world.xyz - (modelMatrix * vec4(p, 1.0)).xyz), 1.0);
 }
 `;
 

@@ -103,11 +103,19 @@ Schiffswrack (zerbrochener Lastkahn), Waldhütte (Blockhütte eines Kräuterkund
 (versandete Brunnenmauer mit Kammer darunter), Sternwarte (Turm mit blauer Glaskuppel). Alle Grundrisse
 sind eigene Entwürfe in `packages/shared/src/gen/landmarks.ts`.
 
-## Geplant
+## Im Spiel (Version 0.4)
 
-| Rolle | Name |
+| ID / Name | Entwurf |
 |---|---|
-| weitere Dimension | Sternenrand |
+| Sternenrand | schwebende Inseln weit draussen in derselben Welt (ab x = 48 000), ewige Nacht, geringe Schwerkraft |
+| `fahlmotte` / Fahlmotte | Riesenmotte mit Augenflecken, die Licht frisst; nur geblendet verwundbar (Sternlaternen) |
+| `fahlfalter` / Fahlfalter | Brut der Fahlmotte, stösst im Sturzflug herab |
+| Sternlaterne, Kokon | Altar: Sternsplitter weckt die Motte, Laternen von Hand oder mit Glimmwerk-Signal entzünden |
+| Lichtherz | Beute der Fahlmotte: Gegner erscheinen im Umkreis von 48 Blöcken nicht und zerfallen dort |
+| Sternglas, Sternsplitter, Sternmoos, Randstein, Randziegel, Leuchtfarn, Silberholz, Fahlstaub | Blöcke und Materialien |
+
+Das Konzept ist eigenständig: Es gibt kein Portal aus Rahmenblöcken, keinen Drachen und keine Kristalle auf Türmen;
+der Kampf dreht sich um Licht, das die Spieler entzünden und die Motte wieder frisst.
 
 Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –
 keine Gegenstücke, die nur umbenannt sind.

@@ -345,6 +345,8 @@ for (const [key, name, effect, seconds] of ELIXIR_LIST) {
 }
 
 export const BLUEPRINT = item('bauplan', 'Bauplan', 'tool', 'bauplan', { plan: true, maxStack: 1 });
+export const STAR_SHARD = mat('sternsplitter', 'Sternsplitter');
+export const MOTH_DUST = mat('fahlstaub', 'Fahlstaub');
 
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [

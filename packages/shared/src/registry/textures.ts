@@ -326,6 +326,24 @@ export const TEXTURE_NAMES = [
   'linse_glas_wach',
   'falterglas',
   'bauplan',
+  // Sternenrand
+  'randstein',
+  'sternmoos',
+  'sternmoos_seite',
+  'sternglas',
+  'leuchtfarn',
+  'sternlaterne',
+  'sternlaterne_an',
+  'randziegel',
+  'kokon',
+  'kokon_leer',
+  'lichtherz',
+  'silberlaub',
+  'silberstamm',
+  'silberstamm_oben',
+  'silberbretter',
+  'sternsplitter',
+  'fahlstaub',
 ] as const;
 
 export type TextureName = (typeof TEXTURE_NAMES)[number];

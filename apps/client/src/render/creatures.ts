@@ -334,6 +334,36 @@ MODELS[MobType.Glutfalter] = [
   ]),
 ];
 
+/** Fahlfalter: Schädelzeichnung auf dem Rücken, gefiederte Fühler, lange Hinterflügel. */
+const pale = (d: 1 | -1, slow: number, lag: number) => (p: Pose): V3 => [0, d * -0.12, d * (0.2 + Math.sin(p.time * slow - lag) * (p.grazing ? 0.25 : 0.75))];
+MODELS[MobType.Fahlfalter] = [
+  { size: [3, 2.6, 7], pivot: [0, 5, 0.5], at: [0, 0, 0], side: s('motte_pelz') },
+  { size: [2.8, 2.6, 2.6], pivot: [0, 5.4, -3.6], at: [0, 0, 0], side: s('motte_pelz'), front: s('motte_gesicht_klein') },
+  ...([1, -1] as const).flatMap((d): Limb[] => [
+    { size: [8, 0.5, 6], pivot: [1.2 * d, 6, -1], at: [4 * d, 0, 0], side: s('motte_fluegel'), rot: pale(d, 15, 0) },
+    { size: [5.6, 0.5, 6], pivot: [1.2 * d, 5.7, 2], at: [2.8 * d, 0, 1.6], side: s('motte_fluegel_hinten'), rot: pale(d, 15, 0.6) },
+    { size: [0.5, 0.5, 3.4], pivot: [0.8 * d, 6.8, -4.6], at: [0, 0, -1.6], side: s('motte_fuehler'), rot: () => [0.55, -0.45 * d, 0] },
+  ]),
+];
+
+/** Fahlmotte: gewaltiger Pelzkörper, vier zerschlissene Flügel mit Augenflecken, Mantel aus Staubschuppen. */
+MODELS[MobType.Fahlmotte] = [
+  { size: [13, 12, 18], pivot: [0, 13, 0], at: [0, 0, 0], side: s('motte_pelz'), rot: (p) => [p.grazing ? -0.2 : Math.sin(p.time * 1.4) * 0.05, 0, 0] },
+  { size: [16, 7, 10], pivot: [0, 17, -5], at: [0, 0, 0], side: s('motte_kragen'), rot: (p) => [0.12 + Math.sin(p.time * 1.4) * 0.04, 0, 0] },
+  { size: [9, 9, 12], pivot: [0, 12, 9], at: [0, 0, 6], side: s('motte_pelz'), rot: (p) => [-0.25 + Math.sin(p.time * 1.4 + 1) * 0.08, 0, 0] },
+  { size: [6, 6, 7], pivot: [0, 10.4, 20], at: [0, 0, 3], side: s('motte_pelz'), rot: (p) => [-0.4 + Math.sin(p.time * 1.4 + 1.6) * 0.1, 0, 0] },
+  head([0, 14, -9], [0, 0, -4], [10, 9, 8], 'motte_pelz', 'motte_gesicht'),
+  head([0, 14, -9], [0, -5, -7], [2, 2, 5], 'motte_fuehler', undefined, { rot: (p) => [p.headPitch - 0.6 + p.attack * 0.4, p.headYaw, 0] }),
+  ...([1, -1] as const).flatMap((d): Limb[] => [
+    { size: [34, 1.2, 22], pivot: [6 * d, 18, -3], at: [17 * d, 0, 0], side: s('motte_auge'), rot: pale(d, 5.2, 0) },
+    { size: [22, 1, 22], pivot: [6 * d, 16.5, 6], at: [11 * d, 0, 6], side: s('motte_fluegel_hinten'), rot: pale(d, 5.2, 0.7) },
+    // Gefiederte Fühler aus zwei Gliedern
+    head([0, 14, -9], [3 * d, 7, -5], [1.2, 6, 1.2], 'motte_fuehler', undefined, { rot: (p) => [p.headPitch + 0.35, p.headYaw, -0.35 * d] }),
+    head([0, 14, -9], [4 * d, 9, -8], [4, 1.2, 1.2], 'motte_fuehler', undefined, { rot: (p) => [p.headPitch + 0.35, p.headYaw, -0.35 * d] }),
+    ...[-6, 0, 5].map((z, i): Limb => ({ size: [1.6, 8, 1.6], pivot: [5 * d, 9, z], at: [0, -3.6, 0], side: s('motte_fuehler'), rot: (p) => [0.3 - i * 0.25 + Math.sin(p.time * 3 + i) * 0.12, 0, 0.45 * d] })),
+  ]),
+];
+
 const armorShow = (slot: number) => (p: Pose): boolean => (p.armor?.[slot] ?? -1) >= 0;
 const armorTint = (slot: number) => (p: Pose): number => Math.max(0, p.armor?.[slot] ?? 0xffffff);
 const WANDERER_HEAD: V3 = [0, 23, 0];

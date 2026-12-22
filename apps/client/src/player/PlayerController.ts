@@ -14,6 +14,8 @@ import {
   collisionBoxes,
   COMPOST,
   Effect,
+  inRim,
+  RIM_GRAVITY,
   FARMLAND,
   getBlock,
   getItem,
@@ -135,6 +137,7 @@ export class PlayerController {
       haste: this.effect(Effect.Eile),
       leap: this.effect(Effect.Sprung),
       glide: this.effect(Effect.Federleicht) > 0 && !inp.isDown('sneak'),
+      gravity: inRim(this.body.x) ? RIM_GRAVITY : 1,
     };
     this.body.canFly = this.creative;
     if (!this.creative) this.body.flying = false;

@@ -69,6 +69,8 @@ export interface PlayerPersist {
   score?: number;
   bornAt?: number;
   cheated?: boolean;
+  /** Hierhin führt die Linse vom Sternenrand zurück. */
+  rimReturn?: { x: number; y: number; z: number };
 }
 
 export interface OpenWindow {
@@ -136,6 +138,7 @@ export class PlayerState {
   slow = 0;
   /** Kreatur, mit der zuletzt gekämpft wurde (für Begleiter). */
   foe = 0;
+  rimReturn: { x: number; y: number; z: number } | null = null;
   regen = 0;
   /** Aktive Elixiere: Wirkung → Stufe und Restzeit (Ticks). */
   readonly effects = new Map<Effect, { level: number; ticks: number }>();
@@ -502,6 +505,7 @@ export class PlayerState {
       score: this.score,
       bornAt: this.bornAt,
       cheated: this.cheated || undefined,
+      rimReturn: this.rimReturn ?? undefined,
     };
   }
 
@@ -509,6 +513,8 @@ export class PlayerState {
     this.inventory.main.load(p.main);
     this.inventory.armor.load(p.armor);
     this.inventory.offhand.load([p.offhand ?? null]);
+    const r = p.rimReturn;
+    this.rimReturn = r && [r.x, r.y, r.z].every(Number.isFinite) ? { x: r.x, y: r.y, z: r.z } : null;
     this.effects.clear();
     for (const e of Array.isArray(p.effects) ? p.effects : []) if (Array.isArray(e) && EFFECTS[e[0]] && e[2] > 0) this.addEffect(e[0], Math.max(1, Math.min(2, Math.floor(e[1]) || 1)), Math.min(12000, Math.floor(e[2]) || 0));
     this.selected = Math.max(0, Math.min(8, p.selected ?? 0));
