@@ -160,6 +160,12 @@ describe('Reise durch die Linse', () => {
     expect([p.x, p.z]).toEqual(before);
     expect(p.y).toBeCloseTo(RIM_ARRIVAL.y + 0.1);
     expect([p.health, p.dead]).toEqual([1, false]);
+    // Eine verspätete Meldung der alten Lage zählt nicht als zweiter Sturz
+    p.health = 20;
+    p.y = 30;
+    run(6);
+    expect(p.health).toBe(20);
+    expect(p.y).toBeCloseTo(RIM_ARRIVAL.y + 0.1);
     expect(events.some((e) => e.t === 'teleport')).toBe(true);
     s.time = 18000;
     s.placing = true;

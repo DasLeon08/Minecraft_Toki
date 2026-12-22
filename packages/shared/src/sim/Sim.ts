@@ -675,6 +675,7 @@ export class Sim {
   /** Blick durch die Sternenlinse: nachts bei klarem Himmel weisen die Sterne den Weg zu Bauwerken. */
   lookThroughLens(p: PlayerState, x: number, y: number, z: number): void {
     this.sound('click', x + 0.5, y + 0.8, z + 0.5, undefined, 1.4);
+    if (inRim(x)) return this.notice(p, 'Näher als hier kommst du den Sternen nicht.');
     if (!this.isNight()) return this.notice(p, 'Durch die Linse siehst du nur Himmelblau. Komm in der Nacht wieder.');
     if (this.weather !== 0) return this.notice(p, 'Wolken verdecken die Sterne.');
     this.particles('rune', x + 0.5, y + 1.1, z + 0.5, 14);

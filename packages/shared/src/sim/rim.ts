@@ -28,6 +28,8 @@ export class Rim {
   readonly hearts = new Set<number>();
   /** Letzter sicherer Stand je Spieler: dorthin trägt der Sternenwind Gestürzte zurück. */
   private readonly safe = new Map<number, { x: number; y: number; z: number }>();
+  /** Letzter Sturz je Spieler: Bis der Client die neue Lage meldet, zählt derselbe Sturz nicht doppelt. */
+  private readonly fell = new Map<number, number>();
   private readonly shown = new Set<number>();
   private hint = -1000;
 
@@ -94,16 +96,18 @@ export class Rim {
       }
       if (p.onGround && p.y > FALL_Y) this.safe.set(p.id, { x: p.x, y: p.y, z: p.z });
       if (p.y >= FALL_Y) continue;
+      const again = sim.tickCount - (this.fell.get(p.id) ?? -99) < 30;
+      this.fell.set(p.id, sim.tickCount);
       // Sturz ins Leere: der Sternenwind trägt zurück, das kostet Kraft, aber nie das Leben
       const s = this.safe.get(p.id) ?? RIM_ARRIVAL;
       [p.x, p.y, p.z] = [s.x, s.y + 0.1, s.z];
-      if (p.mode !== 'creative' && p.health > 1) {
+      if (p.mode !== 'creative' && p.health > 1 && !again) {
         p.health = Math.max(1, p.health - 5);
         sim.sound('hurt', p.x, p.y + 1, p.z);
         sim.emit({ t: 'hurt', yaw: p.yaw }, p.id);
       }
       p.dirty = true;
-      sim.notice(p, 'Der Sternenwind trägt dich zurück.');
+      if (!again) sim.notice(p, 'Der Sternenwind trägt dich zurück.');
       sim.emit({ t: 'teleport', x: p.x, y: p.y, z: p.z }, p.id);
     }
     this.report();

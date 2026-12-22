@@ -14,6 +14,7 @@ echten Spiel (`tools/promo/capture.mjs`).
 | Screenshot 3 | `screenshot-3-nacht.jpg` | 1600×900 |
 | Screenshot 4 | `screenshot-4-werkstatt.jpg` (Werktisch mit Rezeptbuch) | 1600×900 |
 | Screenshot 5 | `screenshot-5-mehrspieler.jpg` (zwei Spieler mit Chat) | 1600×900 |
+| Screenshot 6 | `screenshot-6-sternenrand.jpg` (Fahlmotte über dem Altar) | 1600×900 |
 
 Alle Dateien sind kleiner als 2 MB.
 

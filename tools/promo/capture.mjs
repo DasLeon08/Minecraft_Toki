@@ -205,6 +205,52 @@ const SCENES = {
     return file;
   },
 
+  /** Sternenrand: geblendete Fahlmotte über dem Altar, alle Sternlaternen brennen. */
+  async sternenrand(browser) {
+    const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+    await openWorld(page, { seed: 'Blockcraft' });
+    await page.evaluate(() => {
+      const bc = window.__bc;
+      bc.mobSpawning(false);
+      bc.sim().rim.travel(bc.sim().players.get(1));
+    });
+    await page.waitForFunction(() => window.__bc.screen === 'loading');
+    await page.waitForFunction(() => window.__bc.ready, null, { timeout: 120_000 });
+    await page.evaluate(() => window.__bc.simulateLock());
+    await page.keyboard.press('F1');
+    // Mitte der Hauptinsel (siehe packages/shared/src/gen/rim.ts)
+    const [cx, cy, cz] = [56008, 100, 8];
+    await page.evaluate(([cx, cy, cz]) => {
+      const bc = window.__bc;
+      bc.teleport(cx + 6.5, cy + 1.6, cz + 12.5, true);
+      bc.look(0.5, 0.13);
+    }, [cx, cy, cz]);
+    await settle(page);
+    await page.evaluate(([cx, cy, cz]) => {
+      const bc = window.__bc;
+      const sim = bc.sim();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        sim.rim.useLantern(cx + Math.round(Math.cos(a) * 15), cy + 3, cz + Math.round(Math.sin(a) * 15), 0);
+      }
+      bc.setBlock(cx, cy + 1, cz, 190);
+      const m = sim.mobs.add(18, cx + 0.5, cy + 3.4, cz + 3.5, { home: [cx, cy + 1, cz] });
+      // Für das Bild an Ort und Stelle halten
+      sim.rim.thinkMoth = (k) => {
+        [k.x, k.y, k.z, k.yaw, k.grazing, k.mode] = [cx + 0.5, cy + 3.4, cz + 3.5, 3.35, 0, 3];
+        k.vx = k.vy = k.vz = k.moveSpeed = 0;
+      };
+      for (const [x, y, z] of [[5, 6, 5], [-7, 8, -3], [2, 9, -8]]) {
+        sim.mobs.add(17, cx + x, cy + y, cz + z);
+      }
+      return m.id;
+    }, [cx, cy, cz]);
+    await page.waitForTimeout(900);
+    const file = await shot(page, 'screenshot-6-sternenrand.jpg', HIDE_ALL);
+    await page.close();
+    return file;
+  },
+
   /** Mehrspieler: zwei Browser im selben Raum, der Gast baut, beide chatten. */
   async mehrspieler(browser) {
     const open = async () => {

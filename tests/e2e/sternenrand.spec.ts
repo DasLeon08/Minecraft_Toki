@@ -40,19 +40,10 @@ test('Durch die Sternenlinse zum Sternenrand und zurück, auch über das Speiche
   await page.screenshot({ path: 'test-results/sternenrand.png' });
 
   // Weniger Schwerkraft: ein Sprung trägt über zwei Blöcke hoch
+  const ground = (await page.evaluate(() => (window as any).__bc.player())).y;
   await page.keyboard.down('Space');
-  const high = await page.evaluate(async () => {
-    const b = (window as any).__bc;
-    const y0 = b.player().y;
-    let top = 0;
-    for (let i = 0; i < 60; i++) {
-      await b.frames(1);
-      top = Math.max(top, b.player().y - y0);
-    }
-    return top;
-  });
+  await page.waitForFunction((y) => (window as any).__bc.player().y > y + 2, ground);
   await page.keyboard.up('Space');
-  expect(high).toBeGreaterThan(2);
 
   // Speichern, verlassen, weiterspielen: wir sind immer noch dort
   await page.waitForFunction(() => (window as any).__bc.player().onGround);

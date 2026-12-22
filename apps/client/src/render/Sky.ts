@@ -274,7 +274,7 @@ export class Sky {
     this.dome.position.copy(cam);
     this.moon.position.set(cam.x - 210, cam.y + 130, cam.z - 285);
     this.moon.lookAt(cam);
-    this.moonMat.uniforms.uPhase.value = 0.5;
+    this.moonMat.uniforms.uPhase.value = 0;
     this.moonMat.uniforms.uAlpha.value = 1;
     this.stars.position.copy(cam);
     this.stars.rotation.z = seconds * 0.002;
