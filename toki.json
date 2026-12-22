@@ -5,7 +5,7 @@
   "controls": "WASD move, Space jump, Shift sneak, R sprint, left click mine or attack, right click place or use (hold: eat, bow, shield), E inventory, F swap hands, 1-9 hotbar, M map, B blueprints, G goals, V camera, T chat, Esc pause",
   "category": "adventure",
   "engine": "Three.js",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "update_title": "The Star Rim",
   "notes": [
     "Wake a star lens and travel to floating islands under endless night",
