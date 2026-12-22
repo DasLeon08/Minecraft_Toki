@@ -51,6 +51,8 @@ const GAME_MESSAGES = new Set([
   'recipe',
   'windowCollect',
   'setRules',
+  'useRod',
+  'dismount',
 ]);
 
 const MAX_UPLOAD_CHUNKS = 5000;

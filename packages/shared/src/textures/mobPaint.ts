@@ -149,6 +149,21 @@ const PAINTERS: Record<string, Painter> = {
   stoff: (c) => c.fill((x, y) => (y === 0 || y === 15 ? 0xb8b8b8 : x % 6 === 3 ? 0xdcdcdc : (x + y) % 8 === 0 ? 0xffffff : 0xeeeeee)),
   hose: cloth(0x2f3a55, 0x222a40),
   stiefel: plain(0x4f351f),
+  schwimmer_rot: plain(0xd8452e),
+  schwimmer_weiss: plain(0xf4f0e6),
+  // Kahn
+  kahn_aussen: (c) => c.fill((x, y) => (y % 3 === 2 ? 0x5a3a1e : (x + (y > 2 ? 7 : 0)) % 13 === 0 ? 0x6e4a28 : y % 3 === 0 ? 0xb5834c : 0x9b6e3f)),
+  kahn_innen: (c) => c.fill((x, y) => (x % 4 === 3 ? 0x6e4a28 : (y * 3 + x) % 17 === 0 ? 0x8a6034 : 0xa87846)),
+  ruder: (c) => c.fill((x, y) => ((x + y) % 7 === 0 ? 0xb5834c : 0xcc9d68)),
+  // Silberling: Gesicht seitlich, Schuppen im Zickzack
+  silberling: (c) => c.fill((x, y) => (y >= 3 ? 0xf2f6fa : (x + y) % 3 === 0 ? 0x8ea6c4 : y === 0 ? 0x5a769c : 0xbccfe2)),
+  silberling_kopf: face((c) => c.fill((_x, y) => (y >= 3 ? 0xf2f6fa : y === 0 ? 0x5a769c : 0xa4bad4)), ['....', '.wk.', '.kk.', '....'], { w: 0xffffff, k: 0x141822 }),
+  silberling_flosse: (c) => c.fill((x, y) => ((x + y) % 2 ? 0x6f8cb4 : 0x5a769c)),
+  // Glimmqualle: bernsteinfarbener Schirm mit hellem Kern
+  qualle: (c, rng) => patches(c, rng, [0xd88a2c, 0xf0a63a, 0xffc45c], 4, 0.5),
+  qualle_rand: (c) => c.fill((x) => (x % 3 === 1 ? 0xfff0b0 : 0xc87420)),
+  qualle_kern: plain(0xfff2b8),
+  qualle_arm: (c) => c.fill((_x, y) => (y % 4 === 0 ? 0xfff0b0 : y % 4 === 2 ? 0xb8641c : 0xe0902e)),
   metall: (c) => c.fill((x, y) => (y % 8 === 0 ? 0xffffff : y % 8 === 7 ? 0xa8a8a8 : (x + y) % 9 === 0 ? 0xf4f4f4 : 0xd8d8d8)),
 };
 

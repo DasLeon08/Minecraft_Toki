@@ -34,7 +34,16 @@ export class MobRenderer {
   private readonly rot = new THREE.Matrix4();
   private readonly light: [number, number, number] = [1, 1, 1];
 
+  /** Selbst gesteuerter Kahn: Lage kommt direkt aus der eigenen Physik statt vom letzten Stand der Simulation. */
+  pinned: { id: number; x: number; y: number; z: number; yaw: number } | null = null;
+
   constructor(private readonly batch: BoxBatch) {}
+
+  /** Gerade gezeigte Lage einer Kreatur (Mitspieler im Kahn, Angelschnur). */
+  where(id: number): { x: number; y: number; z: number; yaw: number; walk: number; swing: number; both: boolean } | null {
+    const v = this.views.get(id);
+    return v ? { x: v.x, y: v.y, z: v.z, yaw: v.yaw, walk: v.walk, swing: v.swing, both: v.next[9] === 3 } : null;
+  }
 
   get count(): number {
     return this.views.size;
@@ -77,6 +86,8 @@ export class MobRenderer {
       v.y = v.prev[3] + (v.next[3] - v.prev[3]) * k;
       v.z = v.prev[4] + (v.next[4] - v.prev[4]) * k;
       v.yaw = v.prev[5] + wrapAngle(v.next[5] - v.prev[5]) * k;
+      const pin = this.pinned;
+      if (pin && pin.id === v.next[0]) [v.x, v.y, v.z, v.yaw] = [pin.x, pin.y, pin.z, pin.yaw];
       const flags = v.next[8];
       const scale = flags & MobFlag.Baby ? 0.55 : 1;
       const speed = Math.hypot(v.x - px, v.z - pz) / Math.max(1e-3, dt);
@@ -107,6 +118,9 @@ export class MobRenderer {
       this.base.multiply(this.rot.makeScale(scale, scale, scale));
       this.base.setPosition(v.x, v.y + (v.dying > 0 ? def.width * 0.3 * v.dying : 0), v.z);
       entityLight(world, v.x, v.y + def.height * 0.6 * scale, v.z, env, this.light);
+      // Quallen leuchten selbst, silberne Schuppen fangen auch in der Tiefe noch Licht
+      const own = v.next[1] === MobType.Glimmqualle ? 0.95 : v.next[1] === MobType.Silberling ? 0.45 : 0;
+      if (own) for (let i = 0; i < 3; i++) this.light[i] = Math.max(this.light[i], own);
       if (flags & MobFlag.Fire) {
         this.light[0] = Math.max(this.light[0], 1);
         this.light[1] = Math.max(this.light[1], 0.6);
@@ -117,10 +131,10 @@ export class MobRenderer {
   }
 
   /** Nächste Kreatur auf dem Strahl (für das Fadenkreuz). */
-  pick(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): { id: number; type: number; distance: number; x: number; y: number; z: number } | null {
+  pick(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, skip = 0): { id: number; type: number; distance: number; x: number; y: number; z: number } | null {
     let best: { id: number; type: number; distance: number; x: number; y: number; z: number } | null = null;
     for (const v of this.views.values()) {
-      if (v.next[8] & MobFlag.Dying) continue;
+      if (v.next[8] & MobFlag.Dying || v.next[0] === skip) continue;
       const def = MOBS[v.next[1]];
       const s = v.next[8] & MobFlag.Baby ? 0.55 : 1;
       const w = (def.width * s) / 2 + 0.08;

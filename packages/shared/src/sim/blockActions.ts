@@ -244,6 +244,10 @@ export class BlockActions {
       if (fertilize(sim, x, y, z)) p.consumeHeld();
       return;
     }
+    if (def.boat) {
+      if (!p.vehicle) sim.vehicles.place(p, hit);
+      return;
+    }
     if (def.bucket) this.useBucket(p, hit, def.bucket);
   }
 

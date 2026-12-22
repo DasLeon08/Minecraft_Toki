@@ -20,6 +20,7 @@ export * from './mesh/mesher';
 export * from './physics/aabb';
 export * from './physics/move';
 export * from './physics/player';
+export * from './physics/boat';
 export * from './storage/columnCodec';
 export * from './storage/columnDiff';
 export * from './storage/worldPack';

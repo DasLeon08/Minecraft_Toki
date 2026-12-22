@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import type { PlayerSnapshot, WindowSnapshot, WorldRules } from '@blockcraft/shared';
+import type { Waypoint } from '../map/WorldMap';
 
 export type Screen =
   | 'boot'
@@ -14,6 +15,7 @@ export type Screen =
   | 'inventory'
   | 'dead'
   | 'goals'
+  | 'map'
   | 'multiplayer'
   | 'chat'
   | 'error';
@@ -108,5 +110,7 @@ export const worldRules = signal<WorldRules | null>(null);
 /** Gerade erreichtes Ziel (Einblendung). */
 export const goalToast = signal<string | null>(null);
 export const burning = signal(false);
+/** Wegpunkte der aktuellen Welt (Karte und Kompass). */
+export const mapPoints = signal<Waypoint[]>([]);
 /** Zeitpunkt des letzten Treffers (für den roten Rand). */
 export const hurtAt = signal(0);

@@ -240,6 +240,22 @@
       "icon": "🔧"
     },
     {
+      "id": "kahn",
+      "name": "Cast off",
+      "name_de": "Leinen los",
+      "description": "Climb into a barge.",
+      "description_de": "Steige in einen Kahn.",
+      "icon": "🛶"
+    },
+    {
+      "id": "angeln",
+      "name": "Gone fishing",
+      "name_de": "Petri Heil",
+      "description": "Pull something out of the water with a fishing rod.",
+      "description_de": "Zieh mit der Angel etwas aus dem Wasser.",
+      "icon": "🎣"
+    },
+    {
       "id": "lumitruestung",
       "name": "Master smith",
       "name_de": "Meisterschmied",

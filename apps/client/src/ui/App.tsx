@@ -25,6 +25,7 @@ import {
 } from './controller';
 import { hudIcon } from './icons';
 import { GoalsScreen, GoalToast } from './Goals';
+import { CompassBar, MapScreen } from './MapScreen';
 import { PixelText } from './PixelText';
 import { Hotbar, InventoryScreen } from './Inventory';
 import {
@@ -549,6 +550,7 @@ function Hud() {
         </div>
       )}
       <SleepOverlay />
+      <CompassBar />
       <GoalToast />
       {playing && eatProgress.value > 0 && (
         <div class="eat-bar">
@@ -626,6 +628,7 @@ function PauseMenu() {
             </Button>
           </div>
           <Button onClick={() => (screen.value = 'goals')}>{`Ziele (${playerState.value?.goals.length ?? 0})`}</Button>
+          <Button onClick={() => (screen.value = 'map')}>Karte</Button>
           <Button
             onClick={() => {
               settingsReturn.value = 'paused';
@@ -894,6 +897,7 @@ export function App() {
     s === 'dead' ||
     s === 'chat' ||
     s === 'goals' ||
+    s === 'map' ||
     ((s === 'settings' || s === 'keys') && settingsReturn.value === 'paused');
   return (
     <div class={`app ${inGame ? 'in-game' : ''}`}>
@@ -910,6 +914,7 @@ export function App() {
       {s === 'inventory' && <InventoryScreen />}
       {s === 'dead' && <DeathScreen />}
       {s === 'goals' && <GoalsScreen />}
+      {s === 'map' && <MapScreen />}
       {s === 'keys' && <KeysScreen />}
       {s === 'multiplayer' && <MultiplayerScreen />}
       {s === 'chat' && <ChatInput />}

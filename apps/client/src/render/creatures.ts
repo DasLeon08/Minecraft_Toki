@@ -24,7 +24,20 @@ export interface Pose {
   armor?: readonly number[];
   /** Grundfarbe der Kleidung (Spieler). */
   color?: number;
+  /** Sitzt im Kahn; `rowing` = Phase des Ruderschlags (nur am Ruderplatz). */
+  sitting?: boolean;
+  rowing?: number;
 }
+
+/** Ruderschlag: beide Arme und beide Ruder im Gleichtakt. */
+const stroke = (p: Pose): number => Math.sin(p.walk * 0.5) * Math.min(1, p.swing * 1.4);
+const oar = (side: 1 | -1): Limb[] => {
+  const rot = (p: Pose): V3 => (p.variant & 1 ? [0, side * (0.1 + stroke(p) * 0.55), side * (-0.42 + Math.cos(p.walk * 0.5) * 0.2 * p.swing)] : [0, side * 1.45, side * -0.05]);
+  return [
+    { size: [19, 1.3, 1.3], pivot: [9.5 * side, 8, -1], at: [6.5 * side, 0, 0], side: s('ruder'), rot },
+    { size: [7, 0.8, 3.6], pivot: [9.5 * side, 8, -1], at: [18 * side, 0, 0], side: s('ruder'), rot },
+  ];
+};
 
 /** Ein Teil mit optionaler Einfärbung und Drehung im Bild. */
 interface Limb extends Part {
@@ -44,7 +57,7 @@ const leg = (x: number, z: number, y: number, size: V3, side: string, phase: 1 |
   at: [0, -size[1] / 2, 0],
   side: s(side),
   front: s(front ?? side),
-  rot: (p) => [Math.sin(p.walk) * 0.75 * p.swing * phase, 0, 0],
+  rot: (p) => (p.sitting ? [1.42, x > 0 ? -0.16 : 0.16, 0] : [Math.sin(p.walk) * 0.75 * p.swing * phase, 0, 0]),
 });
 /** Kopfteile drehen sich gemeinsam um den Halsansatz. */
 const headRot = (p: Pose): V3 => [p.grazing ? -0.9 : p.headPitch, p.headYaw, 0];
@@ -207,12 +220,51 @@ const MODELS: Record<MobType, Limb[]> = {
     leg(2, 0, 4, [3, 4, 4], 'stiefel', 1),
     leg(-2, 0, 4, [3, 4, 4], 'stiefel', -1),
   ],
+  [MobType.Kahn]: [
+    // Der Boden liegt über der Wasserlinie, sonst stünde Wasser im Kahn
+    { size: [16, 4, 24], pivot: [0, 2, 0], at: [0, 0, 0], side: s('kahn_aussen'), top: s('kahn_innen') },
+    { size: [2, 7, 24], pivot: [9, 4.5, 0], at: [0, 0, 0], side: s('kahn_aussen') },
+    { size: [2, 7, 24], pivot: [-9, 4.5, 0], at: [0, 0, 0], side: s('kahn_aussen') },
+    { size: [16, 7, 2], pivot: [0, 4.5, 13], at: [0, 0, 0], side: s('kahn_aussen') },
+    // Spitz zulaufender Bug mit aufragendem Steven
+    { size: [12, 7, 2], pivot: [0, 5, -13], at: [0, 0, 0], side: s('kahn_aussen') },
+    { size: [7, 7, 2], pivot: [0, 5.6, -15], at: [0, 0, 0], side: s('kahn_aussen') },
+    { size: [2, 10, 2], pivot: [0, 7, -16.6], at: [0, 0, 0], side: s('kahn_innen') },
+    // Bänke
+    { size: [16, 1.2, 4], pivot: [0, 5, 3], at: [0, 0, 0], side: s('kahn_innen') },
+    { size: [16, 1.2, 4], pivot: [0, 5, 10.5], at: [0, 0, 0], side: s('kahn_innen') },
+    ...oar(1),
+    ...oar(-1),
+  ],
+  [MobType.Silberling]: [
+    { size: [3, 4.6, 7], pivot: [0, 2.8, 0], at: [0, 0, 0.6], side: s('silberling'), rot: (p) => [p.headPitch, 0, 0] },
+    { size: [2.6, 4, 4], pivot: [0, 2.8, 0], at: [0, 0, -4.6], side: s('silberling_kopf'), front: s('silberling'), rot: (p) => [p.headPitch, 0, 0] },
+    { size: [0.8, 4, 3.6], pivot: [0, 2.8, 0], at: [0, 0.2, 5.6], side: s('silberling_flosse'), rot: (p) => [p.headPitch, Math.sin(p.time * 11) * 0.35, 0] },
+    { size: [0.8, 1.8, 3], pivot: [0, 2.8, 0], at: [0, 3, 0.6], side: s('silberling_flosse'), rot: (p) => [p.headPitch, 0, 0] },
+    { size: [3, 0.6, 1.8], pivot: [1.4, 2, -1], at: [1.2, 0, 0], side: s('silberling_flosse'), rot: (p) => [0, 0, -0.5 + Math.sin(p.time * 9) * 0.3] },
+    { size: [3, 0.6, 1.8], pivot: [-1.4, 2, -1], at: [-1.2, 0, 0], side: s('silberling_flosse'), rot: (p) => [0, 0, 0.5 - Math.sin(p.time * 9) * 0.3] },
+  ],
+  [MobType.Glimmqualle]: [
+    { size: [10, 5, 10], pivot: [0, 9, 0], at: [0, 0, 0], side: s('qualle'), grow: (p) => Math.sin(p.time * 3.2) * 1.3 },
+    { size: [6.5, 2.4, 6.5], pivot: [0, 12.4, 0], at: [0, 0, 0], side: s('qualle'), grow: (p) => Math.sin(p.time * 3.2) },
+    { size: [11, 1.4, 11], pivot: [0, 6.4, 0], at: [0, 0, 0], side: s('qualle_rand'), grow: (p) => Math.sin(p.time * 3.2 - 0.5) * 1.8 },
+    { size: [4, 4, 4], pivot: [0, 5.6, 0], at: [0, 0, 0], side: s('qualle_kern') },
+    ...([[3.6, 3.6], [-3.6, 3.6], [3.6, -3.6], [-3.6, -3.6], [0, 4.4], [0, -4.4], [4.4, 0], [-4.4, 0]] as const).map(
+      ([x, z], i): Limb => ({
+        size: [1, i < 4 ? 8 : 5.5, 1],
+        pivot: [x, 6, z],
+        at: [0, i < 4 ? -4 : -2.75, 0],
+        side: s('qualle_arm'),
+        rot: (p) => [Math.sin(p.time * 2.4 + i) * 0.22 - z * 0.03, 0, Math.cos(p.time * 2.1 + i * 1.3) * 0.22 + x * 0.03],
+      }),
+    ),
+  ],
 };
 
 const armorShow = (slot: number) => (p: Pose): boolean => (p.armor?.[slot] ?? -1) >= 0;
 const armorTint = (slot: number) => (p: Pose): number => Math.max(0, p.armor?.[slot] ?? 0xffffff);
 const WANDERER_HEAD: V3 = [0, 23, 0];
-const armRot = (side: 1 | -1) => (p: Pose): V3 => [-Math.sin(p.walk) * 0.7 * p.swing * side + (side === -1 ? p.attack * 1.7 : 0), 0, 0.05 * side];
+const armRot = (side: 1 | -1) => (p: Pose): V3 => p.sitting ? [p.rowing === undefined ? 0.6 : 0.95 + Math.sin(p.rowing) * 0.4, 0, side * (p.rowing === undefined ? 0 : 0.2)] : [-Math.sin(p.walk) * 0.7 * p.swing * side + (side === -1 ? p.attack * 1.7 : 0), 0, 0.05 * side];
 
 /** Spielfigur «Wanderer» (rechte Hand auf der −X-Seite, Blick nach −Z). */
 export const WANDERER: Limb[] = [

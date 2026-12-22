@@ -310,6 +310,8 @@ export class Room {
         sneak: p.sneaking || undefined,
         sleeping: p.sleeping ? true : undefined,
         act: Math.max(0, p.lastAttack),
+        ride: p.vehicle || undefined,
+        seat: p.vehicle ? p.seat : undefined,
       });
     }
     this.broadcast({ t: 'players', list });

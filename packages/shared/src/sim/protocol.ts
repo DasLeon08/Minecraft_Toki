@@ -29,6 +29,10 @@ export type ClientMessage =
   | { t: 'drawBow' }
   | { t: 'releaseBow'; cancel?: boolean }
   | { t: 'throwItem' }
+  /** Angel auswerfen bzw. einholen. */
+  | { t: 'useRod' }
+  /** Aus dem Kahn steigen. */
+  | { t: 'dismount' }
   | { t: 'wake' }
   | { t: 'runeChoose'; index: number }
   | { t: 'trade'; index: number }
@@ -67,6 +71,8 @@ export type ClientMessage =
       sneaking?: boolean;
       inLava?: boolean;
       onLadder?: boolean;
+      /** Lage des selbst gesteuerten Kahns: x, y, z, Drehung. */
+      ride?: [number, number, number, number];
     };
 
 export interface WindowSnapshot {
@@ -150,6 +156,8 @@ export type ServerEvent =
   /** `mob` = Kreaturentyp für artspezifische Laute. */
   | { t: 'sound'; name: SoundName; x: number; y: number; z: number; block?: number; mob?: number; pitch?: number }
   | { t: 'teleport'; x: number; y: number; z: number }
+  /** Ein- bzw. ausgestiegen (`mob` = 0); Lage des Kahns beim Einsteigen. */
+  | { t: 'ride'; mob: number; seat: number; x: number; y: number; z: number; yaw: number }
   | { t: 'death'; message: string };
 
 /** Alles, was ein Client senden bzw. empfangen kann (Spiel + Räume). */

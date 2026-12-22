@@ -273,6 +273,15 @@ export const TEXTURE_NAMES = [
   'tuer_eisen_unten',
   'glimmstaub',
   'hebel',
+  // Wasser und Reisen
+  'kahn',
+  'angel',
+  'silberling_roh',
+  'silberling_gebraten',
+  'goldbarsch_roh',
+  'goldbarsch_gebraten',
+  'fischeintopf',
+  'kompass',
 ] as const;
 
 export type TextureName = (typeof TEXTURE_NAMES)[number];

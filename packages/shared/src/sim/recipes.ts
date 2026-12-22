@@ -103,21 +103,28 @@ import {
   APPLE,
   ARMOR,
   ARROW,
+  BOAT,
   BOOK,
   BOW,
   BOWL,
   BREAD,
   BUCKET,
+  CARROT,
   COAL,
+  COMPASS,
   COMPOST,
+  COOKED_GOLDBARSCH,
   COOKED_GRUNZEL,
   COOKED_HORNRIND,
   COOKED_PICKHUHN,
+  COOKED_SILBERLING,
   COOKED_WOLLBOCK,
   COPPER_INGOT,
   EGG,
   FEATHER,
   FIRE_STEEL,
+  FISH_STEW,
+  FISHING_ROD,
   FLINT,
   getItem,
   GOLD_APPLE,
@@ -132,9 +139,11 @@ import {
   PAPER,
   PUMPKIN_PIE,
   PUMPKIN_SEEDS,
+  RAW_GOLDBARSCH,
   RAW_GRUNZEL,
   RAW_HORNRIND,
   RAW_PICKHUHN,
+  RAW_SILBERLING,
   RAW_WOLLBOCK,
   RUNE_CRYSTAL,
   SHEARS,
@@ -316,6 +325,12 @@ shaped(['###', '###'], { '#': PLANKS }, TRAPDOOR[0], 2);
 shaped(['##', '##'], { '#': IRON_INGOT }, IRON_TRAPDOOR[0]);
 shaped(['##', '##', '##'], { '#': IRON_INGOT }, IRON_DOOR[0], 3);
 
+// Wasser und Reisen
+shaped(['# #', '###'], { '#': PLANKS }, BOAT);
+shaped(['  |', ' |t', '| t'], { '|': STICK, t: THREAD }, FISHING_ROD);
+shaped([' k ', 'kgk', ' k '], { k: COPPER_INGOT, g: GLIMM_DUST[0] }, COMPASS);
+shapeless([[COOKED_SILBERLING, COOKED_GOLDBARSCH], CARROT, [BROWN_MUSHROOM, WHEAT_ITEM], BOWL], FISH_STEW);
+
 /** Sucht ein passendes Rezept für ein w×h-Raster (Zeilen nacheinander). */
 export function matchRecipe(grid: Slot[], w: number, h: number): ItemStack | null {
   // Auf das kleinste Rechteck mit Inhalt zuschneiden
@@ -391,6 +406,8 @@ const SMELTING = new Map<number, ItemStack>([
   [RAW_HORNRIND, { id: COOKED_HORNRIND, count: 1 }],
   [RAW_PICKHUHN, { id: COOKED_PICKHUHN, count: 1 }],
   [RAW_WOLLBOCK, { id: COOKED_WOLLBOCK, count: 1 }],
+  [RAW_SILBERLING, { id: COOKED_SILBERLING, count: 1 }],
+  [RAW_GOLDBARSCH, { id: COOKED_GOLDBARSCH, count: 1 }],
   [SAND, { id: GLASS, count: 1 }],
   [COBBLESTONE, { id: STONE, count: 1 }],
   [CLAY, { id: BRICKS, count: 1 }],

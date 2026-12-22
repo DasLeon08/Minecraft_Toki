@@ -251,6 +251,37 @@ describe('Multiplayer-Räume', () => {
     guest.close();
   });
 
+  it('Zwei Personen teilen sich einen Kahn, beim Trennen wird der Platz frei', async () => {
+    const col = new ChunkColumn(0, 0);
+    for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) col.setBlock(x, 50, z, STONE);
+    const { host, code } = await hostRoom('Host', [[0, 0, encodeColumn(col)]], { mode: 'survival', spawn: { x: 8.5, y: 51, z: 8.5 }, mobs: [{ type: 'kahn', x: 9.5, y: 51, z: 8.5, yaw: 0, health: 5 }] });
+    const guest = new Client('Gast');
+    await guest.ready;
+    guest.send({ t: 'joinRoom', code });
+    await guest.wait('joined');
+    const room = server.rooms.get(code)!;
+    room.sim.mobs.spawning = false;
+    const boat = [...room.sim.mobs.list.values()].find((m) => m.def.key === 'kahn')!;
+    host.send({ t: 'useMob', mob: boat.id });
+    await host.wait('ride', (e) => e.mob === boat.id && e.seat === 0);
+    guest.send({ t: 'useMob', mob: boat.id });
+    await guest.wait('ride', (e) => e.mob === boat.id && e.seat === 1);
+    // Der Host rudert, der Gast sieht ihn im Kahn sitzen
+    const step = { t: 'playerState', yaw: 0, pitch: 0, inWater: false, eyesInWater: false, sprinting: false, jumped: false, landedFrom: 0 };
+    host.send({ ...step, x: 9.5, y: 51.1, z: 8, ride: [9.5, 51, 7.9, 0.3] });
+    await guest.waitFor(() => Math.abs(boat.z - 7.9) < 0.01);
+    await guest.wait('players', (e) => e.list.some((p) => p.name === 'Host' && p.ride === boat.id && p.seat === 0));
+    // Der Gast sitzt hinten und kann nicht steuern
+    guest.send({ ...step, x: 9.5, y: 51.1, z: 8.4, ride: [9.5, 51, 3, 0] });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(boat.z).toBeCloseTo(7.9, 1);
+    guest.close();
+    await host.waitFor(() => !boat.riders[1]);
+    host.send({ t: 'dismount' });
+    await host.wait('ride', (e) => e.mob === 0);
+    host.close();
+  });
+
   it('Regeln ändert nur der Host; Unsinn in Nachrichten bringt den Raum nicht aus dem Takt', async () => {
     const { host, code } = await hostRoom('Host', [], { rules: { difficulty: 99, blastBlocks: 'ja' }, mobs: [{ type: 'quatsch' }, null, 7], items: [null, { item: { id: -4 } }] });
     const guest = new Client('Gast');

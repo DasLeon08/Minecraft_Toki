@@ -1,9 +1,11 @@
 /** Kreaturen als Daten: Werte, Beute, Verhalten. Eigene Entwürfe und Namen (siehe docs/NAMING.md). */
 import {
+  BOAT,
   CARROT,
   COOKED_GRUNZEL,
   COOKED_HORNRIND,
   COOKED_PICKHUHN,
+  COOKED_SILBERLING,
   COOKED_WOLLBOCK,
   FEATHER,
   GOLD_COIN,
@@ -14,6 +16,7 @@ import {
   RAW_GRUNZEL,
   RAW_HORNRIND,
   RAW_PICKHUHN,
+  RAW_SILBERLING,
   RAW_WOLLBOCK,
   SPORE_POWDER,
   THORN,
@@ -35,9 +38,12 @@ export enum MobType {
   Sporling = 7,
   Steinhueter = 8,
   Siedler = 9,
+  Kahn = 10,
+  Silberling = 11,
+  Glimmqualle = 12,
 }
 
-export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler';
+export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle';
 
 export interface MobDef {
   type: MobType;
@@ -264,6 +270,64 @@ export const MOBS: readonly MobDef[] = [
     sunWeak: false,
     pitch: 1.05,
     loot: () => [],
+  },
+  {
+    // Kein Lebewesen, aber beweglich, speicherbar und anklickbar wie eines (siehe sim/vehicles.ts)
+    type: MobType.Kahn,
+    key: 'kahn',
+    name: 'Kahn',
+    killer: 'einem Kahn',
+    hostile: false,
+    brain: 'gefaehrt',
+    health: 5,
+    width: 1.3,
+    height: 0.55,
+    speed: 0,
+    attack: 0,
+    heavy: 0.9,
+    xp: [0, 0],
+    food: [],
+    sunWeak: false,
+    pitch: 1,
+    loot: () => [{ id: BOAT, count: 1 }],
+  },
+  {
+    type: MobType.Silberling,
+    key: 'silberling',
+    name: 'Silberling',
+    killer: 'einem Silberling',
+    hostile: false,
+    brain: 'fisch',
+    health: 3,
+    width: 0.45,
+    height: 0.35,
+    speed: 0.012,
+    attack: 0,
+    heavy: 0,
+    xp: [1, 3],
+    food: [],
+    sunWeak: false,
+    pitch: 2,
+    loot: (_r, c) => [{ id: c.burning ? COOKED_SILBERLING : RAW_SILBERLING, count: 1 }],
+  },
+  {
+    type: MobType.Glimmqualle,
+    key: 'glimmqualle',
+    name: 'Glimmqualle',
+    killer: 'einer Glimmqualle',
+    hostile: false,
+    brain: 'qualle',
+    health: 8,
+    width: 0.8,
+    height: 0.8,
+    speed: 0.006,
+    attack: 2,
+    heavy: 0.2,
+    xp: [2, 4],
+    food: [],
+    sunWeak: false,
+    pitch: 1.6,
+    loot: (r) => stack(GLIMM_DUST[0], n(r, 1, 3)),
   },
 ];
 

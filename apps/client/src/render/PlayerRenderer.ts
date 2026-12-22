@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { getItem, type RemotePlayer, type World } from '@blockcraft/shared';
+import { boatSeat, getItem, type RemotePlayer, type World } from '@blockcraft/shared';
+import type { MobRenderer } from './MobRenderer';
 import { layoutPixelText, GLYPH_HEIGHT } from '../ui/pixelFont';
 import type { BoxBatch } from './BoxBatch';
 import { drawModel, WANDERER, type Pose } from './creatures';
@@ -73,6 +74,8 @@ export class PlayerRenderer {
   private readonly base = new THREE.Matrix4();
   private readonly tmp = new THREE.Matrix4();
   private readonly light: [number, number, number] = [1, 1, 1];
+  /** Liefert die gezeigte Lage der Kähne. */
+  boats: Pick<MobRenderer, 'where'> | null = null;
 
   constructor(
     private readonly ownId: () => number | null,
@@ -153,6 +156,15 @@ export class PlayerRenderer {
   }
 
   private draw(f: Figure, p: RemotePlayer, x: number, y: number, z: number, yaw: number, dt: number, seconds: number, world: World, env: LightEnv): void {
+    // Im Kahn: genau dort sitzen, wo der Kahn gezeichnet wird, und mit ihm schauen
+    const boat = p.ride ? this.boats?.where(p.ride) : null;
+    let look = 0;
+    if (boat) {
+      const s = boatSeat(boat.x, boat.y, boat.z, boat.yaw, p.seat ?? 0, boat.both);
+      [x, y, z] = [s.x, s.y - 0.5, s.z];
+      look = Math.max(-1.3, Math.min(1.3, ((yaw - boat.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI));
+      yaw = boat.yaw;
+    }
     const moved = Math.hypot(x - f.pos.x, z - f.pos.z);
     f.pos.set(x, y, z);
     const speed = moved / Math.max(1e-3, dt);
@@ -161,8 +173,10 @@ export class PlayerRenderer {
     f.attack = Math.max(0, f.attack - dt * 4);
     const pose: Pose = {
       walk: f.walk,
-      swing: f.swing,
-      headYaw: 0,
+      swing: boat ? 0 : f.swing,
+      sitting: !!boat,
+      rowing: boat && (p.seat ?? 0) === 0 ? boat.walk * 0.5 : undefined,
+      headYaw: look,
       headPitch: p.pitch,
       time: seconds,
       attack: Math.sin(f.attack * Math.PI),
@@ -184,7 +198,7 @@ export class PlayerRenderer {
   }
 
   private updateHeld(f: Figure, p: RemotePlayer, pose: Pose): void {
-    const id = p.held ?? 0;
+    const id = pose.rowing !== undefined ? 0 : (p.held ?? 0); // am Ruder sind beide Hände belegt
     if (id !== f.heldId) {
       if (f.held) this.group.remove(f.held);
       f.heldId = id;
@@ -219,6 +233,24 @@ export class PlayerRenderer {
 
   get count(): number {
     return this.figures.size;
+  }
+
+  /** Mitspieler für die Karte. */
+  positions(): { name: string; color: number; x: number; z: number }[] {
+    const out: { name: string; color: number; x: number; z: number }[] = [];
+    for (const f of this.figures.values()) {
+      const p = f.samples[f.samples.length - 1]?.p;
+      if (p) out.push({ name: p.name, color: p.color, x: f.pos.x, z: f.pos.z });
+    }
+    return out;
+  }
+
+  /** Spitze der Angel eines Mitspielers (null = nicht zu sehen). */
+  rodTip(id: number, yaw?: number): THREE.Vector3 | null {
+    const f = this.figures.get(id);
+    if (!f) return null;
+    const a = yaw ?? f.samples[f.samples.length - 1]?.p.yaw ?? 0;
+    return new THREE.Vector3(f.pos.x - Math.sin(a) * 1.1 + Math.cos(a) * 0.35, f.pos.y + 1.75, f.pos.z - Math.cos(a) * 1.1 - Math.sin(a) * 0.35);
   }
 
   dispose(): void {

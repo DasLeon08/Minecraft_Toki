@@ -75,7 +75,7 @@ const BLOCK_FUEL = new Map<number, number>([
 export type ItemKind = 'block' | 'material' | 'tool' | 'armor' | 'food';
 
 export interface ToolInfo {
-  type: Exclude<ToolType, 'none'> | 'schwert' | 'hacke' | 'schere' | 'bogen' | 'feuerstahl';
+  type: Exclude<ToolType, 'none'> | 'schwert' | 'hacke' | 'schere' | 'bogen' | 'feuerstahl' | 'angel';
   /** 0 = Holz, 1 = Stein, 2 = Eisen, 3 = Lumit */
   tier: number;
   speed: number;
@@ -122,6 +122,10 @@ export interface ItemDef {
   bow?: boolean;
   /** Wird mit Rechtsklick geworfen. */
   throwable?: boolean;
+  /** Lässt sich zu Wasser lassen. */
+  boat?: boolean;
+  /** Angel: Rechtsklick wirft aus bzw. holt ein. */
+  rod?: boolean;
   /** Bleibt beim Herstellen im Raster zurück (z. B. leerer Eimer). */
   craftRemainder?: number;
   /** Brenndauer in Ticks als Brennstoff (0 = kein Brennstoff). */
@@ -292,6 +296,18 @@ for (const [key, label, points, dur] of [
 /** Erfahrungskugel: liegt wie ein Item in der Welt, landet aber nie im Inventar (Anzahl = Punkte). */
 export const XP_ORB = item('erfahrung', 'Erfahrung', 'material', 'erfahrung', { inCatalog: false, maxStack: 30000 });
 
+// ---------------------------------------------------------------------------
+// Version 0.3 – nur hinten anhängen
+// ---------------------------------------------------------------------------
+export const BOAT = mat('kahn', 'Kahn', { maxStack: 1, boat: true, fuel: 400 });
+export const FISHING_ROD = item('angel', 'Angel', 'tool', 'angel', { rod: true, tool: { ...weaponless, type: 'angel', durability: 96 }, fuel: 300 });
+export const RAW_SILBERLING = food('silberling_roh', 'Roher Silberling', 2, 0.4);
+export const COOKED_SILBERLING = food('silberling_gebraten', 'Gebratener Silberling', 5, 6);
+export const RAW_GOLDBARSCH = food('goldbarsch_roh', 'Roher Goldbarsch', 2, 0.6);
+export const COOKED_GOLDBARSCH = food('goldbarsch_gebraten', 'Gebratener Goldbarsch', 7, 10);
+export const FISH_STEW = food('fischeintopf', 'Fischeintopf', 9, 11, { leftover: BOWL }, { maxStack: 1 });
+export const COMPASS = mat('kompass', 'Kompass', { maxStack: 1 });
+
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [
   [WHEAT, WHEAT_SEEDS],
@@ -304,7 +320,7 @@ for (const [ids, seed] of [
 export function repairMaterial(id: number): number | null {
   const def = items[id];
   if (!def) return null;
-  if (id === BOW) return THREAD;
+  if (id === BOW || id === FISHING_ROD) return THREAD;
   if (id === SHEARS || id === FIRE_STEEL) return IRON_INGOT;
   if (def.tool) return [OAK_PLANKS, 18, IRON_INGOT, LUMIT][def.tool.tier];
   if (def.armor) return def.key.includes('leder') ? LEATHER : def.key.includes('kupfer') ? COPPER_INGOT : def.key.includes('eisen') ? IRON_INGOT : LUMIT;

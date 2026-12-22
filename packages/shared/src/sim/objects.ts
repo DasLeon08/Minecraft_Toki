@@ -7,6 +7,7 @@ import { moveBox } from '../physics/move';
 import { BLAST_BARREL, defs, DIR_X, DIR_Y, DIR_Z, FLUID_KIND, isLava } from '../registry/blocks';
 import { ARROW, EGG, THORN } from '../registry/items';
 import { rayBox, raycast } from '../world/raycast';
+import { tickBobber } from './fishing';
 import type { PlayerState } from './PlayerState';
 import { Rune, runeLevel } from './runes';
 import type { Sim } from './Sim';
@@ -102,6 +103,18 @@ export class ObjectManager {
     o.owner = p.id;
   }
 
+  /** Wirft den Schwimmer einer Angel aus. */
+  cast(p: PlayerState): ObjectEntity {
+    const cp = Math.cos(p.pitch);
+    const o = this.add(ObjKind.Bobber, p.x - Math.sin(p.yaw) * 0.4, p.y + 1.5, p.z - Math.cos(p.yaw) * 0.4);
+    const jitter = (): number => (this.sim.random() - 0.5) * 0.05;
+    o.vx = -Math.sin(p.yaw) * cp * 0.75 + jitter();
+    o.vy = Math.sin(p.pitch) * 0.75 + 0.22;
+    o.vz = -Math.cos(p.yaw) * cp * 0.75 + jitter();
+    o.owner = p.id;
+    return o;
+  }
+
   tick(): void {
     const sim = this.sim;
     for (const o of [...this.list.values()]) {
@@ -120,6 +133,9 @@ export class ObjectManager {
           break;
         case ObjKind.Cloud:
           this.tickCloud(o);
+          break;
+        case ObjKind.Bobber:
+          tickBobber(sim, o);
           break;
         default:
           this.tickProjectile(o);

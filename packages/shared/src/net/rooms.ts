@@ -39,6 +39,9 @@ export interface RemotePlayer {
   sleeping?: boolean;
   /** Ändert sich bei jedem Schlag (löst die Armbewegung aus). */
   act?: number;
+  /** Sitzt in diesem Kahn (Kreaturen-ID) auf Platz 0 (Ruder) oder 1. */
+  ride?: number;
+  seat?: number;
 }
 
 export type LobbyClientMessage =

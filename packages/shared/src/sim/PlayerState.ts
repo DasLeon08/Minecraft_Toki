@@ -43,6 +43,8 @@ export interface PlayerSnapshot {
   days: number;
   /** Zählt für Bestenlisten (nie im Kreativmodus gewesen). */
   ranked: boolean;
+  /** Eigenes Bett (Wiedereinstieg) – für Karte und Kompass. */
+  home: { x: number; y: number; z: number } | null;
 }
 
 export interface PlayerPersist {
@@ -134,6 +136,11 @@ export class PlayerState {
   drawStart = -1;
   lastAttack = -100;
   lastThrow = -100;
+  /** Kahn, in dem der Spieler sitzt (Kreaturen-ID, 0 = keiner) und Platz darin. */
+  vehicle = 0;
+  seat = 0;
+  /** Eigener Schwimmer beim Angeln (Objekt-ID, 0 = keiner). */
+  bobber = 0;
   onGround = true;
   sneaking = false;
   sprinting = false;
@@ -400,6 +407,7 @@ export class PlayerState {
       score: this.score,
       days: this.days,
       ranked: !this.cheated && this.mode === 'survival',
+      home: this.spawn ? { ...this.spawn } : null,
     };
   }
 

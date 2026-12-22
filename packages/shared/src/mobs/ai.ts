@@ -6,6 +6,7 @@ import type { World } from '../world/World';
 import { canStand, findPath } from './pathfind';
 import { MobType } from './registry';
 import type { Mob } from './Mob';
+import { isSwimmer, thinkWater } from './water';
 
 /** Freie Sichtlinie (nur undurchsichtige Blöcke stören). */
 export function lineOfSight(world: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
@@ -425,7 +426,8 @@ function thinkHostile(sim: Sim, m: Mob): void {
 export function think(sim: Sim, m: Mob): void {
   m.moveSpeed = 0;
   m.jump = false;
-  if (m.def.brain === 'tier') thinkAnimal(sim, m);
+  if (isSwimmer(m.def.brain)) thinkWater(sim, m);
+  else if (m.def.brain === 'tier') thinkAnimal(sim, m);
   else if (m.def.brain === 'siedler') thinkSettler(sim, m);
   else thinkHostile(sim, m);
 }

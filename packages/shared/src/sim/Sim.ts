@@ -51,6 +51,8 @@ import type { ClientMessage, ParticleKind, ServerEvent, SoundName, WeatherKind }
 import { tickRandom } from './randomTicks';
 import { cleanRules, DEFAULT_RULES, type WorldRules } from './rules';
 import { Rune, runeLevel } from './runes';
+import { useRod } from './fishing';
+import { Vehicles } from './vehicles';
 import { WindowManager } from './windows';
 
 export interface SimOptions {
@@ -136,6 +138,7 @@ export class Sim {
   readonly windows: WindowManager;
   readonly actions: BlockActions;
   readonly glimm: Glimmwerk;
+  readonly vehicles: Vehicles;
   readonly itemManager: ItemManager;
   /** Weltspawn (wird vom Spiel gesetzt). */
   spawn = { x: 0.5, y: 80, z: 0.5 };
@@ -172,6 +175,7 @@ export class Sim {
     this.windows = new WindowManager(this);
     this.actions = new BlockActions(this);
     this.glimm = new Glimmwerk(this);
+    this.vehicles = new Vehicles(this);
     if (opts.spawnMobs === false) this.mobs.spawning = false;
     if (opts.maxMobs !== undefined) {
       this.mobs.hostileCap = opts.maxMobs;
@@ -305,7 +309,10 @@ export class Sim {
 
   removePlayer(id: number): void {
     const p = this.players.get(id);
-    if (p) this.windows.close(p);
+    if (p) {
+      this.windows.close(p);
+      this.vehicles.dismount(p);
+    }
     this.players.delete(id);
   }
 
@@ -412,6 +419,12 @@ export class Sim {
           this.sound('bow', p.x, p.y + 1.4, p.z);
         }
         break;
+      case 'useRod':
+        useRod(this, p);
+        break;
+      case 'dismount':
+        this.vehicles.dismount(p);
+        break;
       case 'wake':
         this.wake(p);
         break;
@@ -454,6 +467,10 @@ export class Sim {
     p.inLava = !!m.inLava;
     p.onLadder = !!m.onLadder;
     if (p.dead) return;
+    if (p.vehicle) {
+      if (m.ride) this.vehicles.steer(p, m.ride);
+      return;
+    }
     if (m.sprinting && dist < 2) p.addExhaustion(0.1 * dist);
     if (m.jumped) p.addExhaustion(m.sprinting ? 0.2 : 0.05);
     if (m.landedFrom > 3 && !m.inWater) {
@@ -546,6 +563,10 @@ export class Sim {
     const m = this.mobs.list.get(id);
     if (!m || m.dying > 0 || Math.hypot(m.x - p.x, m.y + m.height / 2 - (p.y + 1.4), m.z - p.z) > 6) return;
     const held = p.heldId();
+    if (m.def.brain === 'gefaehrt') {
+      this.vehicles.mount(p, m);
+      return;
+    }
     if (m.def.type === MobType.Siedler) {
       if (!m.baby) this.windows.openTrade(p, m);
       return;
@@ -599,6 +620,7 @@ export class Sim {
     if (p.deathHandled) return;
     p.deathHandled = true;
     this.windows.close(p);
+    this.vehicles.dismount(p);
     if (!this.rules.keepInventory) {
       // Inventar und ein Teil der Erfahrung fallen heraus
       for (const c of [p.inventory.main, p.inventory.armor])
@@ -625,6 +647,7 @@ export class Sim {
     const fz = d.state >= 4 ? z - [-1, 0, 1, 0][f] : z;
     const had = p.spawn;
     p.spawn = { x: fx + 0.5, y: y + 0.6, z: fz + 0.5 };
+    p.dirty = true;
     if (!this.isNight() && this.weather !== 2) {
       this.notice(p, had && Math.hypot(had.x - p.spawn.x, had.z - p.spawn.z) < 1 ? 'Schlafen geht nur nachts oder bei Gewitter.' : 'Wiedereinstieg gesetzt. Schlafen geht nur nachts oder bei Gewitter.');
       return;
@@ -633,6 +656,7 @@ export class Sim {
       this.notice(p, 'Hier ist es zu gefährlich zum Schlafen – Gegner sind in der Nähe.');
       return;
     }
+    this.vehicles.dismount(p);
     p.sleeping = { x: fx, y, z: fz };
     p.sleepTicks = 0;
     p.x = fx + 0.5;

@@ -35,5 +35,7 @@ export const GOALS: readonly GoalDef[] = [
   { id: 'hueter', name: 'Fels in der Brandung', info: 'Besiege einen Steinhüter.', icon: 'lumit_schwert', needs: 'schatz' },
   { id: 'glimm', name: 'Es werde Glimm', info: 'Bringe eine Glimmlampe zum Leuchten.', icon: 'glimmlampe', needs: 'eisen' },
   { id: 'stoesser', name: 'Unter Hochdruck', info: 'Lass einen Stösser einen Block verschieben.', icon: 'stoesser', needs: 'glimm' },
+  { id: 'kahn', name: 'Leinen los', info: 'Steige in einen Kahn.', icon: 'kahn', needs: 'werktisch' },
+  { id: 'angeln', name: 'Petri Heil', info: 'Zieh mit der Angel etwas aus dem Wasser.', icon: 'angel', needs: 'werktisch' },
   { id: 'lumitruestung', name: 'Meisterschmied', info: 'Trage eine volle Lumitrüstung.', icon: 'lumit_brustpanzer', needs: 'ruestung' },
 ];

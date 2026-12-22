@@ -17,6 +17,7 @@ import {
 } from '@blockcraft/shared';
 import { wakeServer, WsTransport } from '../net/WsTransport';
 import { invitedRoom, onTokiHost, onTokiName, tokiEvent, tokiRoom } from '../net/toki';
+import { forgetMap } from '../map/WorldMap';
 import { copyWorld, forgetCopy, restoreCopies } from '../storage/cloud';
 import { benchMode, env, testMode } from '../config/env';
 import { Game, type GameOptions, type JoinedInfo } from '../game/Game';
@@ -342,6 +343,7 @@ export async function quitGame(toMenu = true): Promise<void> {
 export async function deleteWorld(id: string): Promise<void> {
   await store?.deleteWorld(id);
   forgetCopy(id);
+  void forgetMap(id);
   await refreshWorlds();
 }
 
@@ -535,6 +537,15 @@ function exposeTestHooks(): void {
       if (!game) return;
       game.sim.mobs.spawning = on;
       if (!on) game.sim.mobs.list.clear();
+    },
+    /** Sitzt der Spieler im Kahn? */
+    riding() {
+      return !!game?.player.ride;
+    },
+    /** Zustand der eigenen Angel. */
+    fishing() {
+      const o = game ? game.sim.objects.list.get(game.simPlayer.bobber) : undefined;
+      return { out: !!o, bite: (o?.punch ?? 0) > 0 };
     },
     weather(kind: 0 | 1 | 2) {
       game?.sim.setWeather(kind, 1e9);

@@ -7,6 +7,8 @@ import {
   AABB,
   ARROW,
   blockItem,
+  BoatBody,
+  boatSeat,
   breakTicks,
   collisionBoxes,
   COMPOST,
@@ -83,6 +85,8 @@ export class PlayerController {
   onChip: ((t: RayHit) => void) | null = null;
   /** Vorhersage gesetzter Zellen (Mehrspieler). */
   onPredict: ((cells: Cell[]) => void) | null = null;
+  /** Kahn, in dem der Spieler gerade sitzt. */
+  ride: { id: number; seat: number; boat: BoatBody; armed: boolean } | null = null;
   private eye = 1.62;
   private stepOffset = 0;
   private breakCooldown = 0;
@@ -129,6 +133,10 @@ export class PlayerController {
     };
     this.body.canFly = this.creative;
     if (!this.creative) this.body.flying = false;
+    if (this.ride) {
+      this.tickRide(move);
+      return;
+    }
     if (this.sleeping) {
       this.lastEvents = { landedFrom: 0, jumped: false };
       this.body.vx = this.body.vy = this.body.vz = 0;
@@ -162,6 +170,67 @@ export class PlayerController {
     });
   }
 
+  /** Ein- bzw. Aussteigen, wie es die Simulation meldet (`mob` = 0: ausgestiegen). */
+  setRide(mob: number, seat: number, x: number, y: number, z: number, yaw: number): void {
+    if (!mob) {
+      this.ride = null;
+      return;
+    }
+    const boat = new BoatBody();
+    boat.place(x, y, z, yaw);
+    this.ride = { id: mob, seat, boat, armed: false };
+    const s = boatSeat(x, y, z, yaw, seat, seat === 1);
+    this.body.setPosition(s.x, s.y, s.z);
+    this.body.sneaking = this.body.sprinting = this.body.flying = false;
+  }
+
+  /** Im Kahn: am Ruder selbst fahren, hinten mitfahren. */
+  private tickRide(move: MoveInput): void {
+    const r = this.ride!;
+    const b = this.body;
+    // Aussteigen mit der Schleichen-Taste (erst nach dem Loslassen, falls sie beim Einsteigen gedrückt war)
+    if (!move.sneak) r.armed = true;
+    else if (r.armed) {
+      r.armed = false;
+      this.send({ t: 'dismount' });
+      if (!this.ride) return;
+    }
+    const seen = this.mobs.where(r.id);
+    const boat = r.boat;
+    if (r.seat === 0) {
+      boat.tick(this.world, { forward: move.forward, turn: move.strafe });
+      this.yaw += boat.yaw - boat.prevYaw;
+    } else if (seen) {
+      [boat.prevX, boat.prevY, boat.prevZ, boat.prevYaw] = [boat.x, boat.y, boat.z, boat.yaw];
+      [boat.x, boat.y, boat.z] = [seen.x, seen.y, seen.z];
+      const turn = ((seen.yaw - boat.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      boat.yaw += turn;
+      this.yaw += turn;
+    }
+    const s = boatSeat(boat.x, boat.y, boat.z, boat.yaw, r.seat, !!seen?.both);
+    [b.prevX, b.prevY, b.prevZ] = [b.x, b.y, b.z];
+    [b.x, b.y, b.z] = [s.x, s.y, s.z];
+    b.vx = b.vy = b.vz = b.fallDistance = 0;
+    b.onGround = b.inWater = b.eyesInWater = b.inLava = b.onLadder = b.sneaking = b.sprinting = false;
+    this.moving *= 0.65;
+    this.lastEvents = { landedFrom: 0, jumped: false };
+    this.send({
+      t: 'playerState',
+      x: b.x,
+      y: b.y,
+      z: b.z,
+      yaw: this.yaw,
+      pitch: this.pitch,
+      inWater: false,
+      eyesInWater: false,
+      sprinting: false,
+      jumped: false,
+      landedFrom: 0,
+      onGround: false,
+      ride: r.seat === 0 ? [boat.x, boat.y, boat.z, boat.yaw] : undefined,
+    });
+  }
+
   get lastPhysics(): PhysicsEvents {
     return this.lastEvents;
   }
@@ -169,7 +238,7 @@ export class PlayerController {
   /** Schub aus der Simulation (Rückstoss, Explosion). */
   push(vx: number, vy: number, vz: number): void {
     const b = this.body;
-    if (b.flying) return;
+    if (b.flying || this.ride) return;
     b.vx = b.vx * 0.5 + vx;
     b.vz = b.vz * 0.5 + vz;
     b.vy = Math.max(b.vy, 0) * 0.5 + vy;
@@ -225,7 +294,12 @@ export class PlayerController {
     const x = b.prevX + (b.x - b.prevX) * alpha;
     const y = b.prevY + (b.y - b.prevY) * alpha;
     const z = b.prevZ + (b.z - b.prevZ) * alpha;
-    this.eye += ((this.sleeping ? 0.35 : b.eyeHeight) - this.eye) * Math.min(1, dt * 14);
+    this.mobs.pinned = null;
+    if (this.ride) {
+      const k = this.ride.boat;
+      if (this.ride.seat === 0) this.mobs.pinned = { id: this.ride.id, x: k.prevX + (k.x - k.prevX) * alpha, y: k.prevY + (k.y - k.prevY) * alpha, z: k.prevZ + (k.z - k.prevZ) * alpha, yaw: k.prevYaw + (k.yaw - k.prevYaw) * alpha };
+    }
+    this.eye += ((this.sleeping ? 0.35 : this.ride ? 1.12 : b.eyeHeight) - this.eye) * Math.min(1, dt * 14);
     this.stepOffset *= Math.max(0, 1 - dt * 14);
     const bobbing = b.flying ? 0 : this.moving;
     camera.position.set(x, y + this.eye + Math.abs(Math.sin(this.bobPhase)) * 0.045 * bobbing - this.stepOffset, z);
@@ -259,7 +333,7 @@ export class PlayerController {
     const reach = this.creative ? REACH_CREATIVE : REACH_SURVIVAL;
     this.target = raycast(this.world, o.x, o.y, o.z, dir.x, dir.y, dir.z, reach);
     const max = Math.min(this.creative ? REACH_CREATIVE : ENTITY_REACH, this.target?.distance ?? Infinity);
-    const m = this.mobs.pick(o.x, o.y, o.z, dir.x, dir.y, dir.z, max);
+    const m = this.mobs.pick(o.x, o.y, o.z, dir.x, dir.y, dir.z, max, this.ride?.id);
     const p = this.players.pick(o.x, o.y, o.z, dir.x, dir.y, dir.z, m ? m.distance : max, rayBox);
     this.entity = p ? { kind: 'player', id: p.id, type: -1 } : m ? { kind: 'mob', id: m.id, type: m.type } : null;
   }
@@ -350,12 +424,19 @@ export class PlayerController {
       }
       return;
     }
+    if (def.rod) {
+      if (click) {
+        this.send({ t: 'useRod' });
+        this.onSwing?.();
+      }
+      return;
+    }
     if (!click && this.placeCooldown > 0) return;
-    if (def.bucket) {
+    if (def.bucket || def.boat) {
       if (!click) return;
       const d = this.lookDir();
       const o = { x: this.body.x, y: this.body.y + this.eye, z: this.body.z };
-      const f = def.bucket === 'leer' ? raycast(this.world, o.x, o.y, o.z, d.x, d.y, d.z, REACH_SURVIVAL + 0.5, true) : t;
+      const f = def.boat || def.bucket === 'leer' ? raycast(this.world, o.x, o.y, o.z, d.x, d.y, d.z, REACH_SURVIVAL + 0.5, true) : t;
       if (f) {
         this.send({ t: 'useItem', hit: hitOf(f) });
         this.onSwing?.();

@@ -1,5 +1,5 @@
 /** Verwaltet alle Kreaturen einer Welt: Spawnen, Ticken, Schaden, Zucht, Speichern. */
-import { FLUID_KIND, GRASS, IS_OPAQUE, SNOWY_GRASS } from '../registry/blocks';
+import { FLUID_KIND, GRASS, IS_OPAQUE, OAK_PLANKS, SNOWY_GRASS } from '../registry/blocks';
 import { Rune, runeLevel } from '../sim/runes';
 import { EGG, getItem } from '../registry/items';
 import type { PlayerState } from '../sim/PlayerState';
@@ -8,6 +8,7 @@ import { think } from './ai';
 import { BABY_TICKS, LOVE_TICKS, Mob, type MobSave } from './Mob';
 import { canStand } from './pathfind';
 import { ANIMAL_TYPES, HOSTILE_TYPES, MOBS, MobType, type MobSnapshot } from './registry';
+import { isSwimmer, spawnWater } from './water';
 
 /** Schaden der Gegner je Schwierigkeit. */
 const DIFFICULTY_DAMAGE = [0, 0.6, 1, 1.5];
@@ -71,6 +72,7 @@ export class MobManager {
     if (this.spawning) {
       this.spawnHostiles();
       this.spawnAnimals();
+      spawnWater(sim, Math.min(12, this.animalCap + 2));
     }
     const day = !sim.isNight() && sim.weather === 0;
     for (const m of [...this.list.values()]) {
@@ -88,6 +90,11 @@ export class MobManager {
         }
         continue;
       }
+      if (m.def.brain === 'gefaehrt') {
+        sim.vehicles.tick(m);
+        this.environment(m, day);
+        continue;
+      }
       if (m.age < 0) m.age++;
       else if (m.age > 0) m.age--;
       if (sim.rules.difficulty === 0 && m.def.hostile) {
@@ -103,7 +110,7 @@ export class MobManager {
         sim.spawnItem({ id: EGG, count: 1 }, m.x, m.y + 0.2, m.z);
         sim.mobSound('mobIdle', m);
       }
-      if (sim.rand(m.def.hostile ? 220 : 420) === 0) sim.mobSound('mobIdle', m);
+      if (!isSwimmer(m.def.brain) && sim.rand(m.def.hostile ? 220 : 420) === 0) sim.mobSound('mobIdle', m);
     }
     this.separate();
     if (sim.tickCount % 2 === 0) this.broadcast();
@@ -210,6 +217,17 @@ export class MobManager {
       m.lastPlayer = by.id;
       m.lastPlayerHit = sim.tickCount;
     }
+    if (m.def.brain === 'gefaehrt') {
+      // Im Kreativmodus verschwindet der Kahn sofort und ohne Beute
+      const free = by?.mode === 'creative';
+      sim.sound('break', m.x, m.y + 0.3, m.z, OAK_PLANKS);
+      sim.particles('break', m.x, m.y + 0.4, m.z, m.health <= 0 || free ? 26 : 6, OAK_PLANKS);
+      if (m.health > 0 && !free) return true;
+      sim.vehicles.empty(m);
+      this.list.delete(m.id);
+      if (!free) for (const s of m.def.loot(() => sim.random(), { burning: false, sheared: false, variant: 0 })) sim.spawnItem(s, m.x, m.y + 0.4, m.z);
+      return true;
+    }
     if (m.health <= 0) {
       this.die(m);
       return true;
@@ -222,6 +240,7 @@ export class MobManager {
       } else m.panic = 100;
       m.path = null;
     } else if (m.def.brain === 'siedler') m.panic = 160;
+    else if (isSwimmer(m.def.brain)) m.panic = 80;
     else if (by && by.mode !== 'creative') {
       m.target = by.id;
       m.lostSight = 0;

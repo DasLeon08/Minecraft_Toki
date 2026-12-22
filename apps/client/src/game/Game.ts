@@ -29,6 +29,7 @@ import {
   type WorldRules,
   TICK_SECONDS,
   TICKS_PER_SECOND,
+  WATER,
   World,
   type AnyServerEvent,
   type ClientMessage,
@@ -44,6 +45,8 @@ import { PlayerRenderer } from '../render/PlayerRenderer';
 import { Sound } from '../audio/Sound';
 import { env, testMode, workerCount } from '../config/env';
 import { Input } from '../input/Input';
+import { keybindings, keyLabel } from '../input/keybindings';
+import { WorldMap } from '../map/WorldMap';
 import { PlayerController } from '../player/PlayerController';
 import { entityLight, type LightEnv } from '../render/entityLight';
 import { Renderer } from '../render/Renderer';
@@ -59,6 +62,7 @@ import {
   deathMessage,
   goalToast,
   hudHidden,
+  mapPoints,
   hurtAt,
   sleepInfo,
   worldRules,
@@ -121,6 +125,7 @@ export class Game {
   /** Multiplayer-Sitzung (null im Singleplayer). */
   readonly remote: RemoteSession | null;
   readonly players: PlayerRenderer;
+  readonly map: WorldMap;
   private remoteTime = 0;
   private readonly pendingHostWrites = new Set<Promise<void>>();
   private syncWaiter: (() => void) | null = null;
@@ -178,6 +183,11 @@ export class Game {
     private readonly options: GameOptions = {},
   ) {
     this.generator = createGenerator(meta.seed, meta.genVersion ?? 2);
+    // Gäste behalten die Karte einer fremden Welt nur für diese Sitzung
+    this.map = new WorldMap(options.bench || (options.remote && !options.remote.joined.host) ? null : meta.id, this.world, this.generator);
+    this.map.onPoints = () => (mapPoints.value = this.map.points);
+    mapPoints.value = [];
+    void this.map.load();
     this.sim = new Sim({
       world: this.world,
       light: this.light,
@@ -210,6 +220,19 @@ export class Game {
     };
     this.player.onPredict = (cells) => this.predict(cells);
     this.renderer.scene.add(this.players.group);
+    this.players.boats = this.renderer.mobs;
+    this.renderer.objects.rodTip = (id) => {
+      if (id !== (this.remote?.joined.playerId ?? 1)) return this.players.rodTip(id);
+      const cam = this.renderer.camera;
+      // Ich-Ansicht: Spitze der gehaltenen Angel, sonst neben der eigenen Figur
+      if (this.view === 0) {
+        // Die Hand hat eine eigene Kamera: Bildpunkt der Rutenspitze in die Welt zurückrechnen
+        const dir = new THREE.Vector3(1.24 / cam.aspect, -0.05, 0.5).unproject(cam).sub(cam.position).normalize();
+        return dir.multiplyScalar(1.2).add(cam.position);
+      }
+      const { body, yaw } = this.player;
+      return new THREE.Vector3(body.x - Math.sin(yaw) * 1.1 + Math.cos(yaw) * 0.35, body.y + 1.75, body.z - Math.cos(yaw) * 1.1 - Math.sin(yaw) * 0.35);
+    };
     if (this.remote) {
       const t = this.remote.transport;
       this.remoteTime = this.remote.joined.time;
@@ -535,6 +558,10 @@ export class Game {
       case 'teleport':
         this.player.body.setPosition(ev.x, ev.y, ev.z);
         break;
+      case 'ride':
+        this.player.setRide(ev.mob, ev.seat, ev.x, ev.y, ev.z, ev.yaw);
+        if (ev.mob) showNotice(ev.seat === 0 ? `Rudern mit den Lauftasten, aussteigen mit ${keyLabel(keybindings.value.sneak[0] ?? 'ShiftLeft')}.` : `Aussteigen mit ${keyLabel(keybindings.value.sneak[0] ?? 'ShiftLeft')}.`);
+        break;
       case 'death':
         deathMessage.value = ev.message;
         this.showDeath();
@@ -590,8 +617,19 @@ export class Game {
     this.transport.send({ t: 'recipe', index, all });
   }
 
+  /** Eigene Lage, Bett und Mitspieler für Karte und Kompass. */
+  mapInfo(): { x: number; y: number; z: number; yaw: number; home: { x: number; y: number; z: number } | null; players: { name: string; color: number; x: number; z: number }[] } {
+    const b = this.player.body;
+    return { x: b.x, y: b.y, z: b.z, yaw: this.player.yaw, home: playerState.value?.home ?? null, players: this.players.positions() };
+  }
+
   private showDeath(): void {
     if (screen.value === 'dead') return;
+    // Todesort merken: Dort liegen die Sachen
+    if (this.phase === 'playing' && !worldRules.value?.keepInventory) {
+      const b = this.player.body;
+      this.map.addPoint({ name: 'Letzter Tod', x: b.x, y: b.y, z: b.z, kind: 'tod' });
+    }
     this.suppressPause = true;
     windowState.value = null;
     screen.value = 'dead';
@@ -716,7 +754,7 @@ export class Game {
     }
 
     // Im Mehrspieler läuft die Welt weiter
-    const paused = !this.remote && ['paused', 'settings', 'keys', 'goals'].includes(screen.value);
+    const paused = !this.remote && ['paused', 'settings', 'keys', 'goals', 'map'].includes(screen.value);
     const dead = this.isDead;
     if (!paused) {
       this.acc += dt;
@@ -755,6 +793,7 @@ export class Game {
     }
 
     streamer.update(body.x, body.y, body.z, 4);
+    if (!this.options.bench) this.map.update(dt, body.x, body.z);
     this.renderer.visibleDistance = streamer.visibleDistance();
     this.updateScene(paused ? 0 : dt);
     this.renderer.underwater = body.eyesInWater;
@@ -800,6 +839,7 @@ export class Game {
     r.mobs.update(dt, this.seconds, this.world, env);
     this.players.update(dt, this.seconds, this.world, env);
     this.thirdPerson(dt, env);
+    r.objects.drawBobbers(r.figures, dt, this.seconds, this.world, env);
     r.figures.end();
     r.items.update(dt, this.seconds, this.world, env, cam, this.chest);
     r.objects.update(dt, this.seconds, this.world, env);
@@ -849,7 +889,7 @@ export class Game {
     const eye = cam.position.clone();
     const ps = playerState.value;
     this.players.drawSelf(
-      { id: -1, name: '', color: 0xf2b544, x: eye.x, y: eye.y - b.eyeHeight, z: eye.z, yaw: p.yaw, pitch: p.pitch, held: p.held()?.id ?? 0, armor: ps?.armor.map((s) => s?.id ?? 0), sneak: b.sneaking, sleeping: p.sleeping, act: this.swings },
+      { id: -1, name: '', color: 0xf2b544, x: eye.x, y: eye.y - b.eyeHeight, z: eye.z, yaw: p.yaw, pitch: p.pitch, held: p.held()?.id ?? 0, armor: ps?.armor.map((s) => s?.id ?? 0), sneak: b.sneaking, sleeping: p.sleeping, act: this.swings, ride: p.ride?.id, seat: p.ride?.seat },
       dt,
       this.seconds,
       this.world,
@@ -888,6 +928,16 @@ export class Game {
 
   private footsteps(wasGround: boolean): void {
     const b = this.player.body;
+    const ride = this.player.ride;
+    if (ride) {
+      // Ruderschläge plätschern
+      this.stepDistance += Math.hypot(ride.boat.x - ride.boat.prevX, ride.boat.z - ride.boat.prevZ);
+      if (this.stepDistance > 3.4) {
+        this.stepDistance = 0;
+        this.sound.step(WATER, false);
+      }
+      return;
+    }
     if (b.inWater && !wasGround && b.onGround === false && Math.abs(b.vy) > 0.3) this.sound.play('splash');
     if (!b.onGround || b.flying) return;
     this.stepDistance += Math.hypot(b.x - b.prevX, b.z - b.prevZ);
@@ -935,12 +985,13 @@ export class Game {
       if (inp.wasPressed('view')) this.view = ((this.view + 1) % 3) as 0 | 1 | 2;
       if (inp.wasPressed('hud')) hudHidden.value = !hudHidden.value;
     }
-    if (inp.wasPressed('goals') && screen.value === 'playing' && was === 'playing') {
-      this.suppressPause = true;
-      screen.value = 'goals';
-      this.input.unlock();
-      return;
-    }
+    for (const name of ['goals', 'map'] as const)
+      if (inp.wasPressed(name) && screen.value === 'playing' && was === 'playing') {
+        this.suppressPause = true;
+        screen.value = name;
+        this.input.unlock();
+        return;
+      }
     if (inp.wasPressed('inventory')) {
       if (screen.value === 'playing' && was === 'playing') this.openInventory();
       else if (screen.value === 'inventory' && was === 'inventory') this.closeInventory();
@@ -1083,6 +1134,7 @@ export class Game {
     // Offenes Fenster schliessen, damit Items im Crafting-Raster zurück ins Inventar gehen
     this.transport.send({ t: 'closeWindow' });
     if (playerState.value) this.reportScore(playerState.value, true);
+    await this.map.save();
     if (this.remote) {
       const t = this.remote.transport;
       if (t.open && !this.leaving) {
