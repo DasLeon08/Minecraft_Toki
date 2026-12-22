@@ -3,8 +3,13 @@ import { keybindings, type Action } from './keybindings';
 /** Tasten, mit denen der Browser sonst die (einbettende) Seite scrollt oder den Fokus verschiebt. */
 const SCROLL_KEYS = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']);
 
-/** So lange nach dem Einfangen zählen Mausbewegungen noch nicht. */
+/** Direkt nach dem Einfangen zählen Mausbewegungen noch nicht. */
 const SETTLE_MS = 90;
+/** So lange kann der Sprung zur Bildmitte auf langsamen Rechnern auf sich warten lassen. */
+const JUMP_MS = 1500;
+/** Grösser als jede Handbewegung zwischen zwei Ereignissen: als erste bzw. als spätere Bewegung. */
+const FIRST_JUMP_PX = 40;
+const JUMP_PX = 120;
 
 function isTextField(t: EventTarget | null): boolean {
   if (!(t instanceof HTMLElement)) return false;
@@ -29,8 +34,10 @@ export class Input {
   free = false;
   onLockChange: ((locked: boolean) => void) | null = null;
   private everLocked = false;
-  /** Mausbewegungen vor diesem Zeitpunkt (Ereigniszeit) werden verworfen. */
-  private settleUntil = 0;
+  /** Zeitpunkt des Einfangens (Ereigniszeit). */
+  private lockedAt = 0;
+  /** Seit dem Einfangen ist noch keine echte Bewegung angekommen. */
+  private fresh = false;
   /** Mausposition im Spielfeld (−1 … 1) für das Weiterdrehen am Rand. */
   private edgeX = 0;
   private edgeY = 0;
@@ -72,8 +79,7 @@ export class Input {
         this.edgeY = ((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1;
       }
       if (!this.locked) return;
-      // Beim Einfangen meldet der Browser oft noch den Sprung der Maus zur Bildmitte: nicht mitdrehen
-      if (!this.free && e.timeStamp < this.settleUntil) return;
+      if (!this.free && this.isJump(e)) return;
       this.mouseDX += e.movementX;
       this.mouseDY += e.movementY;
     });
@@ -102,12 +108,26 @@ export class Input {
     on(document, 'pointerlockchange', (e) => {
       const locked = document.pointerLockElement === this.element;
       if (locked) {
-        this.settleUntil = e.timeStamp + SETTLE_MS;
+        this.lockedAt = e.timeStamp;
+        this.fresh = true;
         this.everLocked = true;
         this.free = false;
       }
       this.setLocked(locked);
     });
+  }
+
+  /**
+   * Nach dem Einfangen meldet der Browser den Sprung der Maus zur Bildmitte als Bewegung – manchmal sofort,
+   * auf langsamen Rechnern erst später. Der Blick soll dabei nicht mitspringen.
+   */
+  private isJump(e: MouseEvent): boolean {
+    const size = Math.abs(e.movementX) + Math.abs(e.movementY);
+    const age = e.timeStamp - this.lockedAt;
+    if (size === 0 || age < SETTLE_MS) return true;
+    const jump = age < JUMP_MS && size > (this.fresh ? FIRST_JUMP_PX : JUMP_PX);
+    if (!jump) this.fresh = false;
+    return jump;
   }
 
   private setLocked(locked: boolean): void {

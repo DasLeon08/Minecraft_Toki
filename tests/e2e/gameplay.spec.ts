@@ -233,6 +233,10 @@ test('Der Blick springt nicht, wenn der Browser die Maus erst verspätet einfän
         }, 400);
       });
     } as typeof request;
+    // Der Sprung selbst, wie ihn ein ausgelasteter Rechner erst lange nach dem Einfangen meldet
+    document.addEventListener('pointerlockchange', () => {
+      if (document.pointerLockElement) setTimeout(() => document.dispatchEvent(new MouseEvent('mousemove', { movementX: 540, movementY: -210 })), 300);
+    });
   });
   const { errors, p } = await start(page, 'Blick');
   await page.evaluate(([x, y, z]) => window.__bc.setBlock(x, y, z - 2, 29), [p.x, p.y, p.z]);

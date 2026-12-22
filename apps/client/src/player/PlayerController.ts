@@ -196,7 +196,8 @@ export class PlayerController {
   frame(dt: number, camera: THREE.PerspectiveCamera, alpha: number, sensitivity: number, invertY: boolean, canInteract: boolean): void {
     this.clock += dt;
     const inp = this.input;
-    if (inp.locked && !this.sleeping) {
+    // Nur beim Spielen umschauen: Ist ein Fenster offen, bewegt die Maus bloss den Zeiger
+    if (inp.locked && !this.sleeping && canInteract) {
       const k = 0.0022 * (sensitivity / 100) * (this.drawProgress > 0.5 ? 0.7 : 1);
       const dYaw = -inp.mouseDX * k;
       const dPitch = -inp.mouseDY * k * (invertY ? -1 : 1);
