@@ -2,6 +2,7 @@
  * Spielabläufe der Version 0.3 mit echten Klicks und Tasten:
  * Schaltung mit Hebel und Lampe, Kahn fahren, angeln, Karte mit Wegpunkten.
  */
+import { LANDMARK_NAMES } from '../../packages/shared/src/gen/landmarks';
 import { expect, test, type Page } from '@playwright/test';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -284,6 +285,8 @@ test('Sternenlinse trägt nachts Bauwerke in die Karte ein', async ({ page }) =>
   await rightClick(page);
   await page.waitForFunction(() => (window as any).__bc.waypoints().length > 0);
   const names: string[] = await page.evaluate(() => (window as any).__bc.waypoints().map((w: any) => w.name));
-  for (const n of names) expect(n).toMatch(/^(Dorf [A-ZÄÖÜ][a-zäöü]+|Schiffswrack|Waldhütte|Wüstenbrunnen|Sternwarte)$/);
+  // Alle Wahrzeichen des Spiels sind erlaubt, auch künftige
+  const known: string[] = Object.values(LANDMARK_NAMES);
+  for (const n of names) expect(known.includes(n) || /^Dorf [A-ZÄÖÜ][a-zäöü]+$/.test(n), n).toBe(true);
   expect(errors).toEqual([]);
 });
