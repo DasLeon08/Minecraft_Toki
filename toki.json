@@ -5,14 +5,14 @@
   "controls": "WASD move, Space jump, Shift sneak, R sprint, left click mine or attack, right click place or use (hold: eat, bow, shield), E inventory, F swap hands, 1-9 hotbar, M map, B blueprints, G goals, V camera, T chat, Esc pause",
   "category": "adventure",
   "engine": "Three.js",
-  "version": "0.4.1",
-  "update_title": "The Star Rim",
+  "version": "0.6.0",
+  "update_title": "Beneath the Surface",
   "notes": [
-    "Wake a star lens and travel to floating islands under endless night",
-    "Face the Pale Moth: only light makes it vulnerable",
-    "Low gravity, glowing ferns, star glass and silver trees",
-    "Blueprints (B): save, rotate and share your buildings",
-    "Boats, fishing, wiring, elixirs, tameable moss foxes"
+    "Three cave landscapes: moss grottoes, crystal caverns and dripstone halls",
+    "The Sunken Workshop: a hidden ruin with working machine puzzles",
+    "The Listener is blind and hunts by sound, so sneak past it",
+    "Jobs for villagers, rails with mine carts and a daily challenge",
+    "Crystal crabs, cave newts, glow berries and a miner helmet"
   ],
   "cover_image": "bilder/titelbild.png",
   "screenshots": [
@@ -36,6 +36,14 @@
       "name_de": "Überlebte Tage",
       "score_order": "high",
       "score_format": "points"
+    },
+    {
+      "id": "tag",
+      "name": "Daily challenge",
+      "name_de": "Tagesaufgabe",
+      "score_order": "high",
+      "score_format": "points",
+      "day_list": true
     }
   ],
   "multiplayer": true,
