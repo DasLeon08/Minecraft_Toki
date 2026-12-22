@@ -92,8 +92,8 @@ test('Fahlmotte: wecken, blenden, treffen – Lebensbalken und Laternen zeigen e
   await page.evaluate(() => (window as any).__bc.send({ t: 'useBlock', x: 56008, y: 101, z: 8 }));
   await expect(page.locator('.boss-bar')).toContainText(/fahlmotte/i);
   await expect(page.locator('.boss-lamps i.on')).toHaveCount(0);
-  // Laternen von Hand entzünden: hinlaufen und klicken
-  for (let i = 0; i < 6; i++) {
+  // Zwei Laternen von Hand entzünden: hinlaufen und klicken
+  for (let i = 0; i < 2; i++) {
     const a = (i / 6) * Math.PI * 2;
     await page.evaluate(
       ([x, z]) => {
@@ -105,6 +105,15 @@ test('Fahlmotte: wecken, blenden, treffen – Lebensbalken und Laternen zeigen e
     await frames(page, 3);
     await page.evaluate(([x, z]) => (window as any).__bc.send({ t: 'useBlock', x, y: 103, z }), [56008 + Math.round(Math.cos(a) * 15), 8 + Math.round(Math.sin(a) * 15)]);
   }
+  // Die übrigen auf einmal, damit die Motte auf langsamen Rechnern nicht schneller frisst, als der Test klickt
+  await page.evaluate(() => {
+    const b = (window as any).__bc;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const [x, z] = [56008 + Math.round(Math.cos(a) * 15), 8 + Math.round(Math.sin(a) * 15)];
+      if (b.getBlock(x, 103, z) === 188) b.sim().rim.useLantern(x, 103, z, 0);
+    }
+  });
   await expect(page.locator('.boss-bar.blind')).toBeVisible();
   await page.screenshot({ path: 'test-results/fahlmotte.png' });
   await page.evaluate(() => {

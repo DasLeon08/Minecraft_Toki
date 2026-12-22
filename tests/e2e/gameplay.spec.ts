@@ -285,6 +285,10 @@ test('Tiere züchten, Gegner besiegen, Erfahrung sammeln, essen', async ({ page 
   await page.evaluate(([x, y, z]) => {
     window.__bc.mobSpawning(false);
     window.__bc.setTime(18000);
+    // Arena mit Wänden: sonst stossen Treffer den Spieler den Hang hinunter ins Wasser
+    for (let dx = -3; dx <= 3; dx++)
+      for (let dz = -6; dz <= 2; dz++)
+        for (let dy = -1; dy < 4; dy++) window.__bc.setBlock(x + dx, y + dy, z + dz, dy < 0 || Math.abs(dx) === 3 || dz === -6 || dz === 2 ? 1 : 0);
     window.__bc.teleport(x + 0.5, y, z + 0.5, false);
     window.__bc.spawnMob(4, x + 0.5, y, z - 3.5);
   }, [p.x, p.y, p.z]);

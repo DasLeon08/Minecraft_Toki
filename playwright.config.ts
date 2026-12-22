@@ -9,6 +9,7 @@ export default defineConfig({
   testDir: 'tests/e2e',
   // Grosszügig: CI-Rechner ohne Grafikkarte zeichnen während des Ladens nur wenige Bilder pro Sekunde
   timeout: 300_000,
+  expect: { timeout: 20_000 },
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
