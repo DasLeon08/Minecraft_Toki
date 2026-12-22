@@ -8,6 +8,7 @@ import { define, defs, MAX_BLOCK_ID, RenderLayer, Shape, type BlockDef } from '.
 export * from './blockCore';
 export * from './blocksExtra';
 export * from './blocksGlimm';
+export * from './blocksDeko';
 
 export const AIR = define(0, {
   key: 'luft',

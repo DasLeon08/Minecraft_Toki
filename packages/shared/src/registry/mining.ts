@@ -37,6 +37,7 @@ import {
   LUMIT_ORE,
   OAK_LEAVES,
   PATH,
+  POT_PLANTS,
   PUMPKIN_STEM,
   RUNE_ORE,
   SAPLINGS,
@@ -45,6 +46,7 @@ import {
   SNOWY_GRASS,
   SPAWNER,
   SPRUCE_LEAVES,
+  STAINED_GLASS,
   STONE,
   STONE_BRICKS,
   SWAMP_LEAVES,
@@ -147,6 +149,8 @@ export function blockDrops(blockId: number, toolItem: number | null, rand: () =>
       return one(DIRT);
     case 'stoesserkopf':
       return [];
+    case 'topf':
+      return [...one(def.base), ...(def.state ? one(POT_PLANTS[def.state - 1]) : [])];
     case 'crop': {
       const ripe = def.state === (def.base === WHEAT[0] ? 7 : 3);
       if (def.base === WHEAT[0]) return ripe ? [{ id: WHEAT_ITEM, count: 1 }, ...one(WHEAT_SEEDS, range(1, 3 + (ctx.fortune ?? 0)))] : one(WHEAT_SEEDS);
@@ -183,6 +187,14 @@ export function blockDrops(blockId: number, toolItem: number | null, rand: () =>
     case CLAY:
       return one(CLAY);
     case GLASS:
+    case STAINED_GLASS[0]:
+    case STAINED_GLASS[1]:
+    case STAINED_GLASS[2]:
+    case STAINED_GLASS[3]:
+    case STAINED_GLASS[4]:
+    case STAINED_GLASS[5]:
+    case STAINED_GLASS[6]:
+    case STAINED_GLASS[7]:
     case SPAWNER:
     case LOOT_CHEST:
     case SNOW_LAYER:

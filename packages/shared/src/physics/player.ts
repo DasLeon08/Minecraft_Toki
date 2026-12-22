@@ -38,6 +38,10 @@ export interface MoveInput {
   yaw: number;
   /** Tempo-Faktor (z. B. beim Bogenspannen oder in Sporen), Standard 1. */
   speed?: number;
+  /** Elixiere: Stufe der Eile und der Sprungkraft, sanftes Gleiten. */
+  haste?: number;
+  leap?: number;
+  glide?: boolean;
 }
 
 export interface PhysicsEvents {
@@ -155,10 +159,10 @@ export class PlayerBody {
       this.fallDistance = 0;
     } else {
       const slip = this.onGround ? GROUND_SLIP : AIR_SLIP;
-      const speed = this.sprinting ? SPRINT : WALK;
+      const speed = (this.sprinting ? SPRINT : WALK) * (1 + 0.2 * (input.haste ?? 0));
       const accel = this.onGround ? speed * (0.16277136 / (slip * slip * slip)) : this.sprinting ? 0.026 : 0.02;
       if (input.jump && this.onGround) {
-        this.vy = JUMP;
+        this.vy = JUMP + 0.1 * (input.leap ?? 0);
         events.jumped = true;
         if (this.sprinting) {
           this.vx += -Math.sin(input.yaw) * 0.2;
@@ -177,6 +181,10 @@ export class PlayerBody {
       this.move(world, this.vx, this.vy, this.vz, this.sneaking && wasGround);
       if (this.onLadder && (this.horizontalCollision || input.jump)) this.vy = 0.2;
       this.vy = (this.vy - GRAVITY) * AIR_DRAG;
+      if (input.glide && this.vy < -0.12) {
+        this.vy = -0.12;
+        this.fallDistance = 0;
+      }
       this.vx *= slip;
       this.vz *= slip;
     }

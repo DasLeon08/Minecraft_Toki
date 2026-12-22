@@ -26,6 +26,8 @@ import {
 import { hudIcon } from './icons';
 import { GoalsScreen, GoalToast } from './Goals';
 import { CompassBar, MapScreen } from './MapScreen';
+import { EffectList } from './Effects';
+import { SignScreen } from './SignScreen';
 import { PixelText } from './PixelText';
 import { Hotbar, InventoryScreen } from './Inventory';
 import {
@@ -551,6 +553,7 @@ function Hud() {
       )}
       <SleepOverlay />
       <CompassBar />
+      <EffectList />
       <GoalToast />
       {playing && eatProgress.value > 0 && (
         <div class="eat-bar">
@@ -898,6 +901,7 @@ export function App() {
     s === 'chat' ||
     s === 'goals' ||
     s === 'map' ||
+    s === 'sign' ||
     ((s === 'settings' || s === 'keys') && settingsReturn.value === 'paused');
   return (
     <div class={`app ${inGame ? 'in-game' : ''}`}>
@@ -915,6 +919,7 @@ export function App() {
       {s === 'dead' && <DeathScreen />}
       {s === 'goals' && <GoalsScreen />}
       {s === 'map' && <MapScreen />}
+      {s === 'sign' && <SignScreen />}
       {s === 'keys' && <KeysScreen />}
       {s === 'multiplayer' && <MultiplayerScreen />}
       {s === 'chat' && <ChatInput />}

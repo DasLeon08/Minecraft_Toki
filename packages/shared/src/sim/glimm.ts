@@ -35,11 +35,12 @@ import {
   WOOD_PLATE,
   type BlockDef,
 } from '../registry/blocks';
-import { ARROW, BUCKET, COMPOST, EGG, FIRE_STEEL, LAVA_BUCKET, WATER_BUCKET, XP_ORB } from '../registry/items';
+import { ARROW, BUCKET, COMPOST, EGG, FIRE_STEEL, getItem, LAVA_BUCKET, WATER_BUCKET, XP_ORB } from '../registry/items';
 import type { ChunkColumn } from '../world/ChunkColumn';
 import { isWire, wireLinks, wirePoints } from '../world/glimmWire';
 import { fertilize } from './blockActions';
 import { blockEntityTypeFor } from './blockEntities';
+import { BREW_PLANTS, isAgent, isBottle } from './effects';
 import { keyPos, posKey } from './fluids';
 import type { ItemStack } from './inventory';
 import { stateOf } from './placement';
@@ -895,6 +896,17 @@ export class Glimmwerk {
     const be = this.sim.getBlockEntity(x, y, z) ?? this.sim.ensureBlockEntity(x, y, z, id);
     if (!be) return false;
     const one: ItemStack = { ...stack, count: 1 };
+    if (be.type === 'tafel') return false;
+    if (be.type === 'kessel') {
+      // Von oben Pflanze und Zutat, von der Seite Brennstoff und Flaschen
+      const c = be.container;
+      if (dir === 5) return BREW_PLANTS.has(one.id) ? c.addTo(0, one) : isAgent(one.id) && c.addTo(1, one);
+      if (isBottle(one.id)) {
+        const free = [3, 4, 5].find((k) => !c.slots[k]);
+        return free !== undefined && c.addTo(free, one);
+      }
+      return fuelTicks(one.id) > 0 && c.addTo(2, one);
+    }
     if (be.type !== 'furnace') return be.container.add(one) === null;
     // Schmelze: von oben kommt das Schmelzgut, von der Seite der Brennstoff
     const i = dir === 5 ? 0 : 1;
@@ -908,9 +920,9 @@ export class Glimmwerk {
     const be = this.sim.getBlockEntity(x, y, z);
     if (!be) return null;
     const slots = be.container.slots;
-    for (let i = be.type === 'furnace' ? 2 : 0; i < slots.length; i++) {
+    for (let i = be.type === 'furnace' ? 2 : be.type === 'kessel' ? 3 : 0; i < slots.length; i++) {
       const s = slots[i];
-      if (!s) continue;
+      if (!s || (be.type === 'kessel' && !getItem(s.id)?.elixir)) continue;
       const one: ItemStack = { ...s, count: 1 };
       if (!fits(one)) continue;
       if (--s.count <= 0) slots[i] = null;

@@ -35,8 +35,9 @@ import { hashInts, Rng } from '../util/hash';
 import { columnIndex } from '../world/coords';
 import type { ChunkColumn } from '../world/ChunkColumn';
 import type { World } from '../world/World';
-import { BlockActions } from './blockActions';
-import { blockEntityTypeFor, createBlockEntity, type BlockEntity } from './blockEntities';
+import { BlockActions, inReach } from './blockActions';
+import { blockEntityTypeFor, cleanSign, createBlockEntity, type BlockEntity } from './blockEntities';
+import { Effect } from './effects';
 import { explode } from './explosion';
 import { FluidSim, keyPos, LAVA_TYPE, posKey, WATER_TYPE } from './fluids';
 import { tickFurnaces } from './furnaces';
@@ -390,8 +391,23 @@ export class Sim {
           p.dirty = true;
         }
         break;
-      case 'eat':
-        if (p.eat()) this.sound('eat', p.x, p.y, p.z);
+      case 'eat': {
+        const elixir = getItem(p.inHand(!!msg.off)?.id ?? 0)?.elixir;
+        if (!p.eat(!!msg.off)) break;
+        this.sound(elixir ? 'drink' : 'eat', p.x, p.y, p.z);
+        if (elixir) this.particles('rune', p.x, p.y + 1, p.z, 8);
+        break;
+      }
+      case 'swapHands':
+        p.swapHands();
+        break;
+      case 'block': {
+        const on = !!msg.on && !!p.shieldHand() && !p.vehicle;
+        if (on !== p.blockStart >= 0) p.blockStart = on ? this.tickCount : -1;
+        break;
+      }
+      case 'setText':
+        this.setText(p, msg.x, msg.y, msg.z, msg.lines);
         break;
       case 'drop':
         this.dropHeld(p, msg.all);
@@ -473,11 +489,12 @@ export class Sim {
     }
     if (m.sprinting && dist < 2) p.addExhaustion(0.1 * dist);
     if (m.jumped) p.addExhaustion(m.sprinting ? 0.2 : 0.05);
-    if (m.landedFrom > 3 && !m.inWater) {
+    const safe = 3 + 1.5 * p.effect(Effect.Sprung);
+    if (m.landedFrom > safe && !m.inWater) {
       // Heuballen federn den Sturz ab
       const below = this.world.getBlock(Math.floor(p.x), Math.floor(p.y - 0.3), Math.floor(p.z));
       const soft = defs[below]?.key === 'bc:strohballen' ? 0.2 : defs[below]?.kind === 'bed' ? 0.5 : 1;
-      if (this.hurtPlayer(p, Math.ceil((m.landedFrom - 3) * soft), 'fall')) this.particles('land', p.x, p.y + 0.05, p.z, 10, below);
+      if (this.hurtPlayer(p, Math.ceil((m.landedFrom - safe) * soft), 'fall')) this.particles('land', p.x, p.y + 0.05, p.z, 10, below);
     }
     // Hohe Sprünge zertrampeln Ackerboden
     if (m.landedFrom > 1.1) {
@@ -486,9 +503,32 @@ export class Sim {
     }
   }
 
+  /** Hält der Schild den Treffer auf? Er deckt den Halbkreis nach vorn und nutzt sich dabei ab. */
+  private shielded(p: PlayerState, amount: number, cause: DamageCause, push: PushInfo): boolean {
+    if (p.blockStart < 0 || this.tickCount - p.blockStart < 4 || !['mob', 'arrow', 'explosion'].includes(cause)) return false;
+    const hand = p.shieldHand();
+    if (!hand) {
+      p.blockStart = -1;
+      return false;
+    }
+    const dx = push.x - p.x;
+    const dz = push.z - p.z;
+    const l = Math.hypot(dx, dz);
+    if (l > 0.01 && (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / l < 0.1) return false;
+    this.sound('shield', p.x, p.y + 1, p.z);
+    if (p.damageHeldTool(Math.max(1, Math.ceil(amount / 2)), hand === 'neben')) {
+      p.blockStart = -1;
+      this.sound('toolBreak', p.x, p.y, p.z);
+    }
+    if (l > 0.01) this.emit({ t: 'push', vx: (-dx / l) * 0.18, vy: 0, vz: (-dz / l) * 0.18 }, p.id);
+    this.goal(p, 'schild');
+    return true;
+  }
+
   /** Verletzt einen Spieler. Gibt true zurück, wenn der Treffer zählte. */
   hurtPlayer(p: PlayerState, amount: number, cause: DamageCause, push?: PushInfo): boolean {
     if (p.dead || amount <= 0) return false;
+    if (push && this.shielded(p, amount, cause, push)) return false;
     if (push?.killer) p.lastKiller = push.killer;
     const before = p.health;
     const died = p.damage(amount, cause);
@@ -520,6 +560,7 @@ export class Sim {
     let damage = (tool?.attack ?? 1) * (0.2 + 0.8 * charge * charge);
     const sharp = runeLevel(held, Rune.Schaerfe);
     if (sharp) damage += (0.5 * sharp + 0.5) * charge;
+    damage += 2.5 * p.effect(Effect.Kraft) * charge;
     const crit = charge > 0.85 && !p.onGround && p.fallSpeed < 0 && !p.inWater && !p.onLadder && !p.sprinting;
     if (crit) damage *= 1.5;
     return { damage, crit, charge };
@@ -623,7 +664,7 @@ export class Sim {
     this.vehicles.dismount(p);
     if (!this.rules.keepInventory) {
       // Inventar und ein Teil der Erfahrung fallen heraus
-      for (const c of [p.inventory.main, p.inventory.armor])
+      for (const c of [p.inventory.main, p.inventory.armor, p.inventory.offhand])
         for (let i = 0; i < c.size; i++) {
           const s = c.slots[i];
           if (s) this.spawnItem(s, p.x, p.y + 1, p.z);
@@ -802,6 +843,17 @@ export class Sim {
       col.modified = true;
     }
     return be;
+  }
+
+  /** Beschriftet eine Schrifttafel. */
+  private setText(p: PlayerState, x: number, y: number, z: number, lines: unknown): void {
+    if (![x, y, z].every(Number.isInteger) || !inReach(p, x, y, z, 3)) return;
+    const be = this.getBlockEntity(x, y, z);
+    if (be?.type !== 'tafel') return;
+    be.lines = cleanSign(lines);
+    const col = this.world.getColumn(x >> 4, z >> 4);
+    if (col) col.modified = true;
+    this.emit({ t: 'text', x, y, z, lines: be.lines });
   }
 
   /** Setzt einen Block autoritativ, benachrichtigt alle Clients und aktualisiert die Umgebung. */
@@ -1119,7 +1171,7 @@ export class Sim {
     if (p.health < before) this.emit({ t: 'hurt', yaw: p.yaw }, p.id);
     // Jeder Tod wird genau einmal behandelt, egal woher der Schaden kam
     if (p.dead && !p.deathHandled) this.onDeath(p);
-    if (p.window?.win.kind === 'furnace') this.windows.send(p);
+    if (p.window?.win.kind === 'furnace' || p.window?.win.kind === 'kessel') this.windows.send(p);
     if (p.window?.mob) {
       const m = this.mobs.list.get(p.window.mob);
       if (!m || m.dying > 0 || Math.hypot(m.x - p.x, m.z - p.z) > 7) this.windows.close(p);

@@ -296,7 +296,9 @@ describe('Tiere', () => {
   });
 
   it('jede Kreatur hat Namen, Beute mit gültigen Items und passende Werte', () => {
-    expect(MOBS.length).toBe(10);
+    // Jeder Typ hat genau einen Eintrag an seiner Stelle (die Nummer steht in Nachrichten)
+    expect(MOBS.map((d) => d.type)).toEqual(Object.values(MobType).filter((v) => typeof v === 'number'));
+    expect(new Set(MOBS.map((d) => d.key)).size).toBe(MOBS.length);
     for (const d of MOBS) {
       expect(d.name.length).toBeGreaterThan(3);
       for (let i = 0; i < 20; i++) for (const l of d.loot(Math.random, { burning: i % 2 === 0, sheared: false, variant: 0 })) expect(getItem(l.id)).toBeTruthy();

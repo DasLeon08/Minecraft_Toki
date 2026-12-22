@@ -15,7 +15,11 @@ import {
   selectionBoxes,
   Frame,
   ChunkColumn,
+  cleanSign,
+  columnIndex,
   columnKey,
+  createBlockEntity,
+  Effect,
   DEFAULT_HOTBAR,
   encodeColumn,
   getBlock,
@@ -63,6 +67,7 @@ import {
   goalToast,
   hudHidden,
   mapPoints,
+  signEdit,
   hurtAt,
   sleepInfo,
   worldRules,
@@ -558,6 +563,16 @@ export class Game {
       case 'teleport':
         this.player.body.setPosition(ev.x, ev.y, ev.z);
         break;
+      case 'text':
+        if (this.remote) this.setSignText(ev.x, ev.y, ev.z, ev.lines);
+        break;
+      case 'editText':
+        if (screen.value !== 'playing') break;
+        signEdit.value = { x: ev.x, y: ev.y, z: ev.z, lines: ev.lines };
+        this.suppressPause = true;
+        screen.value = 'sign';
+        this.input.unlock();
+        break;
       case 'ride':
         this.player.setRide(ev.mob, ev.seat, ev.x, ev.y, ev.z, ev.yaw);
         if (ev.mob) showNotice(ev.seat === 0 ? `Rudern mit den Lauftasten, aussteigen mit ${keyLabel(keybindings.value.sneak[0] ?? 'ShiftLeft')}.` : `Aussteigen mit ${keyLabel(keybindings.value.sneak[0] ?? 'ShiftLeft')}.`);
@@ -615,6 +630,25 @@ export class Game {
 
   recipe(index: number, all: boolean): void {
     this.transport.send({ t: 'recipe', index, all });
+  }
+
+  /** Mehrspieler: Text einer Tafel in der eigenen Kopie der Welt nachführen. */
+  private setSignText(x: number, y: number, z: number, lines: string[]): void {
+    const col = this.world.getColumn(x >> 4, z >> 4);
+    if (!col) return;
+    const be = createBlockEntity('tafel');
+    if (be.type === 'tafel') be.lines = cleanSign(lines);
+    col.blockEntities.set(columnIndex(x & 15, y, z & 15), be);
+  }
+
+  /** Beschriftung übernehmen und weiterspielen. */
+  finishSign(lines: string[]): void {
+    const e = signEdit.value;
+    if (!e || screen.value !== 'sign') return;
+    signEdit.value = null;
+    this.transport.send({ t: 'setText', x: e.x, y: e.y, z: e.z, lines });
+    screen.value = 'playing';
+    void this.lock(true);
   }
 
   /** Eigene Lage, Bett und Mitspieler für Karte und Kompass. */
@@ -843,6 +877,8 @@ export class Game {
     r.figures.end();
     r.items.update(dt, this.seconds, this.world, env, cam, this.chest);
     r.objects.update(dt, this.seconds, this.world, env);
+    r.signs.update(dt, b.x, b.z, this.world, env);
+    r.nightVision = this.player.effect(Effect.Nachtsicht) > 0;
     r.particles.update(dt, this.world, env, r.canvas.height);
     r.inLava = getBlock(this.world.getBlock(Math.floor(cam.position.x), Math.floor(cam.position.y), Math.floor(cam.position.z))).lavaLevel >= 0;
 
@@ -867,6 +903,8 @@ export class Game {
     entityLight(this.world, cam.position.x, cam.position.y, cam.position.z, env, this.handLight);
     r.hand.update(dt, {
       itemId: this.player.held()?.id ?? 0,
+      offId: playerState.value?.offhand?.id ?? 0,
+      guard: this.player.blocking,
       bob: this.player.bobPhase,
       moving: b.flying ? 0 : this.player.moving,
       eating: this.player.eatProgress,
@@ -889,7 +927,7 @@ export class Game {
     const eye = cam.position.clone();
     const ps = playerState.value;
     this.players.drawSelf(
-      { id: -1, name: '', color: 0xf2b544, x: eye.x, y: eye.y - b.eyeHeight, z: eye.z, yaw: p.yaw, pitch: p.pitch, held: p.held()?.id ?? 0, armor: ps?.armor.map((s) => s?.id ?? 0), sneak: b.sneaking, sleeping: p.sleeping, act: this.swings, ride: p.ride?.id, seat: p.ride?.seat },
+      { id: -1, name: '', color: 0xf2b544, x: eye.x, y: eye.y - b.eyeHeight, z: eye.z, yaw: p.yaw, pitch: p.pitch, held: p.held()?.id ?? 0, armor: ps?.armor.map((s) => s?.id ?? 0), sneak: b.sneaking, sleeping: p.sleeping, act: this.swings, ride: p.ride?.id, seat: p.ride?.seat, off: ps?.offhand?.id, guard: p.blocking },
       dt,
       this.seconds,
       this.world,

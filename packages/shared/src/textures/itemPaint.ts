@@ -1,6 +1,7 @@
 /** Item-Sprites: eigene Pixelmasken ('.' = durchsichtig). */
 import type { TextureName } from '../registry/textures';
 import { shade, sprite, type Painter } from './canvas';
+import { DEKO_ITEM_PAINTERS } from './dekoPaint';
 import { ITEM_PAINTERS_3 } from './itemPaint3';
 
 const HANDLE = { h: 0x9a6c40, H: 0x5e4024 };
@@ -256,6 +257,7 @@ const NEW: Partial<Record<TextureName, Painter>> = {
 export const ITEM_PAINTERS: Partial<Record<TextureName, Painter>> = {
   ...NEW,
   ...ITEM_PAINTERS_3,
+  ...DEKO_ITEM_PAINTERS,
   stock: stick,
   kohle: coal,
   eisenbarren: ingot,

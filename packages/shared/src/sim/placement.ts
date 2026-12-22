@@ -132,6 +132,15 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
       const h = get(x + DIR_X[f], y + DIR_Y[f], z + DIR_Z[f]);
       return h < 0 || (defs[h]?.kind === 'stoesserkopf' && defs[h].state % 6 === f);
     }
+    case 'teppich':
+      return below !== 0;
+    case 'topf':
+      return supportsTop(below);
+    case 'tafel': {
+      if (d.state < 4) return supportsTop(below);
+      const w = get(x - FDX[d.state - 4], y, z - FDZ[d.state - 4]);
+      return w < 0 || defs[w].solid;
+    }
     case 'stoesserkopf': {
       const f = d.state % 6;
       const b = get(x - DIR_X[f], y - DIR_Y[f], z - DIR_Z[f]);
@@ -167,7 +176,7 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
   return true;
 }
 
-const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf']);
+const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf', 'teppich', 'topf', 'tafel']);
 
 /** Blöcke mit eigenen Regeln für `canStay` (sonst muss nichts geprüft werden). */
 export function needsSupport(id: number): boolean {
@@ -283,6 +292,10 @@ export function resolvePlacement(get: GetBlock, base: number, hit: PlaceHit, yaw
       break;
     case 'trichter':
       id = stateOf(def.base, hit.ny !== 0 || inPlace ? 0 : ((facingOf(hit.nx, hit.nz) + 2) & 3) + 1);
+      break;
+    case 'tafel':
+      if (hit.ny === 0 && !inPlace) id = stateOf(def.base, 4 + facingOf(hit.nx, hit.nz));
+      else id = stateOf(def.base, (look + 2) & 3);
       break;
     case 'falltuer':
       id = stateOf(def.base, (hit.ny === 0 && !inPlace ? facingOf(hit.nx, hit.nz) : (look + 2) & 3) + (upper ? 8 : 0));

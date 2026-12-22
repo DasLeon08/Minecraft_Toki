@@ -178,3 +178,51 @@ test('Karte: Taste M, Wegpunkt setzen, bleibt nach dem Neuladen erhalten', async
   await expect(page.locator('.map-item')).toContainText('Lagerplatz am See');
   expect(errors).toEqual([]);
 });
+
+test('Einrichtung: Tafel beschriften, Schild in die Nebenhand, Elixier brauen und trinken', async ({ page }) => {
+  const { errors, p } = await start(page, 'survival', false);
+  await hold(page, 'schrifttafel');
+  await aim(page, p.x + 0.5, p.y, p.z - 1.5);
+  await rightClick(page);
+  await expect(page.locator('.sign-board input').first()).toBeFocused();
+  await page.keyboard.type('Eier & Milch');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Gemeinsam teilen');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => (window as any).__bc.screen === 'playing');
+  await page.waitForFunction(() => (window as any).__bc.signs() === 1);
+  await page.screenshot({ path: 'test-results/neu-tafel.png' });
+
+  await page.evaluate(() => (window as any).__bc.simulateLock());
+  await hold(page, 'rundschild');
+  await page.keyboard.press('KeyF');
+  await page.waitForFunction(() => (window as any).__bc.state().offhand?.id === (window as any).__bc.itemId('rundschild'));
+  await expect(page.locator('.hotbar .offhand img')).toBeVisible();
+
+  await page.evaluate(([x, y, z]) => {
+    const b = (window as any).__bc;
+    b.setBlock(x + 2, y, z, 180);
+    for (const [k, n] of [['wasserflasche', 1], ['sonnenkelch', 1], ['kohle', 1]] as const) b.give(b.itemId(k), n);
+  }, [p.x, p.y, p.z]);
+  await aim(page, p.x + 2.5, p.y + 0.6, p.z + 0.5);
+  await rightClick(page);
+  await page.waitForFunction(() => (window as any).__bc.screen === 'inventory');
+  for (const k of ['wasserflasche', 'sonnenkelch', 'kohle']) {
+    const i = await page.evaluate((k) => (window as any).__bc.window().findIndex((s: any) => s?.id === (window as any).__bc.itemId(k)), k);
+    await page.click(`[data-slot="${i}"]`, { modifiers: ['Shift'] });
+  }
+  await expect(page.locator('.kettle-hint')).toContainText('Elixier der Eile');
+  await page.evaluate(() => (window as any).__bc.tick(300));
+  await page.waitForFunction(() => (window as any).__bc.window()[3]?.id === (window as any).__bc.itemId('elixier_eile'));
+  await page.click('[data-slot="3"]', { modifiers: ['Shift'] });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => (window as any).__bc.screen === 'playing');
+  await page.evaluate(() => {
+    const b = (window as any).__bc;
+    b.simulateLock();
+    b.send({ t: 'pickBlock', id: b.itemId('elixier_eile') });
+    b.send({ t: 'eat' });
+  });
+  await expect(page.locator('.effect')).toContainText('Eile');
+  expect(errors).toEqual([]);
+});

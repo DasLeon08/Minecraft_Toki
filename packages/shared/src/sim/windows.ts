@@ -1,5 +1,5 @@
 /** Fenster: Inventar, Werktisch, Schmelze, Truhe, Runentisch, Amboss und Handel. */
-import { ANVIL, BOOKSHELF, CRAFTING_TABLE, LOOT_CHEST, RUNE_TABLE } from '../registry/blocks';
+import { ANVIL, BOOKSHELF, CRAFTING_TABLE, LOOT_CHEST, RUNE_TABLE, SIGN } from '../registry/blocks';
 import { getItem, IRON_INGOT, maxDurability, maxStack, repairMaterial, TOOLS } from '../registry/items';
 import { settlerName, PROFESSIONS, tradesFor, type TradeOffer, type TradeView } from '../mobs/trades';
 import type { Mob } from '../mobs/Mob';
@@ -38,6 +38,8 @@ export class WindowManager {
     for (let i = 0; i < 4; i++) win.add(grid, i, 'normal', 'other');
     for (let i = 0; i < 4; i++) win.add(p.inventory.armor, i, 'armor', 'other', i as 0 | 1 | 2 | 3);
     win.addPlayer(p.inventory);
+    // Nebenhand am Schluss: ältere Platznummern bleiben gleich
+    win.add(p.inventory.offhand, 0, 'offhand', 'other');
     this.setupCrafting(p, win, grid, output, 2);
     p.window = { win, grid, output, gridSize: 2 };
     this.send(p);
@@ -57,12 +59,18 @@ export class WindowManager {
       win.addPlayer(p.inventory);
       this.setupCrafting(p, win, grid, output, 3);
       p.window = { win, grid, output, pos, gridSize: 3 };
+    } else if (SIGN.includes(id)) {
+      const be = this.sim.ensureBlockEntity(x, y, z, id);
+      if (be?.type !== 'tafel') return false;
+      this.sim.emit({ t: 'editText', x, y, z, lines: be.lines }, p.id);
+      return true;
     } else if (blockEntityTypeFor(id)) {
       const be = this.sim.getBlockEntity(x, y, z) ?? this.sim.ensureBlockEntity(x, y, z, id);
-      if (!be) return false;
+      if (!be || be.type === 'tafel') return false;
       if (id === LOOT_CHEST) this.sim.goal(p, 'schatz');
       const win = new Window(be.type, this.nextId++);
-      if (be.type !== 'furnace') for (let i = 0; i < be.container.size; i++) win.add(be.container, i, 'normal', 'other');
+      if (be.type === 'kessel') (['plant', 'agent', 'fuel', 'bottle', 'bottle', 'bottle'] as const).forEach((kind, i) => win.add(be.container, i, kind, 'other'));
+      else if (be.type !== 'furnace') for (let i = 0; i < be.container.size; i++) win.add(be.container, i, 'normal', 'other');
       else {
         win.add(be.container, 0, 'input', 'other');
         win.add(be.container, 1, 'fuel', 'other');
@@ -80,7 +88,7 @@ export class WindowManager {
       }
       win.addPlayer(p.inventory);
       p.window = { win, pos };
-      if (be.type === 'chest' || be.type === 'furnace') this.sim.sound('open', x + 0.5, y + 0.5, z + 0.5, id);
+      if (be.type === 'chest' || be.type === 'furnace' || be.type === 'kessel') this.sim.sound('open', x + 0.5, y + 0.5, z + 0.5, id);
     } else if (id === RUNE_TABLE) {
       const win = new Window('runes', this.nextId++);
       const grid = new Container(2);
@@ -181,9 +189,9 @@ export class WindowManager {
     const w = p.window;
     if (!w) return;
     const snap: WindowSnapshot = { id: w.win.id, kind: w.win.kind, slots: w.win.snapshot() };
-    if (w.win.kind === 'furnace' && w.pos) {
+    if ((w.win.kind === 'furnace' || w.win.kind === 'kessel') && w.pos) {
       const be = this.sim.getBlockEntity(w.pos.x, w.pos.y, w.pos.z);
-      if (be?.type === 'furnace') {
+      if (be?.type === 'furnace' || be?.type === 'kessel') {
         snap.burn = be.burn;
         snap.burnMax = be.burnMax;
         snap.cook = be.cook;

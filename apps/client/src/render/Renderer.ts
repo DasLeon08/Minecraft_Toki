@@ -8,6 +8,7 @@ import { ItemModels } from './itemModels';
 import { ItemRenderer } from './ItemRenderer';
 import { MobRenderer } from './MobRenderer';
 import { ObjectRenderer } from './ObjectRenderer';
+import { SignRenderer } from './SignRenderer';
 import { Particles } from './Particles';
 import { Weather } from './Weather';
 import type { LightEnv } from './entityLight';
@@ -33,9 +34,13 @@ export class Renderer {
   readonly objects: ObjectRenderer;
   readonly particles = new Particles();
   readonly weather = new Weather();
+  readonly signs = new SignRenderer();
   readonly hand: HandRenderer;
   showHand = false;
   gamma = 0;
+  /** Elixier der Nachtsicht: alles hell sehen. */
+  nightVision = false;
+  private vision = 0;
   /** Kamera-Neigung bei Treffern (Bogenmass). */
   roll = 0;
   inLava = false;
@@ -105,7 +110,7 @@ export class Renderer {
     this.highlight.renderOrder = 4;
     this.scene.add(this.highlight);
     this.breakOverlay = new BreakOverlay(this.chunks.uniforms.uAtlas);
-    this.scene.add(this.breakOverlay.mesh, this.items.group, this.objects.group, this.figures.mesh, this.particles.points, this.weather.group);
+    this.scene.add(this.breakOverlay.mesh, this.items.group, this.objects.group, this.figures.mesh, this.particles.points, this.weather.group, this.signs.group);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -146,7 +151,7 @@ export class Renderer {
 
   /** Lichtumgebung für Figuren, Items und Partikel. */
   get lightEnv(): LightEnv {
-    return { daylight: this.sky.state.daylight, tint: this.sky.state.tint, gamma: this.gamma };
+    return { daylight: this.sky.state.daylight, tint: this.sky.state.tint, gamma: this.gamma + this.vision };
   }
 
   /** Umriss des anvisierten Blocks; `box` in 1/16-Block. */
@@ -168,7 +173,9 @@ export class Renderer {
     const u = this.chunks.uniforms;
     const st = this.sky.state;
     u.uDaylight.value = st.daylight;
-    u.uGamma.value = this.gamma;
+    this.vision += ((this.nightVision ? 4 : 0) - this.vision) * 0.08;
+    if (Math.abs(this.vision) < 0.01) this.vision = 0;
+    u.uGamma.value = this.gamma + this.vision;
     u.uTime.value = seconds;
     u.uSkyTint.value.copy(st.tint);
     const full = this.renderDistance * 16;
@@ -184,7 +191,7 @@ export class Renderer {
     } else if (this.underwater) {
       u.uFogColor.value.copy(UNDERWATER_FOG).multiplyScalar(0.35 + 0.65 * st.daylight);
       u.uFogNear.value = 2;
-      u.uFogFar.value = 28;
+      u.uFogFar.value = this.nightVision ? 60 : 28;
       this.scene.background = u.uFogColor.value;
     } else {
       u.uFogColor.value.copy(st.fogColor);
@@ -215,6 +222,7 @@ export class Renderer {
     this.figures.dispose();
     this.particles.dispose();
     this.weather.dispose();
+    this.signs.dispose();
     this.hand.dispose();
     this.models.dispose();
     this.sky.dispose();

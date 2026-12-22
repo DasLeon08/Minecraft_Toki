@@ -16,6 +16,7 @@ export type Screen =
   | 'dead'
   | 'goals'
   | 'map'
+  | 'sign'
   | 'multiplayer'
   | 'chat'
   | 'error';
@@ -110,6 +111,8 @@ export const worldRules = signal<WorldRules | null>(null);
 /** Gerade erreichtes Ziel (Einblendung). */
 export const goalToast = signal<string | null>(null);
 export const burning = signal(false);
+/** Schrifttafel, die gerade beschriftet wird. */
+export const signEdit = signal<{ x: number; y: number; z: number; lines: string[] } | null>(null);
 /** Wegpunkte der aktuellen Welt (Karte und Kompass). */
 export const mapPoints = signal<Waypoint[]>([]);
 /** Zeitpunkt des letzten Treffers (für den roten Rand). */

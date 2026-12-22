@@ -53,6 +53,9 @@ const GAME_MESSAGES = new Set([
   'setRules',
   'useRod',
   'dismount',
+  'swapHands',
+  'block',
+  'setText',
 ]);
 
 const MAX_UPLOAD_CHUNKS = 5000;

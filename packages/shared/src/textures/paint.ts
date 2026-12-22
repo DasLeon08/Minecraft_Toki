@@ -7,13 +7,14 @@ import { TEXTURE_NAMES, type TextureName } from '../registry/textures';
 import { hashString, Rng } from '../util/hash';
 import { BLOCK_PAINTERS } from './blockPaint';
 import { Canvas, S, type Painter, type Pixels } from './canvas';
+import { DEKO_BLOCK_PAINTERS } from './dekoPaint';
 import { GLIMM_PAINTERS } from './glimmPaint';
 import { ITEM_PAINTERS } from './itemPaint';
 
 export type { Pixels } from './canvas';
 
 /** Texturen von Blöcken (in groben Stilen gröber) und von Items (immer fein). */
-const BLOCKS: Partial<Record<TextureName, Painter>> = { ...BLOCK_PAINTERS, ...GLIMM_PAINTERS };
+const BLOCKS: Partial<Record<TextureName, Painter>> = { ...BLOCK_PAINTERS, ...GLIMM_PAINTERS, ...DEKO_BLOCK_PAINTERS };
 
 /** Grösse eines «Pixels» in Texeln (1 = fein, 2 = pixelig, 4 = sehr pixelig). */
 let pixelSize = 1;
@@ -64,7 +65,7 @@ function chunky(c: Canvas, size: number): void {
 }
 
 /** Feine Motive, die auch in groben Stilen scharf bleiben (Items, dünne Bauteile, Pflanzen). */
-const KEEP_FINE = new Set<string>(['fackel', 'leiter', 'laterne', 'brutstein', 'glas', 'seerose', 'schilf', 'farn', 'duerrstrauch', 'grasbueschel', 'glimmstaub', 'hebel', 'glimmfackel', 'glimmfackel_aus', 'falltuer', 'eisenfalltuer']);
+const KEEP_FINE = new Set<string>(['fackel', 'leiter', 'laterne', 'brutstein', 'glas', 'seerose', 'schilf', 'farn', 'duerrstrauch', 'grasbueschel', 'glimmstaub', 'hebel', 'glimmfackel', 'glimmfackel_aus', 'falltuer', 'eisenfalltuer', 'topf', 'topf_oben']);
 
 /** Erzeugt die Pixel einer Textur (deterministisch). */
 export function paintTexture(name: TextureName): Pixels {

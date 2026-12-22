@@ -65,7 +65,12 @@ export type BlockKind =
   | 'klangstein'
   | 'sonnenauge'
   | 'merker'
-  | 'falltuer';
+  | 'falltuer'
+  // Einrichtung
+  | 'teppich'
+  | 'topf'
+  | 'kessel'
+  | 'tafel';
 
 /** Einfärbung nach Biom: 0 = keine, 1 = Gras, 2 = Laub. */
 export type TintKind = 0 | 1 | 2;
@@ -121,6 +126,8 @@ export interface BlockDef {
   boxTex: readonly number[] | null;
   /** Eigenes flaches Bild als Item (−1 = aus der Blockform). */
   icon: number;
+  /** Kleine Pflanze, die in dem Block steht (−1 = keine). */
+  plant: number;
   /** Item, das diesen Block bzw. Zustand repräsentiert. */
   item: number;
   /** Grundzustand und Zustandsindex (für Blöcke mit mehreren Zuständen). */
@@ -168,6 +175,7 @@ export interface BlockInput {
   boxes?: Box[];
   boxTex?: (TextureName | undefined)[];
   icon?: TextureName;
+  plant?: TextureName;
   item?: number;
   base?: number;
   state?: number;
@@ -238,6 +246,7 @@ export function define(id: number, input: BlockInput): number {
     boxes: input.boxes ?? null,
     boxTex: input.boxTex ? input.boxTex.map((t) => (t ? textureLayer(t) : -1)) : null,
     icon: input.icon ? textureLayer(input.icon) : -1,
+    plant: input.plant ? textureLayer(input.plant) : -1,
     item: input.item ?? id,
     base: input.base ?? id,
     state: input.state ?? 0,

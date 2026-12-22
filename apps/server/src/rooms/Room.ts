@@ -307,6 +307,8 @@ export class Room {
         pitch: r(p.pitch),
         held: p.heldId() ?? 0,
         armor: p.inventory.armor.slots.map((s) => s?.id ?? 0),
+        off: p.inventory.offhand.slots[0]?.id,
+        guard: p.blockStart >= 0 || undefined,
         sneak: p.sneaking || undefined,
         sleeping: p.sleeping ? true : undefined,
         act: Math.max(0, p.lastAttack),

@@ -538,6 +538,10 @@ function exposeTestHooks(): void {
       game.sim.mobs.spawning = on;
       if (!on) game.sim.mobs.list.clear();
     },
+    /** Zahl der gerade gezeichneten Tafeltexte. */
+    signs() {
+      return game?.renderer.signs.count ?? 0;
+    },
     /** Sitzt der Spieler im Kahn? */
     riding() {
       return !!game?.player.ride;

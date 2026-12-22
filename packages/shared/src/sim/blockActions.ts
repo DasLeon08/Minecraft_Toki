@@ -10,6 +10,7 @@ import {
   EMBER_POPPY,
   FARMLAND,
   FERN,
+  FLOWER_POT,
   FLUID_KIND,
   getBlock,
   GRASS,
@@ -18,13 +19,16 @@ import {
   LAVA,
   LAVA_LEVEL,
   PATH,
+  POT_PLANTS,
+  SIGN,
   STAR_FLOWER,
   SUNCUP,
   TALL_GRASS,
   WATER,
   WATER_LEVEL,
 } from '../registry/blocks';
-import { COMPOST, FIRE_STEEL, getItem, LAVA_BUCKET, WATER_BUCKET } from '../registry/items';
+import { BOTTLE, COMPOST, FIRE_STEEL, getItem, LAVA_BUCKET, WATER_BOTTLE, WATER_BUCKET } from '../registry/items';
+import type { ItemStack } from './inventory';
 import { blockDrops, blockXp, breakTicks, canHarvest } from '../registry/mining';
 import { collisionBoxes } from '../world/shapes';
 import { AABB } from '../physics/aabb';
@@ -146,11 +150,12 @@ export class BlockActions {
     if (def.hardness > 0 && getItem(tool ?? 0)?.tool?.type !== 'bogen' && p.damageHeldTool(getItem(tool ?? 0)?.tool?.type === 'schwert' ? 2 : 1)) sim.sound('toolBreak', p.x, p.y, p.z);
   }
 
-  place(p: PlayerState, seq: number, m: { x: number; y: number; z: number; id: number; hit?: PlaceHit; yaw?: number; pitch?: number }): void {
+  place(p: PlayerState, seq: number, m: { x: number; y: number; z: number; id: number; hit?: PlaceHit; yaw?: number; pitch?: number; off?: boolean }): void {
     const { sim } = this;
     const { x, y, z, id } = m;
     if (![x, y, z].every(Number.isInteger)) return;
-    const held = p.held();
+    const off = !!m.off;
+    const held = p.inHand(off);
     const blockId = held ? getItem(held.id)?.block : undefined;
     if (blockId === undefined ? p.mode !== 'creative' : blockId !== id && p.mode !== 'creative') return this.reject(p, seq, 'Block nicht in der Hand', x, y, z);
     if (!isValidBlock(id) || id === AIR || FLUID_KIND[id]) return this.reject(p, seq, 'Unbekannter Block', x, y, z);
@@ -165,7 +170,8 @@ export class BlockActions {
     for (const c of cells) sim.setBlock(c.x, c.y, c.z, c.id);
     sim.placing = false;
     for (const c of cells) sim.afterChange(c.x, c.y, c.z);
-    p.consumeHeld();
+    p.consumeHeld(1, off);
+    if (SIGN.includes(cells[0].id)) sim.windows.openBlock(p, cells[0].x, cells[0].y, cells[0].z);
     sim.sound('place', cells[0].x + 0.5, cells[0].y + 0.5, cells[0].z + 0.5, cells[0].id);
   }
 
@@ -200,11 +206,36 @@ export class BlockActions {
       return;
     }
     if (sim.glimm.use(p, x, y, z, d)) return;
+    if (d.kind === 'topf') {
+      this.usePot(p, x, y, z, d.state);
+      return;
+    }
     if (d.kind === 'bed') {
       sim.sleep(p, x, y, z);
       return;
     }
     if (id === BLAST_BARREL && p.heldId() === FIRE_STEEL) this.ignite(p, x, y, z);
+  }
+
+  /** Blumentopf: Pflanze aus der Hand einsetzen oder herausnehmen. */
+  private usePot(p: PlayerState, x: number, y: number, z: number, state: number): void {
+    const { sim } = this;
+    const i = POT_PLANTS.indexOf(p.heldId() ?? -1);
+    if (state === 0) {
+      if (i < 0) return;
+      sim.setBlock(x, y, z, FLOWER_POT[i + 1]);
+      p.consumeHeld();
+      sim.sound('place', x + 0.5, y + 0.4, z + 0.5, POT_PLANTS[i]);
+      return;
+    }
+    sim.setBlock(x, y, z, FLOWER_POT[0]);
+    const plant: ItemStack = { id: POT_PLANTS[state - 1], count: 1 };
+    if (p.mode !== 'creative') {
+      const rest = p.inventory.add(plant);
+      if (rest) sim.throwItem(p, rest);
+      p.dirty = true;
+    }
+    sim.sound('pickup', x + 0.5, y + 0.4, z + 0.5);
   }
 
   private ignite(p: PlayerState, x: number, y: number, z: number): void {
@@ -242,6 +273,12 @@ export class BlockActions {
     }
     if (held.id === COMPOST) {
       if (fertilize(sim, x, y, z)) p.consumeHeld();
+      return;
+    }
+    if (held.id === BOTTLE) {
+      if (!isWater(id)) return;
+      this.swapBucket(p, WATER_BOTTLE);
+      sim.sound('bucket', x + 0.5, y + 0.5, z + 0.5, WATER);
       return;
     }
     if (def.boat) {

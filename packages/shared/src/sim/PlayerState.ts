@@ -1,6 +1,7 @@
 /** Spielerzustand in der Simulation: Inventar, Leben, Hunger, Luft. */
 import { getItem, maxDurability } from '../registry/items';
 import { addToSlots, cloneStack, PlayerInventory, type ItemStack, type Slot, type Window, Container } from './inventory';
+import { Effect, EFFECTS, type ActiveEffect } from './effects';
 import { GOALS } from './goals';
 import { Rune, runeLevel } from './runes';
 
@@ -19,6 +20,7 @@ export const MAX_AIR = 300;
 export interface PlayerSnapshot {
   main: Slot[];
   armor: Slot[];
+  offhand: Slot;
   cursor: Slot;
   selected: number;
   health: number;
@@ -43,6 +45,8 @@ export interface PlayerSnapshot {
   days: number;
   /** Zählt für Bestenlisten (nie im Kreativmodus gewesen). */
   ranked: boolean;
+  /** Aktive Elixiere: [Wirkung, Stufe, Restzeit in Ticks]. */
+  effects: ActiveEffect[];
   /** Eigenes Bett (Wiedereinstieg) – für Karte und Kompass. */
   home: { x: number; y: number; z: number } | null;
 }
@@ -50,6 +54,8 @@ export interface PlayerSnapshot {
 export interface PlayerPersist {
   main: Slot[];
   armor: Slot[];
+  offhand?: Slot;
+  effects?: ActiveEffect[];
   selected: number;
   health: number;
   hunger: number;
@@ -129,6 +135,10 @@ export class PlayerState {
   fire = 0;
   slow = 0;
   regen = 0;
+  /** Aktive Elixiere: Wirkung → Stufe und Restzeit (Ticks). */
+  readonly effects = new Map<Effect, { level: number; ticks: number }>();
+  /** Schild oben seit diesem Tick (−1 = unten). */
+  blockStart = -1;
   /** Bett, in dem der Spieler gerade liegt. */
   sleeping: { x: number; y: number; z: number } | null = null;
   sleepTicks = 0;
@@ -167,26 +177,61 @@ export class PlayerState {
     return this.held()?.id ?? null;
   }
 
+  /** Stapel in der Haupt- bzw. Nebenhand. */
+  inHand(off: boolean): Slot {
+    return off ? this.inventory.offhand.slots[0] : this.held();
+  }
+
+  private setHand(off: boolean, s: Slot): void {
+    if (off) this.inventory.offhand.slots[0] = s;
+    else this.inventory.main.slots[this.selected] = s;
+  }
+
+  swapHands(): void {
+    const a = this.held();
+    this.inventory.main.slots[this.selected] = this.inventory.offhand.slots[0];
+    this.inventory.offhand.slots[0] = a;
+    this.blockStart = -1;
+    this.dirty = true;
+  }
+
+  /** In welcher Hand steckt ein Schild? */
+  shieldHand(): 'haupt' | 'neben' | null {
+    return getItem(this.held()?.id ?? 0)?.shield ? 'haupt' : getItem(this.inventory.offhand.slots[0]?.id ?? 0)?.shield ? 'neben' : null;
+  }
+
+  effect(e: Effect): number {
+    return this.effects.get(e)?.level ?? 0;
+  }
+
+  /** Startet eine Wirkung; eine stärkere oder längere wird nicht durch eine schwächere ersetzt. */
+  addEffect(e: Effect, level: number, ticks: number): void {
+    const cur = this.effects.get(e);
+    if (cur && (cur.level > level || (cur.level === level && cur.ticks > ticks))) return;
+    this.effects.set(e, { level, ticks });
+    this.dirty = true;
+  }
+
   /** Verbraucht ein Item aus der Hand (nicht im Kreativmodus). */
-  consumeHeld(n = 1): void {
+  consumeHeld(n = 1, off = false): void {
     if (this.mode === 'creative') return;
-    const s = this.held();
+    const s = this.inHand(off);
     if (!s) return;
     s.count -= n;
-    if (s.count <= 0) this.inventory.main.slots[this.selected] = null;
+    if (s.count <= 0) this.setHand(off, null);
     this.dirty = true;
   }
 
   /** Nutzt das gehaltene Werkzeug ab. Gibt true zurück, wenn es zerbricht. */
-  damageHeldTool(n = 1): boolean {
+  damageHeldTool(n = 1, off = false): boolean {
     if (this.mode === 'creative') return false;
-    const s = this.held();
+    const s = this.inHand(off);
     if (!s || !getItem(s.id)?.tool) return false;
     this.dirty = true;
     // Zähigkeit: Abnutzung wird mit steigender Stufe seltener
     for (let i = 0; i < n; i++) if (Math.random() < 1 / (1 + runeLevel(s, Rune.Zaehigkeit))) s.damage = (s.damage ?? 0) + 1;
     if ((s.damage ?? 0) >= maxDurability(s.id)) {
-      this.inventory.main.slots[this.selected] = null;
+      this.setHand(off, null);
       return true;
     }
     return false;
@@ -208,6 +253,8 @@ export class PlayerState {
   damage(amount: number, cause: DamageCause): boolean {
     this.lastDamage = 0;
     if ((this.mode === 'creative' && cause !== 'void') || this.dead || amount <= 0) return false;
+    if ((cause === 'fire' || cause === 'lava') && this.effect(Effect.Feuerschutz)) return false;
+    if (cause === 'fall' && this.effect(Effect.Federleicht)) return false;
     if (this.hurtCooldown > 0 && !PIERCING.has(cause)) return false;
     let dmg = amount;
     if (ARMORED.has(cause)) {
@@ -273,6 +320,12 @@ export class PlayerState {
   tickSurvival(): DamageCause | null {
     if (this.hurtCooldown > 0) this.hurtCooldown--;
     if (this.slow > 0 && --this.slow === 0) this.dirty = true;
+    for (const [e, a] of this.effects) {
+      a.ticks--;
+      if (a.ticks <= 0) this.effects.delete(e);
+      // Restzeit nur ab und zu melden, der Client zählt selbst herunter
+      if (a.ticks <= 0 || a.ticks % 100 === 0) this.dirty = true;
+    }
     if (this.mode === 'creative' || this.dead) {
       this.fire = 0;
       return null;
@@ -324,7 +377,7 @@ export class PlayerState {
     } else this.foodTimer = 0;
 
     // Luft
-    if (this.eyesInWater) {
+    if (this.eyesInWater && !this.effect(Effect.Wasseratmung)) {
       this.air--;
       if (this.air <= -20) {
         this.air = 0;
@@ -346,20 +399,28 @@ export class PlayerState {
     return null;
   }
 
-  eat(): boolean {
-    const s = this.held();
+  eat(off = false): boolean {
+    const s = this.inHand(off);
     const food = s ? getItem(s.id)?.food : undefined;
     if (!s || !food || (this.hunger >= 20 && this.mode !== 'creative' && !food.always)) return false;
     if (food.regen) this.regen = Math.max(this.regen, food.regen);
-    // Milch hilft gegen Sporen
-    if (getItem(s.id)?.bucket === 'milch') this.slow = 0;
+    // Milch hilft gegen Sporen und hebt Elixiere auf
+    if (getItem(s.id)?.bucket === 'milch') {
+      this.slow = 0;
+      this.effects.clear();
+    }
+    const elixir = getItem(s.id)?.elixir;
+    if (elixir) {
+      if (elixir.effect < 0) this.heal(elixir.level * 6);
+      else this.addEffect(elixir.effect, elixir.level, elixir.ticks);
+    }
     this.hunger = Math.min(MAX_HUNGER, this.hunger + food.hunger);
     this.saturation = Math.min(this.hunger, this.saturation + food.saturation);
     const leftover = food.leftover;
-    this.consumeHeld();
+    this.consumeHeld(1, off);
     if (leftover !== undefined && this.mode !== 'creative') {
       const back: ItemStack = { id: leftover, count: 1 };
-      if (!this.held()) this.inventory.main.slots[this.selected] = back;
+      if (!this.inHand(off)) this.setHand(off, back);
       else this.inventory.add(back);
     }
     this.dirty = true;
@@ -377,6 +438,8 @@ export class PlayerState {
     this.lastDeath = null;
     this.hurtCooldown = 20;
     this.fire = this.slow = this.regen = 0;
+    this.effects.clear();
+    this.blockStart = -1;
     this.sleeping = null;
     this.drawStart = -1;
     this.lastKiller = '';
@@ -388,6 +451,7 @@ export class PlayerState {
     return {
       main: this.inventory.main.toJSON(),
       armor: this.inventory.armor.toJSON(),
+      offhand: cloneStack(this.inventory.offhand.slots[0]),
       cursor: this.cursor ? { ...this.cursor } : null,
       selected: this.selected,
       health: this.health,
@@ -408,6 +472,7 @@ export class PlayerState {
       days: this.days,
       ranked: !this.cheated && this.mode === 'survival',
       home: this.spawn ? { ...this.spawn } : null,
+      effects: [...this.effects].map(([e, a]) => [e, a.level, a.ticks]),
     };
   }
 
@@ -420,6 +485,8 @@ export class PlayerState {
     return {
       main,
       armor: this.inventory.armor.toJSON(),
+      offhand: cloneStack(this.inventory.offhand.slots[0]) ?? undefined,
+      effects: this.effects.size ? [...this.effects].map(([e, a]) => [e, a.level, a.ticks]) : undefined,
       selected: this.selected,
       health: this.health,
       hunger: this.hunger,
@@ -439,6 +506,9 @@ export class PlayerState {
   restore(p: Partial<PlayerPersist>): void {
     this.inventory.main.load(p.main);
     this.inventory.armor.load(p.armor);
+    this.inventory.offhand.load([p.offhand ?? null]);
+    this.effects.clear();
+    for (const e of Array.isArray(p.effects) ? p.effects : []) if (Array.isArray(e) && EFFECTS[e[0]] && e[2] > 0) this.addEffect(e[0], Math.max(1, Math.min(2, Math.floor(e[1]) || 1)), Math.min(12000, Math.floor(e[2]) || 0));
     this.selected = Math.max(0, Math.min(8, p.selected ?? 0));
     this.health = p.health ?? MAX_HEALTH;
     this.hunger = p.hunger ?? MAX_HUNGER;

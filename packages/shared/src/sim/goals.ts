@@ -6,6 +6,8 @@ export interface GoalDef {
   /** Item-Schlüssel für das Symbol. */
   icon: string;
   needs?: string;
+  /** false: nur im Spiel (Toki erlaubt höchstens 30 Erfolge). */
+  toki?: false;
 }
 
 export const GOALS: readonly GoalDef[] = [
@@ -37,5 +39,7 @@ export const GOALS: readonly GoalDef[] = [
   { id: 'stoesser', name: 'Unter Hochdruck', info: 'Lass einen Stösser einen Block verschieben.', icon: 'stoesser', needs: 'glimm' },
   { id: 'kahn', name: 'Leinen los', info: 'Steige in einen Kahn.', icon: 'kahn', needs: 'werktisch' },
   { id: 'angeln', name: 'Petri Heil', info: 'Zieh mit der Angel etwas aus dem Wasser.', icon: 'angel', needs: 'werktisch' },
+  { id: 'schild', name: 'Standhaft', info: 'Halte einen Treffer mit dem Schild auf.', icon: 'rundschild', needs: 'schmelze', toki: false },
+  { id: 'elixier', name: 'Kräuterkunde', info: 'Braue im Kräuterkessel ein Elixier.', icon: 'elixier_eile', needs: 'schmelze', toki: false },
   { id: 'lumitruestung', name: 'Meisterschmied', info: 'Trage eine volle Lumitrüstung.', icon: 'lumit_brustpanzer', needs: 'ruestung' },
 ];

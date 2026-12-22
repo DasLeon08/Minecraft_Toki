@@ -6,6 +6,9 @@ import type { ItemMesh, ItemModels } from './itemModels';
 
 export interface HandState {
   itemId: number;
+  /** Item in der Nebenhand (0 = leer) und ob der Schild oben ist. */
+  offId: number;
+  guard: boolean;
   /** Lauf-Phase für das Wippen und dessen Stärke. */
   bob: number;
   moving: number;
@@ -25,6 +28,10 @@ export class HandRenderer {
   private mesh: ItemMesh | null = null;
   private meshId = -1;
   private flat = false;
+  private off: ItemMesh | null = null;
+  private offId = -1;
+  private offFlat = false;
+  private guardT = 0;
   private swingT = 1;
   private raise = 0;
   private lagX = 0;
@@ -78,6 +85,8 @@ export class HandRenderer {
     const bx = Math.sin(s.bob) * 0.028 * s.moving;
     const by = -Math.abs(Math.cos(s.bob)) * 0.03 * s.moving - (1 - this.raise) * 0.7;
     const L = s.light;
+    this.guardT += ((s.guard ? 1 : 0) - this.guardT) * Math.min(1, dt * 14);
+    this.updateOff(s, bx, by);
     this.arm.begin();
     if (this.mesh) {
       // Werkzeuge schräg nach vorn geneigt, übriges flaches kleiner und tiefer
@@ -109,6 +118,7 @@ export class HandRenderer {
         this.e.z += swRoot * 0.3;
       }
       if (getItem(s.itemId)?.key === 'bc:fackel') scale *= 1.15;
+      if (getItem(s.itemId)?.shield) scale = this.shieldPose(pos, 1);
       this.m.makeRotationFromEuler(this.e).scale(new THREE.Vector3(scale, scale, scale)).setPosition(pos);
       this.mesh.matrix.copy(this.m);
       this.mesh.light = [L[0], L[1], L[2]];
@@ -123,6 +133,40 @@ export class HandRenderer {
     this.arm.end();
   }
 
+  /** Schild: seitlich getragen, beim Blocken vor den Körper gehoben. Gibt die Grösse zurück. */
+  private shieldPose(pos: THREE.Vector3, side: 1 | -1): number {
+    const k = this.guardT;
+    pos.lerp(new THREE.Vector3(0.36 * side, -0.27, -0.86), k);
+    this.e.set(0.05, side * (-0.9 + k * 0.72), side * (0.12 - k * 0.12));
+    return 0.5;
+  }
+
+  /** Item in der Nebenhand (links). */
+  private updateOff(s: HandState, bx: number, by: number): void {
+    if (s.offId !== this.offId) {
+      this.offId = s.offId;
+      if (this.off) this.scene.remove(this.off);
+      this.off = null;
+      if (s.offId > 0 && getItem(s.offId)) {
+        const model = this.models.get(s.offId);
+        this.offFlat = model.flat;
+        this.off = this.models.mesh(model);
+        this.off.matrixAutoUpdate = false;
+        this.scene.add(this.off);
+      }
+    }
+    if (!this.off) return;
+    const pos = this.offFlat ? new THREE.Vector3(-0.66, -0.4, -0.98) : new THREE.Vector3(-0.64, -0.52, -0.98);
+    pos.x += bx + this.lagX * -1;
+    pos.y += by * 0.8 + this.lagY;
+    let scale = this.offFlat ? 0.38 : 0.33;
+    if (getItem(s.offId)?.shield) scale = this.shieldPose(pos, -1);
+    else this.e.set(this.offFlat ? 0 : 0.1, this.offFlat ? 1.05 : -0.72, this.offFlat ? -0.28 : 0);
+    this.m.makeRotationFromEuler(this.e).scale(new THREE.Vector3(scale, scale, scale)).setPosition(pos);
+    this.off.matrix.copy(this.m);
+    this.off.light = [s.light[0], s.light[1], s.light[2]];
+  }
+
   render(renderer: THREE.WebGLRenderer, aspect: number): void {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
@@ -134,6 +178,9 @@ export class HandRenderer {
 
   clearTextures(): void {
     this.meshId = -1;
+    this.offId = -1;
+    if (this.off) this.scene.remove(this.off);
+    this.off = null;
     if (this.mesh) this.scene.remove(this.mesh);
     this.mesh = null;
   }

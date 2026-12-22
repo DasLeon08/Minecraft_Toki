@@ -282,6 +282,13 @@ export class Sound {
         this.burst('wood', 0.5, x, y, z, 1.4);
         this.tone(300, 160, 0.08, 0.2, 'square', x, y, z);
         break;
+      case 'shield':
+        this.burst('wood', 0.7, x, y, z, 0.6);
+        this.tone(190, 120, 0.16, 0.3, 'triangle', x, y, z);
+        break;
+      case 'drink':
+        for (let i = 0; i < 4; i++) setTimeout(() => this.tone(260 + i * 40, 180 + i * 30, 0.08, 0.2, 'sine', x, y, z), i * 130);
+        break;
       case 'hoe':
         this.burst('dirt', 0.6, x, y, z, 0.8);
         break;

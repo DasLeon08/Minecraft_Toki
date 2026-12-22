@@ -19,7 +19,7 @@ export type ClientMessage =
   | { t: 'startBreak'; x: number; y: number; z: number }
   | { t: 'breakBlock'; seq: number; x: number; y: number; z: number }
   /** Zelle (x, y, z) mit dem Block-Item `id`; `hit` und `yaw` bestimmen die Ausrichtung. */
-  | { t: 'placeBlock'; seq: number; x: number; y: number; z: number; id: number; hit?: PlaceHit; yaw?: number; pitch?: number }
+  | { t: 'placeBlock'; seq: number; x: number; y: number; z: number; id: number; hit?: PlaceHit; yaw?: number; pitch?: number; off?: boolean }
   /** Item aus der Hand auf einen Block anwenden (Hacke, Eimer, Kompost, Feuerstahl …). */
   | { t: 'useItem'; hit: PlaceHit }
   | { t: 'attack'; mob: number }
@@ -31,6 +31,12 @@ export type ClientMessage =
   | { t: 'throwItem' }
   /** Angel auswerfen bzw. einholen. */
   | { t: 'useRod' }
+  /** Haupt- und Nebenhand tauschen. */
+  | { t: 'swapHands' }
+  /** Schild heben bzw. senken. */
+  | { t: 'block'; on: boolean }
+  /** Text einer Schrifttafel. */
+  | { t: 'setText'; x: number; y: number; z: number; lines: string[] }
   /** Aus dem Kahn steigen. */
   | { t: 'dismount' }
   | { t: 'wake' }
@@ -50,7 +56,7 @@ export type ClientMessage =
   | { t: 'creativePick'; id: number; count: number }
   | { t: 'pickBlock'; id: number }
   | { t: 'selectSlot'; slot: number }
-  | { t: 'eat' }
+  | { t: 'eat'; off?: boolean }
   | { t: 'drop'; all: boolean }
   | { t: 'respawn' }
   | { t: 'setMode'; mode: GameMode }
@@ -126,7 +132,9 @@ export type SoundName =
   | 'click'
   | 'note'
   | 'piston'
-  | 'dispense';
+  | 'dispense'
+  | 'shield'
+  | 'drink';
 
 export type ParticleKind = 'break' | 'hit' | 'crit' | 'smoke' | 'spores' | 'heart' | 'splash' | 'flame' | 'crumble' | 'rune' | 'land' | 'growth' | 'explosion' | 'note';
 
@@ -158,6 +166,10 @@ export type ServerEvent =
   | { t: 'teleport'; x: number; y: number; z: number }
   /** Ein- bzw. ausgestiegen (`mob` = 0); Lage des Kahns beim Einsteigen. */
   | { t: 'ride'; mob: number; seat: number; x: number; y: number; z: number; yaw: number }
+  /** Text einer Schrifttafel hat sich geändert. */
+  | { t: 'text'; x: number; y: number; z: number; lines: string[] }
+  /** Eigene Tafel gesetzt oder angeklickt: Eingabefenster öffnen. */
+  | { t: 'editText'; x: number; y: number; z: number; lines: string[] }
   | { t: 'death'; message: string };
 
 /** Alles, was ein Client senden bzw. empfangen kann (Spiel + Räume). */

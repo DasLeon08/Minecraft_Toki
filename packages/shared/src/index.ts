@@ -34,6 +34,7 @@ export * from './sim/fluids';
 export * from './sim/rules';
 export * from './sim/runes';
 export * from './sim/goals';
+export * from './sim/effects';
 export * from './sim/placement';
 export * from './mobs/registry';
 export * from './mobs/trades';

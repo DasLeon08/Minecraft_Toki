@@ -35,6 +35,9 @@ export interface RemotePlayer {
   /** Item in der Hand und Rüstung (Helm, Brust, Beine, Stiefel) als Item-IDs. */
   held?: number;
   armor?: number[];
+  /** Item in der Nebenhand und ob der Schild oben ist. */
+  off?: number;
+  guard?: boolean;
   sneak?: boolean;
   sleeping?: boolean;
   /** Ändert sich bei jedem Schlag (löst die Armbewegung aus). */

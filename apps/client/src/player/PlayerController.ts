@@ -7,11 +7,13 @@ import {
   AABB,
   ARROW,
   blockItem,
+  BOTTLE,
   BoatBody,
   boatSeat,
   breakTicks,
   collisionBoxes,
   COMPOST,
+  Effect,
   FARMLAND,
   getBlock,
   getItem,
@@ -120,7 +122,7 @@ export class PlayerController {
     const forward = active ? (inp.isDown('forward') ? 1 : 0) - (inp.isDown('back') ? 1 : 0) : 0;
     const strafe = active ? (inp.isDown('right') ? 1 : 0) - (inp.isDown('left') ? 1 : 0) : 0;
     if (forward <= 0) this.sprintToggle = false;
-    const slow = (this.state?.slow ? 0.45 : 1) * (this.drawProgress > 0 || this.eatProgress > 0 ? 0.35 : 1);
+    const slow = (this.state?.slow ? 0.45 : 1) * (this.drawProgress > 0 || this.eatProgress > 0 || this.blocking ? 0.35 : 1);
     const fed = this.creative || (this.state?.hunger ?? 20) > 6;
     const move: MoveInput = {
       forward,
@@ -130,6 +132,9 @@ export class PlayerController {
       sprint: active && fed && (inp.isDown('sprint') || this.sprintToggle),
       yaw: this.yaw,
       speed: slow,
+      haste: this.effect(Effect.Eile),
+      leap: this.effect(Effect.Sprung),
+      glide: this.effect(Effect.Federleicht) > 0 && !inp.isDown('sneak'),
     };
     this.body.canFly = this.creative;
     if (!this.creative) this.body.flying = false;
@@ -251,6 +256,11 @@ export class PlayerController {
     this.roll = 0.09 * (Math.abs(side) < 0.25 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(side));
   }
 
+  /** Stufe eines aktiven Elixiers (0 = nicht aktiv). */
+  effect(e: Effect): number {
+    return this.state?.effects.find((a) => a[0] === e)?.[1] ?? 0;
+  }
+
   held(): PlayerSnapshot['main'][number] {
     return this.state?.main[this.selected] ?? null;
   }
@@ -313,13 +323,17 @@ export class PlayerController {
     this.breakCooldown = Math.max(0, this.breakCooldown - dt);
     this.placeCooldown = Math.max(0, this.placeCooldown - dt);
     if (!inp.locked || !canInteract || this.sleeping) {
+      this.setBlocking(false);
       this.resetBreak();
       this.eatProgress = 0;
       this.cancelDraw();
       return;
     }
-    this.primary(dt);
-    this.secondary(dt);
+    if (this.blocking) this.resetBreak();
+    else this.primary(dt);
+    const used = this.secondary(dt);
+    this.offhand(dt, used);
+    if (inp.wasPressed('swap')) this.send({ t: 'swapHands' });
 
     // Mittelklick: Block wählen
     if (inp.clicked.has(1) && this.target) this.send({ t: 'pickBlock', id: blockItem(this.target.id) });
@@ -363,8 +377,43 @@ export class PlayerController {
     }
   }
 
-  /** Rechte Maustaste: Kreatur oder Block benutzen, essen, Bogen spannen, Item anwenden, platzieren. */
-  private secondary(dt: number): void {
+  /** Schild oben? (für Haltung und Tempo) */
+  blocking = false;
+
+  private setBlocking(on: boolean): void {
+    if (on === this.blocking) return;
+    this.blocking = on;
+    this.send({ t: 'block', on });
+  }
+
+  /** Schild in einer der Hände und – wenn die Haupthand nichts zu tun hatte – Item der Nebenhand. */
+  private offhand(dt: number, used: boolean): void {
+    const inp = this.input;
+    const down = inp.buttons.has(2) || inp.clicked.has(2);
+    const off = this.state?.offhand ?? null;
+    const def = off ? getItem(off.id) : undefined;
+    const main = getItem(this.held()?.id ?? 0);
+    this.setBlocking(down && !this.ride && (!!main?.shield || (!used && !!def?.shield)));
+    if (!down || used || !def || def.shield || main?.shield) return;
+    if (def.food && (def.food.always || this.creative || (this.state?.hunger ?? 20) < 20)) {
+      this.eatProgress += dt / EAT_SECONDS;
+      if (this.eatProgress >= 1) {
+        this.send({ t: 'eat', off: true });
+        this.eatProgress = 0;
+      }
+      return;
+    }
+    const click = inp.clicked.has(2);
+    if (def.block === undefined || !this.target || this.entity || (!click && this.placeCooldown > 0)) return;
+    if (this.placeBlock(this.target, true)) this.onSwing?.();
+    this.placeCooldown = PLACE_DELAY;
+  }
+
+  /**
+   * Rechte Maustaste: Kreatur oder Block benutzen, essen, Bogen spannen, Item anwenden, platzieren.
+   * Gibt true zurück, wenn die Haupthand damit beschäftigt ist.
+   */
+  private secondary(dt: number): boolean {
     const inp = this.input;
     const t = this.target;
     const held = this.held();
@@ -378,13 +427,13 @@ export class PlayerController {
         this.drawProgress = 0;
         this.onSwing?.();
       }
-      return;
+      return false;
     }
     if (click && this.entity?.kind === 'mob') {
       this.send({ t: 'useMob', mob: this.entity.id });
       this.onSwing?.();
       this.placeCooldown = 0.3;
-      return;
+      return true;
     }
     if (t && !this.entity && getBlock(t.id).interactive && !inp.isDown('sneak')) {
       if (click) {
@@ -393,16 +442,16 @@ export class PlayerController {
         this.placeCooldown = 0.3;
       }
       this.eatProgress = 0;
-      return;
+      return true;
     }
-    if (!def || !held) return;
+    if (!def || !held) return false;
     // Bogen spannen
     if (def.bow) {
       const arrows = this.creative || (this.state?.main.some((s) => s?.id === ARROW) ?? false);
-      if (!arrows) return;
+      if (!arrows) return false;
       if (this.drawProgress === 0) this.send({ t: 'drawBow' });
       this.drawProgress = Math.min(1, this.drawProgress + dt);
-      return;
+      return true;
     }
     this.cancelDraw();
     const plantable = def.block !== undefined && t && FARMLAND.includes(t.id) && t.ny === 1;
@@ -413,37 +462,38 @@ export class PlayerController {
         this.send({ t: 'eat' });
         this.eatProgress = 0;
       }
-      return;
+      return true;
     }
-    this.eatProgress = 0;
+    // Isst gerade aus der Nebenhand? Dann nicht zurücksetzen
+    if (!getItem(this.state?.offhand?.id ?? 0)?.food) this.eatProgress = 0;
     if (def.throwable) {
       if (click || this.placeCooldown <= 0) {
         this.send({ t: 'throwItem' });
         this.onSwing?.();
         this.placeCooldown = 0.25;
       }
-      return;
+      return true;
     }
     if (def.rod) {
       if (click) {
         this.send({ t: 'useRod' });
         this.onSwing?.();
       }
-      return;
+      return true;
     }
-    if (!click && this.placeCooldown > 0) return;
-    if (def.bucket || def.boat) {
-      if (!click) return;
+    if (!click && this.placeCooldown > 0) return def.block !== undefined;
+    if (def.bucket || def.boat || held.id === BOTTLE) {
+      if (!click) return true;
       const d = this.lookDir();
       const o = { x: this.body.x, y: this.body.y + this.eye, z: this.body.z };
-      const f = def.boat || def.bucket === 'leer' ? raycast(this.world, o.x, o.y, o.z, d.x, d.y, d.z, REACH_SURVIVAL + 0.5, true) : t;
+      const f = def.boat || def.bucket === 'leer' || held.id === BOTTLE ? raycast(this.world, o.x, o.y, o.z, d.x, d.y, d.z, REACH_SURVIVAL + 0.5, true) : t;
       if (f) {
         this.send({ t: 'useItem', hit: hitOf(f) });
         this.onSwing?.();
       }
-      return;
+      return true;
     }
-    if (!t || this.entity) return;
+    if (!t || this.entity) return false;
     const tool = def.tool?.type;
     if (tool === 'hacke' || (tool === 'schaufel' && t.id === GRASS) || held.id === COMPOST) {
       if (click || held.id === COMPOST) {
@@ -451,12 +501,14 @@ export class PlayerController {
         this.onSwing?.();
         this.placeCooldown = PLACE_DELAY;
       }
-      return;
+      return true;
     }
+    if (def.block === undefined) return false;
     if (this.placeBlock(t)) {
       this.placeCooldown = PLACE_DELAY;
       this.onSwing?.();
     } else if (click) this.placeCooldown = PLACE_DELAY;
+    return true;
   }
 
   private cancelDraw(): void {
@@ -508,8 +560,8 @@ export class PlayerController {
     }
   }
 
-  private placeBlock(t: RayHit): boolean {
-    const held = this.held();
+  private placeBlock(t: RayHit, off = false): boolean {
+    const held = off ? (this.state?.offhand ?? null) : this.held();
     const id = held ? getItem(held.id)?.block : undefined;
     if (id === undefined) return false;
     const hit = hitOf(t);
@@ -520,7 +572,7 @@ export class PlayerController {
       for (const b of collisionBoxes(c.id, () => 0, c.x, c.y, c.z))
         if (new AABB(c.x + b[0] / 16, c.y + b[1] / 16, c.z + b[2] / 16, c.x + b[3] / 16, c.y + b[4] / 16, c.z + b[5] / 16).intersects(me)) return false;
     this.onPredict?.(cells);
-    this.send({ t: 'placeBlock', seq: ++this.seq, x: cells[0].x, y: cells[0].y, z: cells[0].z, id, hit, yaw: this.yaw, pitch: this.pitch });
+    this.send({ t: 'placeBlock', seq: ++this.seq, x: cells[0].x, y: cells[0].y, z: cells[0].z, id, hit, yaw: this.yaw, pitch: this.pitch, off: off || undefined });
     return true;
   }
 

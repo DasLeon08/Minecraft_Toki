@@ -21,6 +21,8 @@ interface Figure {
   lastAct: number;
   held: ItemMesh | null;
   heldId: number;
+  off: ItemMesh | null;
+  offId: number;
   pos: THREE.Vector3;
 }
 
@@ -62,7 +64,7 @@ function nameTag(name: string): THREE.Sprite {
 }
 
 function newFigure(p: RemotePlayer, tag: THREE.Sprite): Figure {
-  return { tag, samples: [], walk: 0, swing: 0, attack: 0, lastAct: p.act ?? 0, held: null, heldId: 0, pos: new THREE.Vector3(p.x, p.y, p.z) };
+  return { tag, samples: [], walk: 0, swing: 0, attack: 0, lastAct: p.act ?? 0, held: null, heldId: 0, off: null, offId: 0, pos: new THREE.Vector3(p.x, p.y, p.z) };
 }
 
 /** Andere Spieler als Figuren mit Rüstung, Item in der Hand und Namensschild. */
@@ -109,6 +111,7 @@ export class PlayerRenderer {
   private remove(id: number, f: Figure): void {
     this.group.remove(f.tag);
     if (f.held) this.group.remove(f.held);
+    if (f.off) this.group.remove(f.off);
     (f.tag.material as THREE.SpriteMaterial).map?.dispose();
     f.tag.material.dispose();
     this.figures.delete(id);
@@ -144,6 +147,7 @@ export class PlayerRenderer {
   drawSelf(p: RemotePlayer | null, dt: number, seconds: number, world: World, env: LightEnv): void {
     if (!p) {
       if (this.self?.held) this.group.remove(this.self.held);
+      if (this.self?.off) this.group.remove(this.self.off);
       this.self = null;
       return;
     }
@@ -185,6 +189,7 @@ export class PlayerRenderer {
       grazing: false,
       variant: 0,
       sneaking: !!p.sneak,
+      guard: p.guard ? (getItem(p.held ?? 0)?.shield ? -1 : 1) : 0,
       armor: armorColors(p.armor),
       color: p.color,
     };
@@ -195,6 +200,33 @@ export class PlayerRenderer {
     drawModel(this.batch, WANDERER, this.base, pose, this.light, 0);
     f.tag.position.set(x, y + (p.sleeping ? 0.8 : 2.2), z);
     this.updateHeld(f, p, pose);
+    this.updateOff(f, p, pose);
+  }
+
+  /** Item der Nebenhand am linken Arm. */
+  private updateOff(f: Figure, p: RemotePlayer, pose: Pose): void {
+    const id = pose.rowing !== undefined ? 0 : (p.off ?? 0);
+    if (id !== f.offId) {
+      if (f.off) this.group.remove(f.off);
+      f.offId = id;
+      f.off = null;
+      if (id && getItem(id)) {
+        f.off = this.models.mesh(this.models.get(id));
+        f.off.matrixAutoUpdate = false;
+        this.group.add(f.off);
+      }
+    }
+    if (!f.off) return;
+    const shield = !!getItem(id)?.shield;
+    const angle = pose.guard === 1 ? 1.25 : -Math.sin(pose.walk) * 0.7 * pose.swing;
+    this.tmp.makeRotationX(angle).setPosition(5.6 / 16, 22 / 16, 0);
+    f.off.matrix.multiplyMatrices(this.base, this.tmp);
+    const flat = this.models.get(id).flat;
+    const grip = shield
+      ? new THREE.Matrix4().makeRotationFromEuler(pose.guard === 1 ? new THREE.Euler(-1.25, 0, 0) : new THREE.Euler(0, Math.PI / 2, 0)).scale(new THREE.Vector3(0.85, 0.85, 0.85)).setPosition(pose.guard === 1 ? -0.15 : 0.16, -9 / 16, pose.guard === 1 ? -0.12 : 0)
+      : new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(flat ? -1.1 : 0, flat ? Math.PI / 2 : -0.6, 0)).scale(new THREE.Vector3(1, 1, 1).multiplyScalar(flat ? 0.6 : 0.3)).setPosition(0, -10 / 16, -4 / 16);
+    f.off.matrix.multiply(grip);
+    f.off.light = [...this.light];
   }
 
   private updateHeld(f: Figure, p: RemotePlayer, pose: Pose): void {
@@ -256,6 +288,7 @@ export class PlayerRenderer {
   dispose(): void {
     for (const [id, f] of [...this.figures]) this.remove(id, f);
     if (this.self?.held) this.group.remove(this.self.held);
+    if (this.self?.off) this.group.remove(this.self.off);
     this.self = null;
   }
 }

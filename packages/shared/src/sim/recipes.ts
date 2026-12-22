@@ -14,6 +14,7 @@ import {
   BRICKS,
   BROWN_MUSHROOM,
   CACTUS,
+  CARPETS,
   CHEST,
   CLAY,
   COBBLE_WALL,
@@ -33,6 +34,7 @@ import {
   EMBER_POPPY,
   FENCE_GATE,
   FERN,
+  FLOWER_POT,
   FURNACE,
   GLASS,
   GLIMM_BLOCK,
@@ -50,6 +52,7 @@ import {
   IRON_TRAPDOOR,
   JUNGLE_LOG,
   JUNGLE_PLANKS,
+  KETTLE,
   LADDER,
   LANTERN,
   LAVENDER,
@@ -77,6 +80,7 @@ import {
   RUNE_TABLE,
   SAND,
   SANDSTONE,
+  SIGN,
   SLABS,
   SNOW,
   SPOT_MUSHROOM,
@@ -84,6 +88,7 @@ import {
   SPRUCE_FENCE,
   SPRUCE_LOG,
   SPRUCE_PLANKS,
+  STAINED_GLASS,
   STAIRS,
   STAR_FLOWER,
   STICKY_PISTON,
@@ -104,6 +109,7 @@ import {
   ARMOR,
   ARROW,
   BOAT,
+  BOTTLE,
   BOOK,
   BOW,
   BOWL,
@@ -147,6 +153,7 @@ import {
   RAW_WOLLBOCK,
   RUNE_CRYSTAL,
   SHEARS,
+  SHIELD,
   SPORE_POWDER,
   STEW,
   STICK,
@@ -330,6 +337,19 @@ shaped(['# #', '###'], { '#': PLANKS }, BOAT);
 shaped(['  |', ' |t', '| t'], { '|': STICK, t: THREAD }, FISHING_ROD);
 shaped([' k ', 'kgk', ' k '], { k: COPPER_INGOT, g: GLIMM_DUST[0] }, COMPASS);
 shapeless([[COOKED_SILBERLING, COOKED_GOLDBARSCH], CARROT, [BROWN_MUSHROOM, WHEAT_ITEM], BOWL], FISH_STEW);
+
+// Einrichtung und Kräuterkunde
+CARPETS.forEach((id, i) => shaped(['##'], { '#': WOOL[i] }, id, 3));
+for (const [dye, color] of DYES) {
+  shaped(['###', '#d#', '###'], { '#': GLASS, d: dye }, STAINED_GLASS[color], 8);
+  shapeless([CARPETS, dye], CARPETS[color]);
+}
+shapeless([STAINED_GLASS[0], STAINED_GLASS[2]], STAINED_GLASS[1], 2);
+shaped(['# #', ' # '], { '#': CLAY }, FLOWER_POT[0], 2);
+shaped(['###', '###', ' | '], { '#': PLANKS, '|': STICK }, SIGN[0], 3);
+shaped(['#i#', '###', ' # '], { '#': PLANKS, i: IRON_INGOT }, SHIELD);
+shaped(['# #', ' # '], { '#': GLASS }, BOTTLE, 3);
+shaped(['k k', 'k k', 'kkk'], { k: COPPER_INGOT }, KETTLE[0]);
 
 /** Sucht ein passendes Rezept für ein w×h-Raster (Zeilen nacheinander). */
 export function matchRecipe(grid: Slot[], w: number, h: number): ItemStack | null {

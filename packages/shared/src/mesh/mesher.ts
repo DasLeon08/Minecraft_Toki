@@ -366,7 +366,10 @@ export function meshSection(blocks: Uint16Array, light: Uint8Array, tints?: Tint
         else if (shape === Shape.Crop) meshPlant(id, x, y, z, light[p], tint, CROP_QUADS);
         else if (shape === Shape.Torch) meshTorch(id, x, y, z, light[p]);
         else if (isWire(id)) meshWire(blocks, light, id, x, y, z, p);
-        else meshBoxes(blocks, light, id, x, y, z, p, tint);
+        else {
+          meshBoxes(blocks, light, id, x, y, z, p, tint);
+          if (BLOCKS[id].plant >= 0) meshPotted(BLOCKS[id].plant, x, y, z, light[p]);
+        }
       }
 
   return {
@@ -406,6 +409,26 @@ function meshPlant(id: number, x: number, y: number, z: number, l: number, tint:
       ];
       if (back) pts.reverse();
       for (const [px, py, pz, u, v] of pts) builder.vertex(px, py, pz, 6, u, v, tex, 3, s, bk, tint);
+      builder.quadIndices(false);
+    }
+  }
+}
+
+/** Kleine Pflanze im Blumentopf. */
+function meshPotted(tex: number, x: number, y: number, z: number, l: number): void {
+  const builder = builders[1];
+  const y0 = y * 16 + 6;
+  const y1 = y0 + 10;
+  for (const [ax, az, bx, bz] of [[4, 4, 12, 12], [12, 4, 4, 12]]) {
+    for (const back of [false, true]) {
+      const pts: [number, number, number, number, number][] = [
+        [x * 16 + ax, y0, z * 16 + az, 0, 1],
+        [x * 16 + bx, y0, z * 16 + bz, 1, 1],
+        [x * 16 + bx, y1, z * 16 + bz, 1, 0],
+        [x * 16 + ax, y1, z * 16 + az, 0, 0],
+      ];
+      if (back) pts.reverse();
+      for (const [px, py, pz, u, v] of pts) builder.vertex(px, py, pz, 6, u, v, tex, 3, l >> 4, l & 15, 0);
       builder.quadIndices(false);
     }
   }

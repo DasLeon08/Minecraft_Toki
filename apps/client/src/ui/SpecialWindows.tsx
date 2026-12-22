@@ -1,5 +1,5 @@
 /** Inhalte der Fenster Runentisch, Amboss und Handel. */
-import { getItem, runeLabel, RUNES, type WindowSnapshot } from '@blockcraft/shared';
+import { BREW_PLANTS, brewResult, EFFECTS, ELIXIRS, getItem, GLIMM_DUST, isAgent, RUNE_CRYSTAL, runeLabel, RUNES, WATER_BOTTLE, type WindowSnapshot } from '@blockcraft/shared';
 import { currentGame } from './controller';
 import { itemIcon } from './icons';
 import { playerState } from './state';
@@ -73,6 +73,31 @@ export function TradeList({ w }: { w: WindowSnapshot }) {
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** Kräuterkessel: Was entsteht gerade, und welche Pflanzen wirken wie? */
+export function KettleHelp({ w }: { w: WindowSnapshot }) {
+  const [plant, agent] = w.slots;
+  const bottle = [3, 4, 5].map((i) => w.slots[i]).find((s) => s && brewResult(s.id, plant?.id ?? null, agent?.id ?? null));
+  const result = brewResult(bottle?.id ?? WATER_BOTTLE, plant?.id ?? null, agent?.id ?? null);
+  if (result) return <p class="hint kettle-hint">{`Ergibt: ${getItem(result)?.name}${bottle ? '' : ' – lege noch Wasserflaschen hinein'}`}</p>;
+  if (plant && agent && isAgent(agent.id)) return <p class="hint kettle-hint">Diese Zutat passt nicht zu dieser Pflanze.</p>;
+  return (
+    <div class="kettle-list">
+      {[...BREW_PLANTS].map(([id, key]) => {
+        const e = getItem(ELIXIRS[key].normal ?? 0)?.elixir;
+        return (
+          <span key={id} title={getItem(id)?.name}>
+            <img src={itemIcon(id)} alt={getItem(id)?.name ?? ''} />
+            {e && e.effect >= 0 ? EFFECTS[e.effect].name : 'Heilung'}
+          </span>
+        );
+      })}
+      <p class="hint">
+        <img src={itemIcon(GLIMM_DUST[0])} alt="Glimmstaub" /> wirkt länger · <img src={itemIcon(RUNE_CRYSTAL)} alt="Runenkristall" /> wirkt stärker
+      </p>
     </div>
   );
 }

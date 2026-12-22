@@ -26,6 +26,8 @@ export interface Pose {
   color?: number;
   /** Sitzt im Kahn; `rowing` = Phase des Ruderschlags (nur am Ruderplatz). */
   sitting?: boolean;
+  /** Schild oben: 1 = linker Arm, −1 = rechter Arm. */
+  guard?: number;
   rowing?: number;
 }
 
@@ -264,7 +266,7 @@ const MODELS: Record<MobType, Limb[]> = {
 const armorShow = (slot: number) => (p: Pose): boolean => (p.armor?.[slot] ?? -1) >= 0;
 const armorTint = (slot: number) => (p: Pose): number => Math.max(0, p.armor?.[slot] ?? 0xffffff);
 const WANDERER_HEAD: V3 = [0, 23, 0];
-const armRot = (side: 1 | -1) => (p: Pose): V3 => p.sitting ? [p.rowing === undefined ? 0.6 : 0.95 + Math.sin(p.rowing) * 0.4, 0, side * (p.rowing === undefined ? 0 : 0.2)] : [-Math.sin(p.walk) * 0.7 * p.swing * side + (side === -1 ? p.attack * 1.7 : 0), 0, 0.05 * side];
+const armRot = (side: 1 | -1) => (p: Pose): V3 => p.guard === side ? [1.25, 0, -0.25 * side] : p.sitting ? [p.rowing === undefined ? 0.6 : 0.95 + Math.sin(p.rowing) * 0.4, 0, side * (p.rowing === undefined ? 0 : 0.2)] : [-Math.sin(p.walk) * 0.7 * p.swing * side + (side === -1 ? p.attack * 1.7 : 0), 0, 0.05 * side];
 
 /** Spielfigur «Wanderer» (rechte Hand auf der −X-Seite, Blick nach −Z). */
 export const WANDERER: Limb[] = [

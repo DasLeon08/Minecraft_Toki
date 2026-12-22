@@ -2,6 +2,7 @@
  * Inventare, Container und Fenster-Klicklogik (autoritativ in der Simulation).
  */
 import { getItem, maxDurability, maxStack, RUNE_CRYSTAL, type ArmorSlot } from '../registry/items';
+import { BREW_PLANTS, isAgent, isBottle } from './effects';
 import { canRune, cleanRunes, type RuneList } from './runes';
 
 export interface ItemStack {
@@ -93,6 +94,8 @@ export class Container {
 export class PlayerInventory {
   readonly main = new Container(36);
   readonly armor = new Container(4);
+  /** Nebenhand (Schild, Fackeln …). */
+  readonly offhand = new Container(1);
 
   /** Legt Items ab (erst passende Stapel, dann leere Plätze; Hotbar zuerst). Gibt den Rest zurück. */
   add(stack: ItemStack): ItemStack | null {
@@ -156,7 +159,7 @@ export function addToSlots(slots: Slot[], stack: ItemStack, order: number[] = [.
 // Fenster
 // ---------------------------------------------------------------------------
 
-export type SlotKind = 'normal' | 'output' | 'armor' | 'fuel' | 'input' | 'rune' | 'crystal';
+export type SlotKind = 'normal' | 'output' | 'armor' | 'fuel' | 'input' | 'rune' | 'crystal' | 'offhand' | 'plant' | 'agent' | 'bottle';
 
 export interface SlotRef {
   container: Container;
@@ -168,7 +171,7 @@ export interface SlotRef {
   group: 'player' | 'hotbar' | 'other';
 }
 
-export type WindowKind = 'inventory' | 'crafting' | 'furnace' | 'chest' | 'werfer' | 'trichter' | 'runes' | 'anvil' | 'trade';
+export type WindowKind = 'inventory' | 'crafting' | 'furnace' | 'chest' | 'werfer' | 'trichter' | 'kessel' | 'runes' | 'anvil' | 'trade';
 
 /** Ein geöffnetes Fenster: geordnete Liste von Slot-Verweisen. */
 export class Window {
@@ -222,13 +225,19 @@ export function accepts(ref: SlotRef, stack: ItemStack): boolean {
       return canRune(stack.id);
     case 'crystal':
       return stack.id === RUNE_CRYSTAL;
+    case 'plant':
+      return BREW_PLANTS.has(stack.id);
+    case 'agent':
+      return isAgent(stack.id);
+    case 'bottle':
+      return isBottle(stack.id);
     default:
       return true;
   }
 }
 
 function slotLimit(ref: SlotRef, stack: ItemStack): number {
-  return ref.kind === 'armor' || ref.kind === 'rune' ? 1 : stackLimit(stack);
+  return ref.kind === 'armor' || ref.kind === 'rune' || ref.kind === 'bottle' ? 1 : stackLimit(stack);
 }
 
 /** Cursor-Halter (das Item «an der Maus»). */
@@ -388,10 +397,13 @@ function quickMove(win: Window, index: number): void {
     const def = getItem(stack.id);
     const otherSlots = all.filter((i) => win.refs[i].group === 'other' && win.refs[i].kind !== 'output');
     const armorSlots = all.filter((i) => win.refs[i].kind === 'armor' && def?.armor?.slot === win.refs[i].armorSlot);
-    if (armorSlots.length > 0 && !win.get(armorSlots[0])) targets = armorSlots;
+    const offhand = def?.shield ? all.filter((i) => win.refs[i].kind === 'offhand' && !win.get(i)) : [];
+    if (offhand.length) targets = offhand;
+    else if (armorSlots.length > 0 && !win.get(armorSlots[0])) targets = armorSlots;
+    else if (win.kind === 'kessel') targets = otherSlots.filter((i) => accepts(win.refs[i], stack));
     else if (win.kind === 'runes') targets = otherSlots.filter((i) => accepts(win.refs[i], stack));
     else if (win.kind === 'anvil') targets = otherSlots;
-    else if (win.kind === 'furnace' || win.kind === 'chest') {
+    else if (win.kind === 'furnace' || win.kind === 'chest' || win.kind === 'werfer' || win.kind === 'trichter') {
       // Brennstoff zuerst in den Brennstoffplatz, sonst in den Eingabeplatz
       const fuel = otherSlots.filter((i) => win.refs[i].kind === 'fuel' && accepts(win.refs[i], stack));
       targets = win.kind === 'furnace' && fuel.length && (def?.fuel ?? 0) > 0 ? fuel : otherSlots.filter((i) => win.refs[i].kind !== 'fuel');

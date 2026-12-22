@@ -75,7 +75,7 @@ const BLOCK_FUEL = new Map<number, number>([
 export type ItemKind = 'block' | 'material' | 'tool' | 'armor' | 'food';
 
 export interface ToolInfo {
-  type: Exclude<ToolType, 'none'> | 'schwert' | 'hacke' | 'schere' | 'bogen' | 'feuerstahl' | 'angel';
+  type: Exclude<ToolType, 'none'> | 'schwert' | 'hacke' | 'schere' | 'bogen' | 'feuerstahl' | 'angel' | 'schild';
   /** 0 = Holz, 1 = Stein, 2 = Eisen, 3 = Lumit */
   tier: number;
   speed: number;
@@ -126,6 +126,10 @@ export interface ItemDef {
   boat?: boolean;
   /** Angel: Rechtsklick wirft aus bzw. holt ein. */
   rod?: boolean;
+  /** Rechtsklick halten: blockt Angriffe von vorn. */
+  shield?: boolean;
+  /** Wirkung beim Trinken (`effect` −1 = heilt sofort). */
+  elixir?: { effect: number; level: number; ticks: number };
   /** Bleibt beim Herstellen im Raster zurück (z. B. leerer Eimer). */
   craftRemainder?: number;
   /** Brenndauer in Ticks als Brennstoff (0 = kein Brennstoff). */
@@ -307,6 +311,36 @@ export const RAW_GOLDBARSCH = food('goldbarsch_roh', 'Roher Goldbarsch', 2, 0.6)
 export const COOKED_GOLDBARSCH = food('goldbarsch_gebraten', 'Gebratener Goldbarsch', 7, 10);
 export const FISH_STEW = food('fischeintopf', 'Fischeintopf', 9, 11, { leftover: BOWL }, { maxStack: 1 });
 export const COMPASS = mat('kompass', 'Kompass', { maxStack: 1 });
+export const SHIELD = item('rundschild', 'Rundschild', 'tool', 'rundschild', { shield: true, tool: { ...weaponless, type: 'schild', durability: 320 } });
+export const BOTTLE = mat('glasflasche', 'Glasflasche', { maxStack: 16 });
+export const WATER_BOTTLE = mat('wasserflasche', 'Wasserflasche', { maxStack: 8, craftRemainder: BOTTLE });
+
+export type ElixirKey = 'heilung' | 'eile' | 'sprung' | 'federleicht' | 'nachtsicht' | 'wasseratmung' | 'feuerschutz' | 'kraft';
+export type ElixirVariant = 'normal' | 'lang' | 'stark';
+/** [Schlüssel, Name, Wirkung (−1 = sofortige Heilung), Sekunden normal/lang/stark; 0 = gibt es nicht] */
+const ELIXIR_LIST: [ElixirKey, string, number, [number, number, number]][] = [
+  ['heilung', 'Heilelixier', -1, [1, 0, 1]],
+  ['eile', 'Elixier der Eile', 0, [90, 240, 60]],
+  ['sprung', 'Elixier der Sprungkraft', 1, [90, 240, 60]],
+  ['federleicht', 'Federleicht-Elixier', 2, [60, 180, 0]],
+  ['nachtsicht', 'Elixier der Nachtsicht', 3, [180, 480, 0]],
+  ['wasseratmung', 'Elixier der Wasseratmung', 4, [120, 360, 0]],
+  ['feuerschutz', 'Feuerschutz-Elixier', 5, [120, 360, 0]],
+  ['kraft', 'Kraftelixier', 6, [90, 240, 60]],
+];
+/** Elixier-IDs: ELIXIRS[art][variante] */
+export const ELIXIRS = {} as Record<ElixirKey, Partial<Record<ElixirVariant, number>>>;
+for (const [key, name, effect, seconds] of ELIXIR_LIST) {
+  ELIXIRS[key] = {};
+  (['normal', 'lang', 'stark'] as const).forEach((v, i) => {
+    if (!seconds[i]) return;
+    ELIXIRS[key][v] = item(`elixier_${key}${v === 'normal' ? '' : `_${v}`}`, `${name}${v === 'lang' ? ' (lang)' : v === 'stark' ? ' (stark)' : ''}`, 'food', `elixier_${key}${v === 'normal' ? '' : `_${v}`}` as TextureName, {
+      maxStack: 4,
+      food: { hunger: 0, saturation: 0, always: true, leftover: BOTTLE },
+      elixir: { effect, level: v === 'stark' ? 2 : 1, ticks: seconds[i] * 20 },
+    });
+  });
+}
 
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [
@@ -321,7 +355,7 @@ export function repairMaterial(id: number): number | null {
   const def = items[id];
   if (!def) return null;
   if (id === BOW || id === FISHING_ROD) return THREAD;
-  if (id === SHEARS || id === FIRE_STEEL) return IRON_INGOT;
+  if (id === SHEARS || id === FIRE_STEEL || id === SHIELD) return IRON_INGOT;
   if (def.tool) return [OAK_PLANKS, 18, IRON_INGOT, LUMIT][def.tool.tier];
   if (def.armor) return def.key.includes('leder') ? LEATHER : def.key.includes('kupfer') ? COPPER_INGOT : def.key.includes('eisen') ? IRON_INGOT : LUMIT;
   return null;

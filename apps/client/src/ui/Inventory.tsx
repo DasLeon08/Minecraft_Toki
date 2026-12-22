@@ -1,11 +1,12 @@
 /** Fenster für Inventar, Werktisch, Schmelze und Truhe sowie der Kreativ-Katalog. */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { CATALOG_ITEMS, getItem, maxDurability, runeLabel, SMELT_TICKS, TIER_NAMES, type Slot, type WindowSnapshot } from '@blockcraft/shared';
+import { BREW_TICKS, CATALOG_ITEMS, getItem, maxDurability, EFFECTS, runeLabel, SMELT_TICKS, TIER_NAMES, type Slot, type WindowSnapshot } from '@blockcraft/shared';
+import { effectTime } from './Effects';
 import { currentGame } from './controller';
 import { itemIcon } from './icons';
 import { PixelText } from './PixelText';
 import { RecipeBook } from './RecipeBook';
-import { AnvilInfo, RuneOffers, TradeList } from './SpecialWindows';
+import { AnvilInfo, KettleHelp, RuneOffers, TradeList } from './SpecialWindows';
 import { playerState, selectedSlot, textureVersion, windowState } from './state';
 
 function Durability({ stack }: { stack: NonNullable<Slot> }) {
@@ -40,7 +41,8 @@ export function tooltipFor(stack: Slot): string {
   if (def.tool && ['spitzhacke', 'schaufel', 'axt', 'schwert', 'hacke'].includes(def.tool.type)) t += ` · Stufe ${TIER_NAMES[def.tool.tier]}`;
   if (def.tool && def.tool.attack > 1) t += ` · Schaden ${def.tool.attack}`;
   if (def.armor) t += ` · Rüstung +${def.armor.points}`;
-  if (def.food) t += ` · Nahrung +${def.food.hunger}`;
+  if (def.elixir) t += def.elixir.effect < 0 ? ` · heilt ${def.elixir.level * 3} Herzen` : ` · ${EFFECTS[def.elixir.effect].info} · ${effectTime(def.elixir.ticks)}`;
+  else if (def.food) t += ` · Nahrung +${def.food.hunger}`;
   const max = maxDurability(stack.id);
   if (max) t += ` · ${max - (stack.damage ?? 0)}/${max}`;
   if (stack.runes?.length) t += `\n${stack.runes.map(runeLabel).join(' · ')}`;
@@ -143,7 +145,10 @@ function WindowBody({ w, onHover }: { w: WindowSnapshot; onHover: SlotProps['onH
         <>
           <div class="win-top">
             <Grid from={5} count={4} cols={1} slots={s} onHover={onHover} kind="armor-slot" />
-            <Silhouette />
+            <div class="figure-col">
+              <Silhouette />
+              <SlotBox index={45} stack={s[45]} onHover={onHover} kind="offhand-slot" />
+            </div>
             <div class="craft">
               <span class="label">Herstellen</span>
               <div class="craft-row">
@@ -226,6 +231,31 @@ function WindowBody({ w, onHover }: { w: WindowSnapshot; onHover: SlotProps['onH
           <PlayerGrid from={0} slots={s} onHover={onHover} />
         </>
       );
+    case 'kessel': {
+      const burn = w.burnMax ? (w.burn ?? 0) / w.burnMax : 0;
+      return (
+        <>
+          <div class="win-top center">
+            <div class="kettle">
+              <div class="kettle-in">
+                <SlotBox index={0} stack={s[0]} onHover={onHover} kind="plant-slot" />
+                <SlotBox index={1} stack={s[1]} onHover={onHover} kind="agent-slot" />
+              </div>
+              <Arrow progress={(w.cook ?? 0) / BREW_TICKS} />
+              <Grid from={3} count={3} cols={3} slots={s} onHover={onHover} kind="bottle-slot" />
+              <div class="kettle-fuel">
+                <div class="flame">
+                  <div style={{ height: `${Math.round(burn * 100)}%` }} />
+                </div>
+                <SlotBox index={2} stack={s[2]} onHover={onHover} kind="fuel" />
+              </div>
+            </div>
+          </div>
+          <KettleHelp w={w} />
+          <PlayerGrid from={6} slots={s} onHover={onHover} />
+        </>
+      );
+    }
     case 'werfer':
     case 'trichter': {
       const n = w.kind === 'werfer' ? 9 : 5;
@@ -256,6 +286,7 @@ const TITLES: Record<WindowSnapshot['kind'], string> = {
   chest: 'Truhe',
   werfer: 'Werfer',
   trichter: 'Trichter',
+  kessel: 'Kräuterkessel',
   runes: 'Runentisch',
   anvil: 'Amboss',
   trade: 'Handel',
@@ -372,7 +403,7 @@ export function InventoryScreen() {
   );
 }
 
-/** Hotbar aus dem Spielerinventar (Plätze 0–8). */
+/** Hotbar aus dem Spielerinventar (Plätze 0–8), links daneben die Nebenhand. */
 export function Hotbar() {
   void textureVersion.value;
   const ps = playerState.value;
@@ -381,6 +412,11 @@ export function Hotbar() {
   const held = slots[sel];
   return (
     <div class="hotbar">
+      {ps?.offhand && (
+        <div class="slot offhand">
+          <ItemView stack={ps.offhand} />
+        </div>
+      )}
       {slots.map((stack, i) => (
         <div key={i} class={`slot ${i === sel ? 'active' : ''}`} onClick={() => currentGame()?.selectSlot(i)}>
           <ItemView stack={stack} />
