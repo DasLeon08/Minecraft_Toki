@@ -6,12 +6,12 @@
   "category": "adventure",
   "engine": "Three.js",
   "version": "__VERSION__",
-  "update_title": "Creatures, farms and treasure",
+  "update_title": "Your worlds on every device",
   "notes": [
-    "Animals and dangerous creatures, bow and arrows",
-    "Doors, stairs, beds, fields and breeding",
-    "Villages, dungeons, runes and 25 goals",
-    "New landscapes, weather and clearer textures"
+    "Worlds come along to your other devices through your Toki account",
+    "Leaderboards for points and days survived",
+    "The view no longer jumps after closing a window",
+    "Quick clicks count on slow computers too"
   ],
   "cover_image": "bilder/titelbild.png",
   "screenshots": [

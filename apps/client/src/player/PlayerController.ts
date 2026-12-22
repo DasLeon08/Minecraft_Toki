@@ -277,7 +277,8 @@ export class PlayerController {
       return;
     }
     const t = this.entity ? null : this.target;
-    if (inp.buttons.has(0) && t) this.updateBreaking(t, dt, click);
+    // Auch ein Klick zählt, der zwischen zwei Bildern schon wieder losgelassen wurde
+    if ((inp.buttons.has(0) || click) && t) this.updateBreaking(t, dt, click);
     else {
       this.resetBreak();
       if (click) {
@@ -294,7 +295,7 @@ export class PlayerController {
     const held = this.held();
     const def = held ? getItem(held.id) : undefined;
     const click = inp.clicked.has(2);
-    const down = inp.buttons.has(2);
+    const down = inp.buttons.has(2) || click;
     if (!down) {
       this.eatProgress = 0;
       if (this.drawProgress > 0) {

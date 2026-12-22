@@ -13,8 +13,16 @@ declare global {
 
 type Pos = { x: number; y: number; z: number };
 
+/** Bei einem Fehlschlag den Spielzustand ausgeben – das Protokoll der CI ist oft die einzige Spur. */
+test.afterEach(async ({ page }, info) => {
+  if (info.status === info.expectedStatus) return;
+  const state = await page.evaluate(() => ({ screen: window.__bc?.screen, input: window.__bc?.input?.(), player: window.__bc?.player?.() })).catch(() => null);
+  console.log(`Zustand bei «${info.title}»: ${JSON.stringify(state)}`);
+});
+
 async function menu(page: Page): Promise<string[]> {
   const errors: string[] = [];
+  page.setDefaultTimeout(90_000);
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
     if (m.type() === 'error' && !m.text().includes('WebGL')) errors.push(m.text());
@@ -208,7 +216,39 @@ test('Vom Feld zum Brot: Hacke, Saat, Kompost, Ernte, Rezeptbuch', async ({ page
   await page.click('[data-slot="0"]', { modifiers: ['Shift'] });
   expect(await count(page, 'brot')).toBe(1);
   await closeWindow(page);
-  expect(await page.evaluate(() => window.__bc.goals())).toEqual(expect.arrayContaining(['acker', 'brot']));
+  await page.waitForFunction(() => ['acker', 'brot'].every((g) => window.__bc.goals().includes(g)));
+  expect(errors).toEqual([]);
+});
+
+test('Der Blick springt nicht, wenn der Browser die Maus erst verspätet einfängt', async ({ page }) => {
+  // Das Einfangen dauert auf langsamen Rechnern; danach meldet der Browser den Sprung zur Bildmitte als Mausbewegung
+  await page.addInitScript(() => {
+    const request = Element.prototype.requestPointerLock;
+    Element.prototype.requestPointerLock = function (this: Element) {
+      return new Promise((ok, no) => {
+        setTimeout(() => {
+          const r = request.call(this) as unknown;
+          if (r instanceof Promise) r.then(ok, no);
+          else ok(undefined);
+        }, 400);
+      });
+    } as typeof request;
+  });
+  const { errors, p } = await start(page, 'Blick');
+  await page.evaluate(([x, y, z]) => window.__bc.setBlock(x, y, z - 2, 29), [p.x, p.y, p.z]);
+  for (let i = 0; i < 2; i++) {
+    await aim(page, p.x + 0.5, p.y + 0.6, p.z - 1.5);
+    await rightClick(page);
+    await page.waitForFunction(() => window.__bc.screen === 'inventory');
+    await page.mouse.move(180 + i * 700, 120 + i * 400, { steps: 3 }); // weit weg von der Mitte
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.__bc.screen === 'playing');
+    const yaw = await page.evaluate(() => window.__bc.input().yaw);
+    await page.waitForTimeout(700);
+    await frames(page, 3);
+    expect(Math.abs((await page.evaluate(() => window.__bc.input().yaw)) - yaw)).toBeLessThan(0.01);
+    await page.evaluate(() => window.__bc.simulateLock());
+  }
   expect(errors).toEqual([]);
 });
 

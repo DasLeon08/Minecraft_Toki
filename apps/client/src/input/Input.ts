@@ -3,6 +3,9 @@ import { keybindings, type Action } from './keybindings';
 /** Tasten, mit denen der Browser sonst die (einbettende) Seite scrollt oder den Fokus verschiebt. */
 const SCROLL_KEYS = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']);
 
+/** So lange nach dem Einfangen zählen Mausbewegungen noch nicht. */
+const SETTLE_MS = 90;
+
 function isTextField(t: EventTarget | null): boolean {
   if (!(t instanceof HTMLElement)) return false;
   return t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable;
@@ -26,6 +29,8 @@ export class Input {
   free = false;
   onLockChange: ((locked: boolean) => void) | null = null;
   private everLocked = false;
+  /** Mausbewegungen vor diesem Zeitpunkt (Ereigniszeit) werden verworfen. */
+  private settleUntil = 0;
   /** Mausposition im Spielfeld (−1 … 1) für das Weiterdrehen am Rand. */
   private edgeX = 0;
   private edgeY = 0;
@@ -67,6 +72,8 @@ export class Input {
         this.edgeY = ((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1;
       }
       if (!this.locked) return;
+      // Beim Einfangen meldet der Browser oft noch den Sprung der Maus zur Bildmitte: nicht mitdrehen
+      if (!this.free && e.timeStamp < this.settleUntil) return;
       this.mouseDX += e.movementX;
       this.mouseDY += e.movementY;
     });
@@ -92,9 +99,10 @@ export class Input {
     on(document, 'contextmenu', (e) => {
       if (this.locked) e.preventDefault();
     });
-    on(document, 'pointerlockchange', () => {
+    on(document, 'pointerlockchange', (e) => {
       const locked = document.pointerLockElement === this.element;
       if (locked) {
+        this.settleUntil = e.timeStamp + SETTLE_MS;
         this.everLocked = true;
         this.free = false;
       }
@@ -191,6 +199,8 @@ export class Input {
   unlock(): void {
     if (this.free) this.setLocked(false);
     else if (document.pointerLockElement) document.exitPointerLock();
+    // Nur gemerkt, aber nicht (mehr) wirklich eingefangen
+    else if (this.locked) this.setLocked(false);
   }
 
   dispose(): void {
