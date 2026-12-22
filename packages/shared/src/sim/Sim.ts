@@ -40,6 +40,7 @@ import { columnIndex } from '../world/coords';
 import type { ChunkColumn } from '../world/ChunkColumn';
 import type { World } from '../world/World';
 import { BlockActions, inReach } from './blockActions';
+import { Builder } from './blueprint';
 import { blockEntityTypeFor, cleanSign, createBlockEntity, type BlockEntity } from './blockEntities';
 import { Effect } from './effects';
 import { explode } from './explosion';
@@ -145,6 +146,7 @@ export class Sim {
   readonly objects: ObjectManager;
   readonly windows: WindowManager;
   readonly actions: BlockActions;
+  readonly builder: Builder;
   readonly glimm: Glimmwerk;
   readonly vehicles: Vehicles;
   readonly itemManager: ItemManager;
@@ -183,6 +185,7 @@ export class Sim {
     this.objects = new ObjectManager(this);
     this.windows = new WindowManager(this);
     this.actions = new BlockActions(this);
+    this.builder = new Builder(this);
     this.glimm = new Glimmwerk(this);
     this.vehicles = new Vehicles(this);
     if (opts.spawnMobs === false) this.mobs.spawning = false;
@@ -419,6 +422,12 @@ export class Sim {
         if (on !== p.blockStart >= 0) p.blockStart = on ? this.tickCount : -1;
         break;
       }
+      case 'build':
+        this.builder.start(p, msg);
+        break;
+      case 'stopBuild':
+        this.builder.stop(p);
+        break;
       case 'setText':
         this.setText(p, msg.x, msg.y, msg.z, msg.lines);
         break;
@@ -1176,6 +1185,7 @@ export class Sim {
     this.objects.tick();
     this.mobs.tick();
     this.glimm.tick();
+    this.builder.tick();
     this.tickStructures();
     this.tickSleep();
     for (const p of this.players.values()) this.tickPlayer(p);

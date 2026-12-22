@@ -13,10 +13,12 @@
 - [x] Moosfuchs: zähmen, folgen, sitzen, mitkämpfen, Nachwuchs, speichern und laden, Bezugsperson im Mehrspieler
 - [x] Sandläufer nur in der Wüste, Schlickling nur im Sumpf, Glutfalter nur nachts
 - [x] Mehrspieler: Welten behalten ihren Generator, unbekannte Versionen werden abgelehnt
+- [x] Baupläne: aufnehmen, Text hin und zurück, vier Drehungen, Material im Überleben, manipulierte Daten (4000 Varianten), Teilen über ein nachgestelltes Toki
 
 ## Manuell
 
 - [ ] Auf Toki neu veröffentlicht (sonst meldet der Mehrspieler «Spielversion passt nicht»)
 - [ ] FPS am eigenen PC in der Nähe einer Sternwarte und in einem Dorf
 - [ ] Mehrspieler auf Render: zu zweit im Kahn fahren, Schrifttafel lesen
+- [ ] Auf Toki: im Formular des Spiels «Creations» einschalten (oder `toki.json` übernehmen lassen), dann einen Bauplan teilen und von einem zweiten Konto übernehmen
 - [ ] Lautstärke der neuen Klänge passt

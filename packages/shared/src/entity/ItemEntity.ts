@@ -24,6 +24,8 @@ export class ItemEntity {
   age = 0;
   /** Ticks, bevor das Item aufgesammelt werden kann. */
   pickupDelay = 10;
+  /** Hängt an der Angelschnur dieses Spielers (0 = frei): wird das letzte Stück herangezogen. */
+  line = 0;
   onGround = false;
 
   constructor(

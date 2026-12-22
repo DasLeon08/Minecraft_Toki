@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import type { PlayerSnapshot, WindowSnapshot, WorldRules } from '@blockcraft/shared';
 import type { Waypoint } from '../map/WorldMap';
+import type { ShareState } from '../net/toki';
 
 export type Screen =
   | 'boot'
@@ -17,6 +18,7 @@ export type Screen =
   | 'goals'
   | 'map'
   | 'sign'
+  | 'plans'
   | 'multiplayer'
   | 'chat'
   | 'error';
@@ -113,6 +115,12 @@ export const goalToast = signal<string | null>(null);
 export const burning = signal(false);
 /** Schrifttafel, die gerade beschriftet wird. */
 export const signEdit = signal<{ x: number; y: number; z: number; lines: string[] } | null>(null);
+/** Laufende Baustelle eines Bauplans. */
+export const buildInfo = signal<{ name: string; done: number; total: number } | null>(null);
+/** Bauplan, der beim Öffnen der Liste ausgewählt ist (z. B. von Toki geöffnet). */
+export const openedPlan = signal<string | null>(null);
+/** Lassen sich Baupläne auf Toki teilen? */
+export const shareState = signal<ShareState>('off');
 /** Wegpunkte der aktuellen Welt (Karte und Kompass). */
 export const mapPoints = signal<Waypoint[]>([]);
 /** Zeitpunkt des letzten Treffers (für den roten Rand). */

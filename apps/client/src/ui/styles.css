@@ -1870,3 +1870,168 @@ body,
     animation: none;
   }
 }
+
+/* Baupläne */
+.btn.small {
+  min-width: 0;
+  padding: 7px 12px;
+  font-size: 14px;
+}
+
+.plans-panel {
+  width: min(980px, calc(100% - 16px));
+}
+
+.plan-body {
+  max-height: min(58vh, 560px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.plans-panel .tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.plan-pic {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+  background: #cfe4f4;
+}
+
+.plan-draft,
+.plan-detail {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 16px;
+  padding: 12px;
+  margin-bottom: 14px;
+  background: rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 0 0 3px var(--panel-light);
+}
+
+.plan-draft {
+  grid-template-columns: 200px 1fr;
+}
+
+.plan-draft > .hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.plan-detail .subtitle {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.plan-detail .hint {
+  margin: 0 0 10px;
+}
+
+.plan-cost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  max-height: 96px;
+  margin-bottom: 12px;
+  overflow-y: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-cost span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.plan-cost .missing {
+  color: #ff9a8a;
+}
+
+.plan-cost img {
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+}
+
+.plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 0;
+  background: rgba(0, 0, 0, 0.22);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+}
+
+button.plan-card {
+  cursor: pointer;
+}
+
+button.plan-card:hover,
+button.plan-card:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.plan-card.active {
+  box-shadow: inset 0 0 0 3px #ffd35a;
+}
+
+.plan-card b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-card small {
+  color: var(--muted);
+}
+
+.plan-card .plan-actions {
+  margin-top: 4px;
+}
+
+.build-bar {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  width: min(320px, 60vw);
+  padding: 6px 10px 12px;
+  transform: translateX(-50%);
+  background: rgba(10, 15, 24, 0.72);
+  font-size: 14px;
+  text-align: center;
+}
+
+.build-bar i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 6px;
+  background: #7ce05a;
+}
+
+@media (max-width: 760px) {
+  .plan-draft,
+  .plan-detail {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { PROTOCOL_VERSION, ChunkColumn, decodeColumnFull, decodeFrame, encodeColumn, encodeFrame, Frame, STONE, BRICKS, AIR, SIGN, GENERATOR_VERSION, type AnyServerEvent } from '@blockcraft/shared';
+import { PROTOCOL_VERSION, ChunkColumn, decodeColumnFull, decodeFrame, encodeColumn, encodeFrame, Frame, STONE, BRICKS, AIR, SIGN, GENERATOR_VERSION, encodeBlueprint, type AnyServerEvent } from '@blockcraft/shared';
 import { loadConfig } from '../src/config';
 import { createLogger } from '../src/log';
 import { RateLimiter } from '../src/rooms/RoomManager';
@@ -323,6 +323,27 @@ describe('Multiplayer-Räume', () => {
     host.send({ t: 'useMob', mob: fox.id });
     await host.wait('notice', (e) => e.text.includes('jemand anderem'));
     expect(fox.owner).toBe(2);
+    guest.close();
+    host.close();
+  });
+
+  it('Bauplan im Mehrspieler: der Server prüft ihn und baut, beide sehen das Ergebnis', async () => {
+    const col = new ChunkColumn(0, 0);
+    for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) col.setBlock(x, 50, z, STONE);
+    const { host, code } = await hostRoom('Host', [[0, 0, encodeColumn(col)]], { mode: 'creative', spawn: { x: 3.5, y: 51, z: 3.5 } });
+    const guest = new Client('Gast');
+    await guest.ready;
+    guest.send({ t: 'joinRoom', code });
+    await guest.wait('joined');
+    const room = server.rooms.get(code)!;
+    await guest.waitFor(() => room.world.hasColumn(0, 0));
+    const text = encodeBlueprint({ name: 'Mauer', w: 3, h: 2, d: 1, cells: new Uint16Array(6).fill(BRICKS) })!;
+    guest.send({ t: 'build', plan: text.replace('bc:ziegel"', 'bc:urgestein"'), x: 8, y: 51, z: 8, rot: 0 });
+    await guest.wait('notice', (e) => e.text.includes('unerlaubte'));
+    await new Promise((r) => setTimeout(r, 1100));
+    guest.send({ t: 'build', plan: text, x: 8, y: 51, z: 8, rot: 1 });
+    await host.wait('blockChanged', (e) => e.x === 8 && e.y === 52 && e.z === 10 && e.id === BRICKS);
+    await guest.wait('build', (e) => e.end && e.done === 6);
     guest.close();
     host.close();
   });

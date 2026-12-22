@@ -325,6 +325,7 @@ export const TEXTURE_NAMES = [
   'linse_glas',
   'linse_glas_wach',
   'falterglas',
+  'bauplan',
 ] as const;
 
 export type TextureName = (typeof TEXTURE_NAMES)[number];

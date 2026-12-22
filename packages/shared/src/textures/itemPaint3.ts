@@ -24,6 +24,11 @@ export const ITEM_PAINTERS_3: Partial<Record<TextureName, Painter>> = {
     ['', '', '......o..o......', '.....o..o.......', '......o..o......', '..dddddddddddd..', '..dssofssscosd..', '..dmssfffssmmd..', '..dmmmmmmmmmmd..', '...dmmmmmmmmd...', '...dmmmmmmmmd...', '....dmmmmmmd....', '.....dddddd.....'],
     { d: 0x4f351f, m: 0xa87846, s: 0xe8c070, f: 0xdce8f4, c: 0xf08a2c, o: 0xd8dce4 },
   ),
+  // Aufgerolltes blaues Papier mit weissem Grundriss
+  bauplan: sprite(
+    ['', '', '.dddddddddddd...', 'dbbbbbbbbbbbbd..', 'dbwwwwwwwwwbbd..', 'dbwbbbwbbbwbbd..', 'dbwbbbwbbbwbbd..', 'dbwbbbbbbbwbbd..', 'dbwwwbwwwwwbbdd.', 'dbbbbbbbbbbbbdLd', 'dbbwwwbbwbwbbdLd', 'dlllllllllllldLd', '.ddddddddddddLLd', '..dLLLLLLLLLLLd.', '...ddddddddddd..'],
+    { d: 0x1c3a66, b: 0x2f62a8, w: 0xe8f2ff, l: 0x4a80c8, L: 0xb8d0f0 },
+  ),
   kompass: sprite(
     ['', '', '.....kkkkkk.....', '....kccccccck...', '...kcwwwwwwck...', '..kcwwwrwwwwck..', '..kcwwwrwwwwck..', '..kcwwrrrwwwck..', '..kcwwwowwwwck..', '..kcwwbbbwwwck..', '..kcwwwbwwwwck..', '...kcwwbwwwck...', '....kccccccck...', '.....kkkkkk.....'],
     { k: 0x6a3a1c, c: 0xd07a4a, w: 0xf0e8d4, r: 0xe0502c, b: 0x4a5a78, o: 0x2a2830 },

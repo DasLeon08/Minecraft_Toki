@@ -85,6 +85,7 @@ function reel(sim: Sim, p: PlayerState, o: ObjectEntity): void {
     const e = sim.spawnItem(rollCatch(() => sim.random()), o.x, o.y + 0.2, o.z, false);
     pull(e, 0.085);
     e.pickupDelay = 6;
+    e.line = p.id;
     sim.dropXp(1 + sim.rand(5), p.x, p.y + 0.6, p.z);
     sim.goal(p, 'angeln');
     sim.particles('splash', o.x, o.y + 0.1, o.z, 14);

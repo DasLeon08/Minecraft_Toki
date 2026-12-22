@@ -94,6 +94,7 @@ Alle Kreaturen sind eigene Entwürfe: eigener Körperbau, eigenes Verhalten, eig
 | Rundschild, Nebenhand | Abwehr von vorn |
 | Kräuterkessel, Elixiere (Heilung, Eile, Sprungkraft, Federleicht, Nachtsicht, Wasseratmung, Feuerschutz, Kraft) | Kräuterkunde: die Pflanze bestimmt die Wirkung, Glimmstaub verlängert, Runenkristall verstärkt |
 | Schrifttafel, Teppiche, buntes Glas, Blumentopf, Falterglas | Einrichtung |
+| Bauplan | Werkzeug: zwei Ecken markieren, speichern, drehen, einsetzen, teilen |
 | Sternenlinse | zeigt nachts die nächsten Bauwerke auf der Karte |
 
 ### Bauwerke

@@ -176,7 +176,7 @@ export class BlockActions {
   }
 
   /** Steht ein Spieler oder eine Kreatur in den neuen Blöcken? */
-  private blocked(cells: Cell[]): boolean {
+  blocked(cells: readonly Cell[]): boolean {
     const boxes: AABB[] = [];
     for (const c of cells)
       for (const b of collisionBoxes(c.id, () => 0, c.x, c.y, c.z)) boxes.push(new AABB(c.x + b[0] / 16, c.y + b[1] / 16, c.z + b[2] / 16, c.x + b[3] / 16, c.y + Math.min(16, b[4]) / 16, c.z + b[5] / 16));

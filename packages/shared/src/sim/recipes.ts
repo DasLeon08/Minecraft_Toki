@@ -111,6 +111,7 @@ import {
   ARROW,
   BOAT,
   BOTTLE,
+  BLUEPRINT,
   BOOK,
   BOW,
   BOWL,
@@ -337,6 +338,7 @@ shaped(['##', '##', '##'], { '#': IRON_INGOT }, IRON_DOOR[0], 3);
 shaped(['# #', '###'], { '#': PLANKS }, BOAT);
 shaped(['  |', ' |t', '| t'], { '|': STICK, t: THREAD }, FISHING_ROD);
 shaped([' k ', 'kgk', ' k '], { k: COPPER_INGOT, g: GLIMM_DUST[0] }, COMPASS);
+shapeless([PAPER, PAPER, COAL, STICK], BLUEPRINT);
 shapeless([[COOKED_SILBERLING, COOKED_GOLDBARSCH], CARROT, [BROWN_MUSHROOM, WHEAT_ITEM], BOWL], FISH_STEW);
 
 // Einrichtung und Kräuterkunde

@@ -41,6 +41,7 @@ export const GOALS: readonly GoalDef[] = [
   { id: 'angeln', name: 'Petri Heil', info: 'Zieh mit der Angel etwas aus dem Wasser.', icon: 'angel', needs: 'werktisch' },
   { id: 'schild', name: 'Standhaft', info: 'Halte einen Treffer mit dem Schild auf.', icon: 'rundschild', needs: 'schmelze', toki: false },
   { id: 'elixier', name: 'Kräuterkunde', info: 'Braue im Kräuterkessel ein Elixier.', icon: 'elixier_eile', needs: 'schmelze', toki: false },
+  { id: 'bauplan', name: 'Architektur', info: 'Baue etwas mit einem Bauplan nach.', icon: 'bauplan', needs: 'eisen', toki: false },
   { id: 'fuchs', name: 'Freund auf vier Pfoten', info: 'Zähme einen Moosfuchs mit Waldbeeren.', icon: 'waldbeeren', needs: 'holz', toki: false },
   { id: 'sternwarte', name: 'Sternkunde', info: 'Blicke nachts durch die Linse einer Sternwarte.', icon: 'sternenlinse', needs: 'eisen', toki: false },
   { id: 'lumitruestung', name: 'Meisterschmied', info: 'Trage eine volle Lumitrüstung.', icon: 'lumit_brustpanzer', needs: 'ruestung' },

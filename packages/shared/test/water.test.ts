@@ -196,6 +196,23 @@ describe('Angeln', () => {
     expect(p.xpPoints).toBeGreaterThan(0);
   });
 
+  it('jeder Fang kommt beim Angler an, auch wenn er kurz vor dem Ufer ins Wasser fällt', () => {
+    const { s, p } = ready();
+    for (let k = 0; k < 60; k++) {
+      p.inventory.main.slots.fill(null);
+      p.inventory.main.slots[0] = { id: FISHING_ROD, count: 1 };
+      run(s, 5);
+      [p.x, p.pitch] = [9.5 + (k % 3) * 0.3, -0.05 - (k % 7) * 0.05];
+      s.handle({ t: 'useRod' });
+      const o = s.objects.list.get(p.bobber)!;
+      run(s, 40);
+      o.punch = 5; // Biss
+      s.handle({ t: 'useRod' });
+      run(s, 120);
+      expect(p.inventory.main.slots.filter(Boolean).length, `Wurf ${k}, Schwimmer bei ${o.x.toFixed(1)}`).toBeGreaterThan(1);
+    }
+  });
+
   it('zu früh eingeholt gibt nichts; Wegwechseln des Items holt die Schnur ein', () => {
     const { s, p } = ready();
     s.handle({ t: 'useRod' });

@@ -128,6 +128,8 @@ export interface ItemDef {
   rod?: boolean;
   /** Rechtsklick halten: blockt Angriffe von vorn. */
   shield?: boolean;
+  /** Bauplan-Werkzeug: Ecken markieren und Pläne einsetzen. */
+  plan?: boolean;
   /** Wirkung beim Trinken (`effect` −1 = heilt sofort). */
   elixir?: { effect: number; level: number; ticks: number };
   /** Bleibt beim Herstellen im Raster zurück (z. B. leerer Eimer). */
@@ -341,6 +343,8 @@ for (const [key, name, effect, seconds] of ELIXIR_LIST) {
     });
   });
 }
+
+export const BLUEPRINT = item('bauplan', 'Bauplan', 'tool', 'bauplan', { plan: true, maxStack: 1 });
 
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [

@@ -14,6 +14,7 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 - *Nebenhand* (F) mit Schild, Kräuterkessel und acht Elixiere
 - *Einrichtung*: Schrifttafeln, Teppiche, buntes Glas, Blumentöpfe, Falterglas
 - *Neue Orte* (nur in neuen Welten): Schiffswrack, Waldhütte, Wüstenbrunnen, Sternwarte mit Sternenlinse; Glimmerz in der Tiefe
+- *Baupläne* (B): Bauwerke aufnehmen, drehen, an anderer Stelle nachbauen, als Datei sichern und auf Toki teilen
 - *Neue Kreaturen*: Moosfuchs (zähmbar), Sandläufer, Schlickling, Glutfalter
 
 Welten aus 0.1 und 0.2 behalten ihre Landschaft Block für Block. Bauteile, Rezepte und Kreaturen gibt es auch dort.
@@ -83,6 +84,8 @@ und Rezepte gibt es auch dort; neue Landschaft, Erze und Dörfer nur in neuen We
 | Q (Shift+Q) | Item (Stapel) fallen lassen |
 | F | Haupt- und Nebenhand tauschen |
 | M | Karte mit Wegpunkten |
+| B | Baupläne |
+| X | Bauplan drehen |
 | G | Ziele |
 | V | Ansicht wechseln (Ich, von hinten, von vorn) |
 | F1 | Anzeigen ausblenden |

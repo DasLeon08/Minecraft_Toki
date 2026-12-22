@@ -330,7 +330,11 @@ export class PlayerController {
       return;
     }
     if (this.blocking) this.resetBreak();
-    else this.primary(dt);
+    else if (getItem(this.held()?.id ?? 0)?.plan) {
+      // Bauplan in der Hand: Linksklick legt weg, statt abzubauen
+      this.resetBreak();
+      if (inp.clicked.has(0)) this.onPlan?.(false);
+    } else this.primary(dt);
     const used = this.secondary(dt);
     this.offhand(dt, used);
     if (inp.wasPressed('swap')) this.send({ t: 'swapHands' });
@@ -376,6 +380,9 @@ export class PlayerController {
       }
     }
   }
+
+  /** Klick mit dem Bauplan-Werkzeug: true = rechts (Ecke setzen, bauen), false = links (weglegen). */
+  onPlan: ((use: boolean) => void) | null = null;
 
   /** Schild oben? (für Haltung und Tempo) */
   blocking = false;
@@ -445,6 +452,13 @@ export class PlayerController {
       return true;
     }
     if (!def || !held) return false;
+    if (def.plan) {
+      if (click) {
+        this.onPlan?.(true);
+        this.onSwing?.();
+      }
+      return true;
+    }
     // Bogen spannen
     if (def.bow) {
       const arrows = this.creative || (this.state?.main.some((s) => s?.id === ARROW) ?? false);

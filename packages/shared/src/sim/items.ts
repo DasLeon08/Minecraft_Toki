@@ -53,6 +53,18 @@ export class ItemManager {
           e.vz += dz * f;
         }
       }
+      if (e.line) {
+        // Fang an der Schnur: am Ufer nicht im Wasser liegen bleiben
+        const p = players.get(e.line);
+        const [dx, dy, dz] = p ? [p.x - e.x, p.y + 0.6 - e.y, p.z - e.z] : [0, 0, 0];
+        const d = Math.hypot(dx, dy, dz);
+        if (!p || p.dead || e.age > 80 || d > 20) e.line = 0;
+        else if (e.age > 12) {
+          e.vx += (dx / d) * 0.03;
+          e.vz += (dz / d) * 0.03;
+          if (dy > 0) e.vy += 0.07;
+        }
+      }
       if (e.tick(world)) this.dirty = true;
       if (e.age > ITEM_DESPAWN_TICKS || e.y < -64) {
         this.remove(e);

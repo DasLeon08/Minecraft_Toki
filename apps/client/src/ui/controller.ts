@@ -17,13 +17,14 @@ import {
   type WorldRules,
 } from '@blockcraft/shared';
 import { wakeServer, WsTransport } from '../net/WsTransport';
-import { invitedRoom, onTokiHost, onTokiName, tokiEvent, tokiRoom } from '../net/toki';
+import { invitedRoom, onCreationOpened, onShareState, onTokiHost, onTokiName, tokiEvent, tokiReason, tokiRoom } from '../net/toki';
+import { fetchCreation, PlanError } from '../plans/PlanStore';
 import { forgetMap } from '../map/WorldMap';
 import { copyWorld, forgetCopy, restoreCopies } from '../storage/cloud';
 import { benchMode, env, testMode } from '../config/env';
 import { Game, type GameOptions, type JoinedInfo } from '../game/Game';
 import { WorldStore, type WorldMeta } from '../storage/WorldStore';
-import { mapPoints, chatLog, errorText, invitedCode, mpStatus, playerState, roomInfo, screen, showNotice, suggestedName, windowState, worldRules } from './state';
+import { mapPoints, chatLog, errorText, invitedCode, mpStatus, openedPlan, playerState, shareState, roomInfo, screen, showNotice, suggestedName, windowState, worldRules } from './state';
 
 export const worlds = signal<WorldMeta[]>([]);
 export const worldSizes = signal<Record<string, number>>({});
@@ -77,6 +78,25 @@ export async function boot(): Promise<void> {
   connectToki();
 }
 
+/** Baupläne schliessen: zurück ins Spiel oder ins Menü. */
+export function closePlans(): void {
+  if (game) game.resume();
+  else screen.value = 'menu';
+}
+
+/** Von Toki aus einen geteilten Bauplan öffnen: speichern und in der Liste zeigen. */
+async function openCreation(id: string): Promise<void> {
+  try {
+    const p = await fetchCreation(id);
+    openedPlan.value = p.id;
+    showNotice(`Bauplan «${p.name}» ist bei dir gespeichert.`, 5000);
+    if (game && screen.value === 'playing') game.openPlans();
+    else if (!game && screen.value === 'menu') screen.value = 'plans';
+  } catch (err) {
+    showNotice(err instanceof PlanError ? err.message : tokiReason(err), 5000);
+  }
+}
+
 /** Einladungen, Spielername und Raumcode mit Toki austauschen (ausserhalb von Toki ohne Wirkung). */
 function connectToki(): void {
   let last: string | null = null;
@@ -86,6 +106,8 @@ function connectToki(): void {
     last = code;
   });
   onTokiName((n) => (suggestedName.value = n));
+  onShareState((s) => (shareState.value = s));
+  onCreationOpened((id) => void openCreation(id));
   if (env.VITE_SERVER_URL) {
     onTokiHost(() => {
       if (roomInfo.value || mpBusy) return;

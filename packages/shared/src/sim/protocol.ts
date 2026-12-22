@@ -59,6 +59,9 @@ export type ClientMessage =
   | { t: 'eat'; off?: boolean }
   | { t: 'drop'; all: boolean }
   | { t: 'respawn' }
+  /** Bauplan einsetzen: Text des Plans, Ecke mit den kleinsten Koordinaten, Vierteldrehungen. */
+  | { t: 'build'; plan: string; x: number; y: number; z: number; rot: number }
+  | { t: 'stopBuild' }
   | { t: 'setMode'; mode: GameMode }
   | {
       t: 'playerState';
@@ -170,6 +173,8 @@ export type ServerEvent =
   | { t: 'text'; x: number; y: number; z: number; lines: string[] }
   /** Eigene Tafel gesetzt oder angeklickt: Eingabefenster öffnen. */
   | { t: 'editText'; x: number; y: number; z: number; lines: string[] }
+  /** Fortschritt beim Einsetzen eines Bauplans. */
+  | { t: 'build'; name: string; done: number; total: number; skipped: number; end: boolean }
   /** Blick durch eine Sternenlinse: Orte in der Nähe auf der Karte eintragen. */
   | { t: 'lens'; x: number; y: number; z: number }
   | { t: 'death'; message: string };

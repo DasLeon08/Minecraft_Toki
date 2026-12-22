@@ -28,6 +28,7 @@ Fälle Bäume, baue Werkzeug, richte dir ein Haus mit Türen, Treppen und Bett e
 Züchte Wollböcke und Hornrinder, handle mit Siedlern im Dorf und stelle dich nachts Moderlingen,
 Dornlingen und Sporlingen. Tief unten warten Lumit, Runenkristalle und der Steinhüter.
 Rudere zu zweit im Kahn, angle, zähme einen Moosfuchs, braue Elixiere und baue Maschinen mit dem Glimmwerk.
+Speichere deine Bauwerke als Baupläne und teile sie mit anderen.
 Rund 30 Ziele zeigen dir den Weg. Im Kreativmodus baust du ohne Grenzen.
 Deine Welten werden automatisch im Browser gespeichert.
 Mit Freunden spielen: Öffne deine Welt als Raum und teile den Code.
@@ -47,6 +48,6 @@ Every seed creates a new world with rivers, mountains, jungle, savanna and deep 
 Chop trees, craft tools, build a house with doors, stairs and a bed, and tend your fields.
 Breed animals, trade with villagers and stand your ground against the creatures of the night.
 Rare ores, runes and a stone guardian are waiting deep below. Row a boat for two, go fishing, tame a moss fox,
-brew elixirs and wire up machines. About 30 goals show you the way.
+brew elixirs and wire up machines. Save your buildings as blueprints and share them. About 30 goals show you the way.
 In creative mode you build without limits. Your worlds are saved in your browser.
 Play with friends: open your world as a room and share the code. The game itself is in German.

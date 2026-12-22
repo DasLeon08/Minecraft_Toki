@@ -20,17 +20,22 @@ import {
   columnKey,
   createBlockEntity,
   Effect,
+  BLUEPRINT,
   LANDMARK_KINDS,
   LANDMARK_NAMES,
   DEFAULT_HOTBAR,
   encodeColumn,
   getBlock,
+  getItem,
   isValidItem,
   LightEngine,
   LocalTransport,
   maxStack,
+  raycast,
   Sim,
+  type Blueprint,
   type Cell,
+  type RayHit,
   type WorldGenerator,
   type WorldRules,
   TICK_SECONDS,
@@ -52,6 +57,7 @@ import { Sound } from '../audio/Sound';
 import { env, testMode, workerCount } from '../config/env';
 import { Input } from '../input/Input';
 import { keybindings, keyLabel } from '../input/keybindings';
+import { PlanTool } from '../plans/PlanTool';
 import { WorldMap } from '../map/WorldMap';
 import { PlayerController } from '../player/PlayerController';
 import { entityLight, type LightEnv } from '../render/entityLight';
@@ -69,6 +75,8 @@ import {
   goalToast,
   hudHidden,
   mapPoints,
+  notice,
+  buildInfo,
   signEdit,
   hurtAt,
   sleepInfo,
@@ -179,6 +187,9 @@ export class Game {
   private fps = 0;
   private frameMs = 0;
   private benchFrames: number[] = [];
+  readonly planTool: PlanTool;
+  /** Mit dem Bauplan in der Hand reicht der Blick weiter als der Arm. */
+  private planTarget: RayHit | null = null;
   private benchStart = 0;
   benchResult: BenchResult | null = null;
   private readonly cleanups: (() => void)[] = [];
@@ -227,7 +238,14 @@ export class Game {
       this.sound.dig(t.id, t.x + 0.5, t.y + 0.5, t.z + 0.5);
     };
     this.player.onPredict = (cells) => this.predict(cells);
-    this.renderer.scene.add(this.players.group);
+    this.planTool = new PlanTool({
+      world: this.world,
+      send: (m) => this.transport.send(m),
+      notice: (t) => showNotice(t),
+      onSelection: () => this.openPlans(),
+    });
+    this.player.onPlan = (use) => (use ? this.planTool.use(this.planTarget) : this.planTool.cancel());
+    this.renderer.scene.add(this.players.group, this.planTool.group);
     this.players.boats = this.renderer.mobs;
     this.renderer.objects.rodTip = (id) => {
       if (id !== (this.remote?.joined.playerId ?? 1)) return this.players.rodTip(id);
@@ -569,6 +587,10 @@ export class Game {
       case 'text':
         if (this.remote) this.setSignText(ev.x, ev.y, ev.z, ev.lines);
         break;
+      case 'build':
+        buildInfo.value = ev.end ? null : { name: ev.name, done: ev.done, total: ev.total };
+        if (ev.end) showNotice(ev.skipped ? `«${ev.name}» gebaut: ${ev.done} gesetzt, ${ev.skipped} ausgelassen (Platz belegt oder kein Halt).` : `«${ev.name}» steht.`, 5000);
+        break;
       case 'lens':
         this.starSight(ev.x, ev.z);
         break;
@@ -660,6 +682,23 @@ export class Game {
     for (const f of fresh) this.map.addPoint(f);
     if (fresh.length) showNotice(`Die Sterne weisen dir den Weg: ${fresh.map((f) => f.name).join(', ')}. Schau auf die Karte (M).`, 7000);
     else showNotice(found.length ? 'Diese Orte stehen schon auf deiner Karte.' : 'Über dieser Gegend zeigen die Sterne nichts Neues.', 4500);
+  }
+
+  openPlans(): void {
+    notice.value = null;
+    this.suppressPause = true;
+    screen.value = 'plans';
+    this.input.unlock();
+  }
+
+  /** Plan aus der Liste in die Hand nehmen; im Kreativmodus kommt das Werkzeug gleich mit. */
+  usePlan(name: string, text: string, plan: Blueprint): void {
+    this.planTool.setActive(name, text, plan);
+    if (this.mode === 'creative' && !getItem(this.player.held()?.id ?? 0)?.plan) this.transport.send({ t: 'pickBlock', id: BLUEPRINT });
+    this.resume();
+    const key = (a: 'turn'): string => keyLabel(keybindings.value[a][0]);
+    const has = this.mode === 'creative' || playerState.value?.main.some((s) => getItem(s?.id ?? 0)?.plan);
+    showNotice(has ? `«${name}»: Rechtsklick baut, ${key('turn')} dreht, Linksklick legt weg.` : 'Dafür brauchst du das Werkzeug «Bauplan» in der Hand (Papier, Kohle, Stock).', 5500);
   }
 
   /** Beschriftung übernehmen und weiterspielen. */
@@ -809,7 +848,7 @@ export class Game {
     }
 
     // Im Mehrspieler läuft die Welt weiter
-    const paused = !this.remote && ['paused', 'settings', 'keys', 'goals', 'map'].includes(screen.value);
+    const paused = !this.remote && ['paused', 'settings', 'keys', 'goals', 'map', 'plans'].includes(screen.value);
     const dead = this.isDead;
     if (!paused) {
       this.acc += dt;
@@ -836,7 +875,14 @@ export class Game {
     const t = this.player.target;
     const outline = t ? this.outline(t) : undefined;
     const looking = screen.value === 'playing' && !this.player.entity && !this.player.sleeping;
-    this.renderer.setHighlight(t && looking ? t : null, outline);
+    const planning = looking && !!getItem(this.player.held()?.id ?? 0)?.plan;
+    this.planTarget = null;
+    if (planning) {
+      const [o, d] = [this.renderer.camera.position, this.player.lookDir()];
+      this.planTarget = raycast(this.world, o.x, o.y, o.z, d.x, d.y, d.z, 20);
+    }
+    this.planTool.update(planning, this.planTarget);
+    this.renderer.setHighlight(t && looking && !planning ? t : null, outline);
     this.renderer.breakOverlay.update(t, this.player.breakProgress, outline);
     aiming.value = !!this.player.entity;
     attackCharge.value = Math.round(this.player.attackCharge * 20) / 20;
@@ -1046,6 +1092,11 @@ export class Game {
       if (inp.wasPressed('view')) this.view = ((this.view + 1) % 3) as 0 | 1 | 2;
       if (inp.wasPressed('hud')) hudHidden.value = !hudHidden.value;
     }
+    if (inp.wasPressed('turn') && screen.value === 'playing') this.planTool.rotate();
+    if (inp.wasPressed('plans') && screen.value === 'playing' && was === 'playing') {
+      this.openPlans();
+      return;
+    }
     for (const name of ['goals', 'map'] as const)
       if (inp.wasPressed(name) && screen.value === 'playing' && was === 'playing') {
         this.suppressPause = true;
@@ -1229,6 +1280,8 @@ export class Game {
     this.players.dispose();
     roomInfo.value = null;
     sleepInfo.value = null;
+    buildInfo.value = null;
+    this.planTool.dispose();
     burning.value = false;
     aiming.value = false;
     this.renderer.dispose();
