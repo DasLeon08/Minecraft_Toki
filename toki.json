@@ -5,13 +5,13 @@
   "controls": "WASD move, Space jump, Shift sneak, R sprint, left click mine or attack, right click place or use, E inventory, 1-9 hotbar, G goals, V camera, T chat, Esc pause",
   "category": "adventure",
   "engine": "Three.js",
-  "version": "0.2.0",
-  "update_title": "Creatures, farms and treasure",
+  "version": "0.2.1",
+  "update_title": "Your worlds on every device",
   "notes": [
-    "Animals and dangerous creatures, bow and arrows",
-    "Doors, stairs, beds, fields and breeding",
-    "Villages, dungeons, runes and 25 goals",
-    "New landscapes, weather and clearer textures"
+    "Worlds come along to your other devices through your Toki account",
+    "Leaderboards for points and days survived",
+    "The view no longer jumps after closing a window",
+    "Quick clicks count on slow computers too"
   ],
   "cover_image": "bilder/titelbild.png",
   "screenshots": [
@@ -20,6 +20,22 @@
     "bilder/screenshot-3-nacht.jpg",
     "bilder/screenshot-4-werkstatt.jpg",
     "bilder/screenshot-5-mehrspieler.jpg"
+  ],
+  "score_order": "high",
+  "score_format": "points",
+  "boards": [
+    {
+      "id": "",
+      "name": "Points in one life",
+      "name_de": "Punkte in einem Leben"
+    },
+    {
+      "id": "tage",
+      "name": "Days survived",
+      "name_de": "Überlebte Tage",
+      "score_order": "high",
+      "score_format": "points"
+    }
   ],
   "multiplayer": true,
   "max_players": 4,
