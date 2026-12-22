@@ -3,6 +3,7 @@ import { DIFFICULTY_NAMES, GAME_NAME, GAME_VERSION, MAX_AIR, type Difficulty, ty
 import { benchMode, env } from '../config/env';
 import { ACTION_LABELS, conflicts, keybindings, keyLabel, resetBindings, setBinding, type Action } from '../input/keybindings';
 import { settings, updateSettings, DEFAULT_SETTINGS } from '../settings';
+import { copyState } from '../storage/cloud';
 import type { WorldMeta } from '../storage/WorldStore';
 import {
   createWorld,
@@ -198,6 +199,8 @@ function WorldList() {
               <div class="world-meta">
                 {w.mode === 'creative' ? 'Kreativ' : 'Überleben'} · Seed {w.seedText} · {formatDate(w.lastPlayed)} ·{' '}
                 {formatBytes(worldSizes.value[w.id] ?? 0)}
+                {copyState.value[w.id] === 'ok' && <span class="copied"> · in Toki gesichert</span>}
+                {copyState.value[w.id] === 'gross' && <span class="too-big"> · zu gross für die Toki-Sicherung, bitte exportieren</span>}
               </div>
             </div>
           ))}
@@ -791,11 +794,17 @@ function PlayerList() {
 }
 
 function DeathScreen() {
+  const ps = playerState.value;
   return (
     <div class="screen overlay death">
       <div class="panel">
         <Title text="Du bist gestorben" />
         <p>{deathMessage.value}</p>
+        {ps && ps.score > 0 && (
+          <p class="score">
+            {ps.score} Punkte · {ps.days === 1 ? '1 Tag' : `${ps.days} Tage`} überlebt
+          </p>
+        )}
         <p class="hint">{worldRules.value?.keepInventory ? 'Dein Inventar bleibt dir erhalten.' : 'Deine Items liegen dort, wo du gestorben bist (5 Minuten lang).'}</p>
         <div class="stack">
           <Button kind="primary" onClick={() => currentGame()?.respawn()}>

@@ -21,6 +21,8 @@ export * from './physics/aabb';
 export * from './physics/move';
 export * from './physics/player';
 export * from './storage/columnCodec';
+export * from './storage/columnDiff';
+export * from './storage/worldPack';
 export * from './registry/items';
 export * from './registry/mining';
 export * from './sim/inventory';

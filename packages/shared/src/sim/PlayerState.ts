@@ -38,6 +38,11 @@ export interface PlayerSnapshot {
   regen: boolean;
   sleeping: boolean;
   goals: string[];
+  /** Punkte und überlebte Tage in diesem Leben. */
+  score: number;
+  days: number;
+  /** Zählt für Bestenlisten (nie im Kreativmodus gewesen). */
+  ranked: boolean;
 }
 
 export interface PlayerPersist {
@@ -53,6 +58,9 @@ export interface PlayerPersist {
   xpPoints?: number;
   runeSeed?: number;
   goals?: string[];
+  score?: number;
+  bornAt?: number;
+  cheated?: boolean;
 }
 
 export interface OpenWindow {
@@ -108,6 +116,13 @@ export class PlayerState {
   xpPoints = 0;
   runeSeed = Math.floor(Math.random() * 0x7fffffff);
   readonly goals = new Set<string>();
+  /** Punkte in diesem Leben: gesammelte Erfahrung und erreichte Ziele. */
+  score = 0;
+  /** Weltzeit, zu der dieses Leben begann, und volle Tage seither. */
+  bornAt = 0;
+  days = 0;
+  /** War in dieser Welt schon einmal im Kreativmodus: Punkte zählen dann nicht mehr für Bestenlisten. */
+  cheated = false;
   /** Restliche Ticks: Brand, Verlangsamung, Regeneration. */
   fire = 0;
   slow = 0;
@@ -217,6 +232,7 @@ export class PlayerState {
   /** Fügt Erfahrung hinzu und gibt zurück, ob eine neue Stufe erreicht wurde. */
   addXp(points: number): boolean {
     this.xpPoints += points;
+    if (this.mode === 'survival') this.score += points;
     let up = false;
     while (this.xpPoints >= xpForLevel(this.level)) {
       this.xpPoints -= xpForLevel(this.level);
@@ -357,6 +373,7 @@ export class PlayerState {
     this.sleeping = null;
     this.drawStart = -1;
     this.lastKiller = '';
+    this.score = this.days = 0;
     this.dirty = true;
   }
 
@@ -380,6 +397,9 @@ export class PlayerState {
       regen: this.regen > 0,
       sleeping: this.sleeping !== null,
       goals: [...this.goals],
+      score: this.score,
+      days: this.days,
+      ranked: !this.cheated && this.mode === 'survival',
     };
   }
 
@@ -402,6 +422,9 @@ export class PlayerState {
       xpPoints: this.xpPoints,
       runeSeed: this.runeSeed,
       goals: [...this.goals],
+      score: this.score,
+      bornAt: this.bornAt,
+      cheated: this.cheated || undefined,
     };
   }
 
@@ -419,6 +442,9 @@ export class PlayerState {
     if (Number.isFinite(p.runeSeed)) this.runeSeed = p.runeSeed! | 0;
     this.goals.clear();
     for (const g of Array.isArray(p.goals) ? p.goals : []) if (GOALS.some((d) => d.id === g)) this.goals.add(g);
+    this.score = Math.max(0, Math.floor(Number(p.score) || 0));
+    if (Number.isFinite(p.bornAt)) this.bornAt = p.bornAt!;
+    this.cheated = !!p.cheated || this.mode === 'creative';
     this.dead = this.health <= 0;
     // Ein als tot gespeicherter Spieler wurde bereits behandelt (Items lagen schon in der Welt)
     this.deathHandled = this.dead;

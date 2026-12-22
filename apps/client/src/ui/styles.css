@@ -1546,3 +1546,16 @@ body,
     margin: 8px 0 0;
   }
 }
+
+.copied {
+  color: #8fd6a4;
+}
+
+.too-big {
+  color: #f0b27a;
+}
+
+.death .score {
+  color: var(--accent);
+  font-weight: 700;
+}

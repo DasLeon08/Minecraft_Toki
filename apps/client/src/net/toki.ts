@@ -7,6 +7,8 @@ interface TokiApi {
   onHost?: (fn: () => void) => void;
   onName?: (fn: (name: string) => void) => void;
   achievement?: (id: string) => void;
+  score?: (points: number, board?: string) => void;
+  event?: (name: string) => void;
 }
 
 const api = (): TokiApi | undefined => (window as { toki?: TokiApi }).toki;
@@ -27,6 +29,16 @@ export function tokiRoom(code: string | null): void {
 /** Erreichtes Ziel als Toki-Erfolg melden (gleiche IDs wie in `toki.json`). */
 export function tokiAchievement(id: string): void {
   safely(() => api()?.achievement?.(id));
+}
+
+/** Bestenlisten aus `toki.json`: '' = Punkte in einem Leben, 'tage' = überlebte Tage. */
+export function tokiScore(points: number, board: '' | 'tage' = ''): void {
+  if (points > 0) safely(() => (board ? api()?.score?.(points, board) : api()?.score?.(points)));
+}
+
+/** Ereignis für die Statistik des Entwicklers (zählt je Spieler und Tag einmal). */
+export function tokiEvent(name: string): void {
+  safely(() => api()?.event?.(name));
 }
 
 /** Name, unter dem der Spieler auf Toki bekannt ist. */

@@ -21,6 +21,9 @@ auch, es wird dann aber unnötig der ganze Quellcode mit hochgeladen (Toki-Grenz
 | Erfolge | Erreichte Ziele werden mit `toki.achievement(id)` gemeldet |
 | Freunde einladen | Ist ein Raum offen, kennt Toki den Code (`toki.room`). Einladungen öffnen das Spiel mit `?room=CODE` und führen direkt in den Raum. Nur wenn `VITE_SERVER_URL` gesetzt ist. |
 | Name | Der Toki-Name wird im Mehrspieler-Menü vorgeschlagen |
+| Welten auf anderen Geräten | Toki sichert `localStorage` im Konto (höchstens 1 Mio. Zeichen). Das Spiel legt dort von jeder Welt eine sehr kleine Kopie ab: nur die Unterschiede zur erzeugten Landschaft (`apps/client/src/storage/cloud.ts`). Beim Start werden fehlende oder anderswo weitergespielte Welten übernommen, die neueste Fassung gewinnt. Für sehr grosse Welten reicht der Platz nicht – die Weltauswahl weist dann auf den Export hin. |
+| Bestenlisten | «Punkte in einem Leben» (Hauptliste) und «Überlebte Tage» (`tage`). Nur Überlebensmodus, nie Kreativ, nicht auf «Friedlich». |
+| Statistik | Ereignisse `start-ueberleben`, `start-kreativ`, `raum-offen`, `tag-1`, `tag-2` … (`toki.event`) |
 
 Ausserhalb von Toki passiert nichts davon. Der Code dazu steht in `apps/client/src/net/toki.ts`.
 
@@ -51,8 +54,8 @@ Pfaden. Er funktioniert auf jedem Host und in iframes.
 Browser trennen den Speicher von iframes nach einbettender Seite («Storage Partitioning»).
 Spielstände auf Toki sind daher getrennt von Spielständen, die unter einer anderen Adresse
 entstehen. Mit **Exportieren/Importieren** in der Weltauswahl lassen sie sich übertragen.
-Tokis automatische Sicherung kopiert nur `localStorage` (Einstellungen, Name). Welten sind dafür zu
-gross und liegen in IndexedDB auf dem jeweiligen Gerät.
+Auf Toki selbst kommen Welten über die Toki-Sicherung auf andere Geräte mit (siehe oben), sobald man dort
+angemeldet ist.
 
 ## Statische Dateien von Hand
 

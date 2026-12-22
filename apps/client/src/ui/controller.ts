@@ -16,7 +16,8 @@ import {
   type WorldRules,
 } from '@blockcraft/shared';
 import { wakeServer, WsTransport } from '../net/WsTransport';
-import { invitedRoom, onTokiHost, onTokiName, tokiRoom } from '../net/toki';
+import { invitedRoom, onTokiHost, onTokiName, tokiEvent, tokiRoom } from '../net/toki';
+import { copyWorld, forgetCopy, restoreCopies } from '../storage/cloud';
 import { benchMode, env, testMode } from '../config/env';
 import { Game, type GameOptions, type JoinedInfo } from '../game/Game';
 import { WorldStore, type WorldMeta } from '../storage/WorldStore';
@@ -65,6 +66,10 @@ export async function boot(): Promise<void> {
     return;
   }
   exposeTestHooks();
+  if (store) {
+    const names = await restoreCopies(store);
+    if (names.length) showNotice(`Aus deinem Toki-Konto übernommen: ${names.map((n) => `«${n}»`).join(', ')}`, 6000);
+  }
   await refreshWorlds();
   screen.value = 'menu';
   connectToki();
@@ -167,6 +172,7 @@ export async function createWorld(name: string, seedText: string, mode: GameMode
 export async function playWorld(meta: WorldMeta): Promise<void> {
   meta.lastPlayed = Date.now();
   await store?.putWorld(meta);
+  tokiEvent(meta.mode === 'creative' ? 'start-kreativ' : 'start-ueberleben');
   await startGame(meta, {});
 }
 
@@ -256,6 +262,7 @@ export async function hostWorld(meta: WorldMeta, name: string): Promise<void> {
     t.sendAny({ t: 'uploadDone' });
     const joined = (await t.waitFor('joined')) as JoinedInfo;
     mpStatus.value = '';
+    tokiEvent('raum-offen');
     await startGame(meta, { remote: { transport: t, joined } });
   } catch (err) {
     t?.close();
@@ -334,12 +341,14 @@ export async function quitGame(toMenu = true): Promise<void> {
 
 export async function deleteWorld(id: string): Promise<void> {
   await store?.deleteWorld(id);
+  forgetCopy(id);
   await refreshWorlds();
 }
 
 export async function renameWorld(meta: WorldMeta, name: string): Promise<void> {
   if (!store || !name.trim()) return;
-  await store.putWorld({ ...meta, name: name.trim() });
+  await store.putWorld({ ...meta, name: name.trim(), lastPlayed: meta.lastPlayed + 1 });
+  void copyWorld(store, meta.id);
   await refreshWorlds();
 }
 

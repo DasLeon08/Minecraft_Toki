@@ -3,7 +3,24 @@
  * unveränderte entstehen beim Laden neu aus dem Seed.
  */
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import { cleanRules, columnKey, GENERATOR_VERSION, SAVE_FORMAT_VERSION, type GameMode, type ItemStack, type MobSave, type PlayerPersist, type WorldRules } from '@blockcraft/shared';
+import {
+  applyBlockEntities,
+  applyDiff,
+  ChunkColumn,
+  cleanRules,
+  columnKey,
+  createGenerator,
+  encodeColumn,
+  GENERATOR_VERSION,
+  SAVE_FORMAT_VERSION,
+  type PackedColumn,
+  type WorldGenerator,
+  type GameMode,
+  type ItemStack,
+  type MobSave,
+  type PlayerPersist,
+  type WorldRules,
+} from '@blockcraft/shared';
 
 export interface WorldMeta {
   id: string;
@@ -58,7 +75,12 @@ interface ChunkRecord {
   worldId: string;
   cx: number;
   cz: number;
-  data: Uint8Array;
+  /** Ganze Spalte (Normalfall). */
+  data?: Uint8Array;
+  /** Nur der Unterschied zur erzeugten Landschaft (Welten-Sicherung); fehlt nach jeder Änderung. */
+  diff?: Uint8Array;
+  /** Zähler, an dem man erkennt, ob sich die Spalte seit dem Lesen geändert hat. */
+  rev?: number;
 }
 
 interface BcDB extends DBSchema {
@@ -76,6 +98,10 @@ function chunkRange(worldId: string): IDBKeyRange {
 }
 
 export class WorldStore {
+  /** Generator der Welt, deren Spalten zuletzt aus Unterschieden aufgebaut wurden. */
+  private gen: { id: string; gen: WorldGenerator } | null = null;
+  private rev = Date.now();
+
   private constructor(private readonly db: IDBPDatabase<BcDB>) {}
 
   static async open(): Promise<WorldStore> {
@@ -151,13 +177,56 @@ export class WorldStore {
 
   async loadChunk(worldId: string, cx: number, cz: number): Promise<Uint8Array | undefined> {
     const rec = await this.db.get('chunks', [worldId, cx, cz]);
-    return rec?.data;
+    if (!rec) return undefined;
+    return rec.data ?? (await this.materialize(rec));
+  }
+
+  /** Baut eine Spalte, von der nur der Unterschied vorliegt, vollständig auf. */
+  private async materialize(rec: ChunkRecord): Promise<Uint8Array | undefined> {
+    if (!rec.diff) return undefined;
+    if (this.gen?.id !== rec.worldId) {
+      const meta = await this.getWorld(rec.worldId);
+      if (!meta) return undefined;
+      this.gen = { id: rec.worldId, gen: createGenerator(meta.seed, meta.genVersion ?? 2) };
+    }
+    const blocks = this.gen.gen.generateColumn(rec.cx, rec.cz);
+    const entities = applyDiff(blocks, rec.diff);
+    const col = ChunkColumn.fromFlat(rec.cx, rec.cz, blocks, null);
+    applyBlockEntities(col, entities);
+    return encodeColumn(col);
+  }
+
+  listChunks(worldId: string): Promise<{ cx: number; cz: number; data?: Uint8Array; diff?: Uint8Array; rev?: number }[]> {
+    return this.db.getAll('chunks', chunkRange(worldId));
+  }
+
+  /** Merkt sich berechnete Unterschiede – ausser die Spalte wurde inzwischen neu gespeichert. */
+  async putDiffs(worldId: string, list: { cx: number; cz: number; diff: Uint8Array; rev: number }[]): Promise<void> {
+    if (!list.length) return;
+    const tx = this.db.transaction('chunks', 'readwrite');
+    for (const d of list) {
+      const rec = await tx.store.get([worldId, d.cx, d.cz]);
+      if (rec && (rec.rev ?? 0) === d.rev) await tx.store.put({ ...rec, diff: d.diff });
+    }
+    await tx.done;
+  }
+
+  /** Ersetzt eine Welt vollständig durch die Fassung aus der Sicherung (gleiche ID). */
+  async replaceWorld(meta: WorldMeta, columns: PackedColumn[], player: PlayerSave | undefined, items: SavedItem[], mobs: MobSave[]): Promise<void> {
+    if (this.gen?.id === meta.id) this.gen = null;
+    const tx = this.db.transaction(['worlds', 'chunks', 'players', 'entities'], 'readwrite');
+    await tx.objectStore('chunks').delete(chunkRange(meta.id));
+    for (const c of columns) void tx.objectStore('chunks').put({ worldId: meta.id, cx: c.cx, cz: c.cz, diff: c.diff, rev: ++this.rev });
+    void tx.objectStore('worlds').put({ ...meta, rules: cleanRules(meta.rules) });
+    if (player) void tx.objectStore('players').put({ ...player, worldId: meta.id });
+    void tx.objectStore('entities').put({ worldId: meta.id, items, mobs });
+    await tx.done;
   }
 
   async saveChunks(worldId: string, chunks: { cx: number; cz: number; data: Uint8Array }[]): Promise<void> {
     if (chunks.length === 0) return;
     const tx = this.db.transaction('chunks', 'readwrite');
-    for (const c of chunks) void tx.store.put({ worldId, cx: c.cx, cz: c.cz, data: c.data });
+    for (const c of chunks) void tx.store.put({ worldId, cx: c.cx, cz: c.cz, data: c.data, rev: ++this.rev });
     await tx.done;
   }
 
@@ -186,7 +255,7 @@ export class WorldStore {
     let size = 0;
     let cursor = await this.db.transaction('chunks').store.openCursor(chunkRange(worldId));
     while (cursor) {
-      size += cursor.value.data.byteLength;
+      size += (cursor.value.data ?? cursor.value.diff)?.byteLength ?? 0;
       cursor = await cursor.continue();
     }
     return size;
@@ -211,12 +280,14 @@ export class WorldStore {
     new DataView(header.buffer).setUint32(4, json.byteLength, true);
     parts.push(header, json);
     for (const c of chunks) {
+      const data = c.data ?? (await this.materialize(c));
+      if (!data) continue;
       const h = new Uint8Array(12);
       const v = new DataView(h.buffer);
       v.setInt32(0, c.cx, true);
       v.setInt32(4, c.cz, true);
-      v.setUint32(8, c.data.byteLength, true);
-      parts.push(h, c.data as Uint8Array<ArrayBuffer>);
+      v.setUint32(8, data.byteLength, true);
+      parts.push(h, data as Uint8Array<ArrayBuffer>);
     }
     return new Blob(parts, { type: 'application/octet-stream' });
   }

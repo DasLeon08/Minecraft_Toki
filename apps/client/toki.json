@@ -21,6 +21,12 @@
     "bilder/screenshot-4-werkstatt.jpg",
     "bilder/screenshot-5-mehrspieler.jpg"
   ],
+  "score_order": "high",
+  "score_format": "points",
+  "boards": [
+    { "id": "", "name": "Points in one life", "name_de": "Punkte in einem Leben" },
+    { "id": "tage", "name": "Days survived", "name_de": "Überlebte Tage", "score_order": "high", "score_format": "points" }
+  ],
   "multiplayer": false,
   "max_players": 4,
   "entry": "index.html",

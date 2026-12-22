@@ -33,6 +33,7 @@ import {
   type AnyServerEvent,
   type ClientMessage,
   type LobbyServerEvent,
+  type PlayerSnapshot,
   type PlayerState,
   type ServerEvent,
   type Transport,
@@ -46,8 +47,9 @@ import { Input } from '../input/Input';
 import { PlayerController } from '../player/PlayerController';
 import { entityLight, type LightEnv } from '../render/entityLight';
 import { Renderer } from '../render/Renderer';
-import { tokiAchievement } from '../net/toki';
+import { tokiAchievement, tokiEvent, tokiScore } from '../net/toki';
 import { settings } from '../settings';
+import { copySoon, copyWorld } from '../storage/cloud';
 import type { WorldMeta, WorldStore } from '../storage/WorldStore';
 import {
   aiming,
@@ -149,6 +151,8 @@ export class Game {
   private biomeKey = '';
   /** Kamera: 0 = Ich-Ansicht, 1 = von hinten, 2 = von vorn. */
   private view: 0 | 1 | 2 = 0;
+  /** In dieser Sitzung schon gemeldete Bestwerte. */
+  private readonly best = { score: 0, days: 0 };
   /** Zähler der eigenen Schläge (löst die Armbewegung der eigenen Figur aus). */
   private swings = 0;
   private readonly chest = new THREE.Vector3();
@@ -464,6 +468,7 @@ export class Game {
         this.player.state = ev.state;
         this.player.creative = ev.state.mode === 'creative';
         burning.value = ev.state.fire;
+        this.reportScore(ev.state);
         if (ev.state.dead && screen.value !== 'dead' && this.phase === 'playing') this.showDeath();
         // Schlafen/Aufwachen: Figur ins Bett bzw. daneben stellen
         if (ev.state.sleeping !== this.wasSleeping) this.onSleepChange(ev.state.sleeping);
@@ -860,6 +865,20 @@ export class Game {
     cam.rotation.set(pitch, yaw, 0);
   }
 
+  /** Meldet neue Bestwerte an Toki: Tage sofort, Punkte am Ende eines Lebens und beim Verlassen. */
+  private reportScore(p: PlayerSnapshot, end = p.dead): void {
+    if (!p.ranked || this.options.bench) return;
+    if (p.days > this.best.days) {
+      this.best.days = p.days;
+      tokiScore(p.days, 'tage');
+      tokiEvent(`tag-${p.days}`);
+    }
+    if (end && p.score > this.best.score) {
+      this.best.score = p.score;
+      tokiScore(p.score);
+    }
+  }
+
   /** 0–1: wie tief unter der Erde der Spieler ist (für Höhlengeräusche). */
   private caveDepth(): number {
     const b = this.player.body;
@@ -1049,6 +1068,7 @@ export class Game {
       ]);
     };
     this.saving = run()
+      .then(() => (document.hidden ? copyWorld(store, this.meta.id) : copySoon(store, this.meta.id)))
       .catch((err: unknown) => {
         console.error('Speichern fehlgeschlagen', err);
         showNotice('Speichern fehlgeschlagen – ist der Browser-Speicher voll oder blockiert?');
@@ -1062,6 +1082,7 @@ export class Game {
   async quit(): Promise<void> {
     // Offenes Fenster schliessen, damit Items im Crafting-Raster zurück ins Inventar gehen
     this.transport.send({ t: 'closeWindow' });
+    if (playerState.value) this.reportScore(playerState.value, true);
     if (this.remote) {
       const t = this.remote.transport;
       if (t.open && !this.leaving) {
@@ -1079,6 +1100,7 @@ export class Game {
       }
       await Promise.allSettled([...this.pendingHostWrites]);
     } else await this.save();
+    if (this.store && !this.options.bench) await copyWorld(this.store, this.meta.id);
     this.dispose();
   }
 

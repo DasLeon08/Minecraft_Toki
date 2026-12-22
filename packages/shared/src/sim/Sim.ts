@@ -78,6 +78,9 @@ export function applyBlockChange(world: World, light: LightEngine, x: number, y:
   return true;
 }
 
+/** Punkte für ein neu erreichtes Ziel. */
+const GOAL_POINTS = 25;
+
 const DEATH_MESSAGES: Record<DamageCause, string> = {
   fall: 'Du bist zu tief gefallen.',
   drown: 'Du bist ertrunken.',
@@ -226,6 +229,7 @@ export class Sim {
   goal(p: PlayerState, id: string): void {
     if (p.goals.has(id) || p.mode === 'creative') return;
     p.goals.add(id);
+    p.score += GOAL_POINTS;
     p.dirty = true;
     this.emit({ t: 'goal', id }, p.id);
   }
@@ -287,6 +291,8 @@ export class Sim {
   addPlayer(id: number, mode: GameMode = this.mode): PlayerState {
     const p = new PlayerState(id, mode);
     p.peaceful = this.rules.difficulty === 0;
+    p.bornAt = this.time;
+    p.cheated = mode === 'creative';
     this.players.set(id, p);
     return p;
   }
@@ -410,6 +416,7 @@ export class Sim {
         if (msg.mode === 'creative' || msg.mode === 'survival') {
           p.mode = msg.mode;
           this.mode = msg.mode;
+          if (msg.mode === 'creative') p.cheated = true;
           if (p.mode === 'creative') p.respawn();
           p.dirty = true;
         }
@@ -563,6 +570,7 @@ export class Sim {
   private respawn(p: PlayerState): void {
     if (!p.dead) return;
     p.respawn();
+    p.bornAt = this.time;
     let s = this.spawn;
     if (p.spawn) {
       const bx = Math.floor(p.spawn.x);
@@ -653,7 +661,11 @@ export class Sim {
     }
     if (!sleeping || awake > 0 || !rested) return;
     // Alle schlafen: weiter zum nächsten Morgen
-    if (this.isNight()) this.time = (Math.floor(this.time / this.dayLengthTicks) + 1) * this.dayLengthTicks + Math.floor(this.dayLengthTicks * 0.01);
+    if (this.isNight()) {
+      const morning = (Math.floor(this.time / this.dayLengthTicks) + 1) * this.dayLengthTicks + Math.floor(this.dayLengthTicks * 0.01);
+      if (this.rules.difficulty === 0) for (const p of this.players.values()) p.bornAt += morning - this.time;
+      this.time = morning;
+    }
     if (this.weather) this.setWeather(0);
     this.emit({ t: 'time', ticks: this.time });
     for (const p of this.players.values()) {
@@ -1025,6 +1037,15 @@ export class Sim {
   }
 
   private tickPlayer(p: PlayerState): void {
+    // Friedliche Zeit zählt nicht als überlebt
+    if (this.rules.difficulty === 0) p.bornAt++;
+    if (!p.dead && this.tickCount % 20 === 0) {
+      const days = Math.max(0, Math.floor((this.time - p.bornAt) / this.dayLengthTicks));
+      if (days !== p.days) {
+        p.days = days;
+        p.dirty = true;
+      }
+    }
     if (!p.dead && p.mode !== 'creative') {
       if (p.inLava) {
         p.fire = 200;
