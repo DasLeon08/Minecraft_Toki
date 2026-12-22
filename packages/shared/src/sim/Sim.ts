@@ -92,6 +92,9 @@ export function applyBlockChange(world: World, light: LightEngine, x: number, y:
   return true;
 }
 
+/** Weiter draussen reichen die gepackten Schlüssel für Blöcke nicht mehr. */
+const MAX_COORD = 1_000_000;
+
 /** Punkte für ein neu erreichtes Ziel. */
 const GOAL_POINTS = 25;
 
@@ -495,6 +498,7 @@ export class Sim {
 
   private onPlayerState(p: PlayerState, m: Extract<ClientMessage, { t: 'playerState' }>): void {
     if (![m.x, m.y, m.z, m.yaw, m.pitch].every(Number.isFinite)) return;
+    if (Math.abs(m.x) > MAX_COORD || Math.abs(m.z) > MAX_COORD || Math.abs(m.y) > 4096) return;
     if (p.sleeping) return;
     const dist = Math.hypot(m.x - p.x, m.z - p.z);
     p.fallSpeed = m.y - p.y;

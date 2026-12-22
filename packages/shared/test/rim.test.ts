@@ -150,6 +150,24 @@ describe('Reise durch die Linse', () => {
     expect([p.x, p.y, p.z]).toEqual([3.5, 61, 3.5]);
   });
 
+  it('Gegner lassen ein weit weg gereistes Ziel sofort los; unmögliche Positionen werden verworfen', () => {
+    const { world, light } = makeWorld(1, (_x, y) => (y <= 60 ? STONE : AIR));
+    const s = new Sim({ world, light, time: 18000, dayLengthTicks: 24000, mode: 'survival', seed: 5, spawnMobs: false });
+    const p = s.addPlayer(1);
+    [p.x, p.y, p.z] = [3.5, 61, 3.5];
+    const m = s.mobs.add(MobType.Moderling, 8.5, 61, 3.5);
+    for (let i = 0; i < 20; i++) s.tick();
+    expect(m.target).toBe(1);
+    s.rim.travel(p);
+    const t0 = performance.now();
+    for (let i = 0; i < 40; i++) s.tick();
+    expect(performance.now() - t0).toBeLessThan(400);
+    expect(s.mobs.list.get(m.id)?.target ?? 0).toBe(0); // meist ist er dann schon verschwunden
+    const at = [p.x, p.y, p.z];
+    s.handle({ t: 'playerState', x: 1e9, y: 61, z: 0, yaw: 0, pitch: 0, inWater: false, eyesInWater: false, sprinting: false, jumped: false, landedFrom: 0 });
+    expect([p.x, p.y, p.z]).toEqual(at);
+  });
+
   it('wer stürzt, wird zurückgetragen und stirbt nicht daran; schlafen geht hier nicht', () => {
     const { s, p, run, events } = setup();
     run(10);

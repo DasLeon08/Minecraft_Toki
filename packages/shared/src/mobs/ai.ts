@@ -13,6 +13,7 @@ import { isSwimmer, thinkWater } from './water';
 /** Freie Sichtlinie (nur undurchsichtige Blöcke stören). */
 export function lineOfSight(world: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
   const d = Math.hypot(bx - ax, by - ay, bz - az);
+  if (!(d < 256)) return false;
   const n = Math.ceil(d / 0.35);
   for (let i = 1; i < n; i++) {
     const t = i / n;
@@ -305,11 +306,11 @@ function chaseAndHit(sim: Sim, m: Mob, p: PlayerState, speed: number): boolean {
 export function acquire(sim: Sim, m: Mob, range: number): PlayerState | null {
   if (sim.rules.difficulty === 0) return null;
   let p = sim.players.get(m.target);
-  if (targetable(p)) {
-    const d = dist(m, p);
+  // Erst der Abstand, dann die teure Sichtlinie (das Ziel kann weit weg gereist sein)
+  if (targetable(p) && dist(m, p) < range * 2) {
     if (sees(sim, m, p)) m.lostSight = 0;
     else m.lostSight++;
-    if (d < range * 2 && m.lostSight < 200) return p;
+    if (m.lostSight < 200) return p;
   }
   m.target = 0;
   if (sim.tickCount % 10 !== m.id % 10) return null;
