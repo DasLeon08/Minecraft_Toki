@@ -20,6 +20,8 @@ const DIST = join(process.cwd(), 'apps/client/dist');
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const FRAMES: Record<string, string> = {
   normal: 'allow="fullscreen; pointer-lock" allowfullscreen',
+  // Mit Speicher und Maus, aber ohne «allow-forms»: Knöpfe müssen trotzdem alles auslösen
+  üblich: 'sandbox="allow-scripts allow-same-origin allow-pointer-lock" allow="fullscreen; pointer-lock"',
   streng: 'sandbox="allow-scripts"',
 };
 let game: Server;
@@ -64,7 +66,13 @@ for (const mode of Object.keys(FRAMES)) {
     const frame = page.frames().find((f) => f.url().includes('/spiele/blockcraft/'))!;
     await frame.waitForFunction(() => window.__bc?.screen === 'menu', null, { timeout: 30_000 });
     await page.mouse.click(20, 500);
-    await frame.evaluate(() => void window.__bc.create('Toki', 'Abenteuer', 'creative'));
+    // Welt mit echten Klicks erstellen, wie ein Mensch
+    await frame.locator('button', { hasText: 'Einzelspieler' }).click();
+    await frame.locator('button', { hasText: 'Neue Welt' }).click();
+    await frame.locator('input[maxlength="64"]').fill('Abenteuer');
+    await frame.locator('label.radio', { hasText: 'Kreativ' }).click();
+    if (mode === 'üblich') await frame.locator('input[maxlength="64"]').press('Enter');
+    else await frame.locator('button', { hasText: 'Welt erstellen' }).click();
     await frame.waitForFunction(() => window.__bc.ready, null, { timeout: 120_000 });
     await page.mouse.click(450, 260);
     await frame.waitForFunction(() => window.__bc.input().locked, null, { timeout: 10_000 });

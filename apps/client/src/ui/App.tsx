@@ -270,15 +270,11 @@ function CreateWorld() {
   const [difficulty, setDifficulty] = useState<Difficulty>(2);
   const [blastBlocks, setBlast] = useState(true);
   const [keepInventory, setKeep] = useState(false);
+  const create = (): void => void createWorld(name, seed, mode, { difficulty, blastBlocks, keepInventory });
   return (
     <div class="screen panel-screen">
-      <form
-        class="panel"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void createWorld(name, seed, mode, { difficulty, blastBlocks, keepInventory });
-        }}
-      >
+      {/* Bewusst kein <form>: In einem iframe ohne «allow-forms» blockiert der Browser das Absenden */}
+      <div class="panel" role="form" onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT' && create()}>
         <Title text="Neue Welt erstellen" />
         <label>
           Name der Welt
@@ -314,12 +310,12 @@ function CreateWorld() {
           Inventar bleibt beim Tod erhalten
         </label>
         <div class="row">
-          <button class="btn primary" type="submit">
-            <PixelText text="Welt erstellen" px={2} />
-          </button>
+          <Button kind="primary" onClick={create}>
+            Welt erstellen
+          </Button>
           <Button onClick={() => (screen.value = 'worlds')}>Abbrechen</Button>
         </div>
-      </form>
+      </div>
     </div>
   );
 }
