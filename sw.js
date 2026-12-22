@@ -1,12 +1,15 @@
 /* Blockcraft Service Worker: gehashte Assets cache-first, Seite network-first. */
-const CACHE = 'bc-v1';
+// Die Kennung setzt der Build ein: Nach einem Update wird der alte Cache gelöscht.
+const PREFIX = 'blockcraft-';
+const CACHE = PREFIX + 'DTVLu365';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {
   event.waitUntil(
+    // Nur eigene Caches anfassen – auf Toki kann derselbe Host auch andere Spiele ausliefern
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => (k.startsWith(PREFIX) || k === 'bc-v1') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
