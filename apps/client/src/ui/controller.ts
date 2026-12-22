@@ -6,6 +6,7 @@ import {
   encodeFrame,
   Frame,
   GENERATOR_VERSION,
+  getBlock,
   getItemByKey,
   isValidItem,
   maxStack,
@@ -538,6 +539,21 @@ function exposeTestHooks(): void {
     },
     biomeAt(x: number, z: number) {
       return game?.generator.sample(x, z).biome ?? -1;
+    },
+    /** Art und Zustand eines Blocks (Wachstum, Richtung …). */
+    blockInfo(x: number, y: number, z: number) {
+      const d = getBlock(game?.world.getBlock(x, y, z) ?? 0);
+      return { id: d.id, key: d.key, kind: d.kind, state: d.state };
+    },
+    /** Wartet, bis das Spiel `n` weitere Bilder gezeichnet hat (statt fester Zeiten – Testrechner sind oft sehr langsam). */
+    frames(n = 2): Promise<void> {
+      return new Promise((resolve) => {
+        const next = (): void => {
+          if (n-- <= 0) resolve();
+          else requestAnimationFrame(next);
+        };
+        requestAnimationFrame(next);
+      });
     },
     /** Zugriff auf den Renderer (Messungen). */
     renderer() {

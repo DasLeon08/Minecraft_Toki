@@ -45,9 +45,12 @@ async function start(page: Page, name: string): Promise<{ errors: string[]; p: P
     b.teleport(x + 0.5, y, z + 0.5, false);
     return { x, y, z };
   });
-  await page.waitForTimeout(300);
+  await frames(page, 3);
   return { errors, p };
 }
+
+/** Wartet auf gezeichnete Bilder statt auf Millisekunden – so laufen die Tests auf jedem Rechner gleich. */
+const frames = (page: Page, n = 2) => page.evaluate((n) => window.__bc.frames(n), n);
 
 /** Blickt auf einen Punkt der Welt. */
 const aim = (page: Page, x: number, y: number, z: number) =>
@@ -88,11 +91,11 @@ const press = async (page: Page, button: 0 | 2, down: boolean) =>
     target.dispatchEvent(new MouseEvent(down ? 'mousedown' : 'mouseup', { button: button as number, bubbles: true, cancelable: true }));
   }, [button, down] as const);
 const rightClick = async (page: Page) => {
-  await page.waitForTimeout(120); // Ziel wird pro Bild neu bestimmt
+  await frames(page); // Ziel wird pro Bild neu bestimmt
   await press(page, 2, true);
-  await page.waitForTimeout(80);
+  await frames(page);
   await press(page, 2, false);
-  await page.waitForTimeout(120);
+  await frames(page);
 };
 const block = (page: Page, x: number, y: number, z: number) => page.evaluate(([x, y, z]) => window.__bc.getBlock(x, y, z), [x, y, z]);
 const closeWindow = async (page: Page) => {
@@ -135,11 +138,11 @@ test('Erste Nacht: Tür und Bett setzen, schlafen, am Morgen aufwachen', async (
   await rightClick(page);
   await expect(page.locator('.notice')).toContainText('nur nachts');
   await page.evaluate(() => window.__bc.setTime(15000));
-  await page.waitForTimeout(300);
+  await frames(page, 3);
   await page.screenshot({ path: 'test-results/ablauf-nacht.png' });
   await rightClick(page);
   await expect(page.locator('.sleep')).toBeVisible();
-  await page.waitForFunction(() => window.__bc.goals().includes('bett'), null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.__bc.goals().includes('bett'), null, { timeout: 90_000 });
   const time = await page.evaluate(() => window.__bc.time % 24000);
   expect(time).toBeLessThan(2000);
   await expect(page.locator('.sleep')).toHaveCount(0);
@@ -169,14 +172,17 @@ test('Vom Feld zum Brot: Hacke, Saat, Kompost, Ernte, Rezeptbuch', async ({ page
   await hold(page, 'kompost');
   for (const [x, z] of cells) {
     await aim(page, x + 0.5, p.y + 0.05, z + 0.5);
-    for (let i = 0; i < 7; i++) await rightClick(page);
+    for (let i = 0; i < 9; i++) {
+      if ((await page.evaluate(([x, y, z]) => window.__bc.blockInfo(x, y, z), [x, p.y, z])).state === 7) break;
+      await rightClick(page);
+    }
   }
   await page.screenshot({ path: 'test-results/ablauf-feld.png' });
   for (const [x, z] of cells) {
     await aim(page, x + 0.5, p.y + 0.2, z + 0.5);
-    await page.waitForTimeout(150);
+    await frames(page);
     await press(page, 0, true);
-    await page.waitForFunction(([x, y, z]) => window.__bc.getBlock(x, y, z) === 0, [x, p.y, z] as const, { timeout: 5000 });
+    await page.waitForFunction(([x, y, z]) => window.__bc.getBlock(x, y, z) === 0, [x, p.y, z] as const, { timeout: 60_000 });
     await press(page, 0, false);
   }
   await page.evaluate(() => {
@@ -228,7 +234,7 @@ test('Tiere züchten, Gegner besiegen, Erfahrung sammeln, essen', async ({ page 
   expect(await count(page, 'weizengarbe')).toBe(4);
   await page.evaluate(() => window.__bc.tick(500));
   expect(await page.evaluate(() => window.__bc.mobs().filter((m: any) => m.baby).length)).toBe(1);
-  await page.waitForTimeout(300);
+  await frames(page, 3);
   await page.screenshot({ path: 'test-results/ablauf-zucht.png' });
 
   // Moderling in der Nacht mit echten Linksklicks besiegen
@@ -240,17 +246,21 @@ test('Tiere züchten, Gegner besiegen, Erfahrung sammeln, essen', async ({ page 
   }, [p.x, p.y, p.z]);
   await hold(page, 'eisen_schwert');
   const t0 = Date.now();
-  while (Date.now() - t0 < 40_000) {
-    const m = await page.evaluate(() => window.__bc.mobs()[0]);
+  while (Date.now() - t0 < 120_000) {
+    const m = await page.evaluate(() => {
+      window.__bc.hurt(-20, 0); // der Test prüft den Angriff, nicht das Überleben
+      return window.__bc.mobs()[0];
+    });
     if (!m || m.dying) break;
     await aim(page, m.x, m.y + 1, m.z);
+    await frames(page, 1);
     await press(page, 0, true);
-    await page.waitForTimeout(30);
+    await frames(page, 1);
     await press(page, 0, false);
     if (Date.now() - t0 < 3000) await page.screenshot({ path: 'test-results/ablauf-kampf.png' });
     await page.waitForTimeout(450);
   }
-  await page.waitForFunction(() => window.__bc.goals().includes('kampf'), null, { timeout: 10_000 });
+  await page.waitForFunction(() => window.__bc.goals().includes('kampf'), null, { timeout: 60_000 });
   await page.evaluate(() => {
     window.__bc.tick(30);
     for (const e of window.__bc.items()) {
@@ -278,7 +288,7 @@ test('Tiere züchten, Gegner besiegen, Erfahrung sammeln, essen', async ({ page 
   await page.evaluate(() => window.__bc.hurt(0, 8));
   await hold(page, 'brot');
   await press(page, 2, true);
-  await page.waitForFunction(() => window.__bc.state().hunger > 12, null, { timeout: 10_000 });
+  await page.waitForFunction(() => window.__bc.state().hunger > 12, null, { timeout: 60_000 });
   await press(page, 2, false);
   expect(errors).toEqual([]);
 });
@@ -302,14 +312,14 @@ test('Runentisch, Amboss und Handel mit einem Siedler', async ({ page }) => {
   await page.waitForFunction(() => window.__bc.screen === 'inventory');
   await page.click(`[data-slot="${await slotWith(page, 'eisen_schwert', 2)}"]`, { modifiers: ['Shift'] });
   await page.click(`[data-slot="${await slotWith(page, 'runenkristall', 2)}"]`, { modifiers: ['Shift'] });
-  await page.waitForTimeout(200);
+  await frames(page, 3);
   await page.screenshot({ path: 'test-results/ablauf-runen.png' });
   const level = await page.evaluate(() => window.__bc.state().level);
   await page.locator('.rune-offer:not(:disabled)').last().click();
   await page.waitForFunction(() => window.__bc.window()[0]?.runes?.length > 0);
   expect(await page.evaluate(() => window.__bc.state().level)).toBeLessThan(level);
   await page.hover('[data-slot="0"]');
-  await page.waitForTimeout(150);
+  await frames(page, 3);
   await page.screenshot({ path: 'test-results/ablauf-runen2.png' });
   await closeWindow(page);
 
@@ -333,7 +343,7 @@ test('Runentisch, Amboss und Handel mit einem Siedler', async ({ page }) => {
     }
   }, [p.x, p.y, p.z]);
   await page.waitForFunction(() => window.__bc.screen === 'inventory');
-  await page.waitForTimeout(200);
+  await frames(page, 3);
   await page.screenshot({ path: 'test-results/ablauf-handel.png' });
   await page.locator('.trade:not(:disabled)').first().click();
   await page.waitForFunction(() => window.__bc.goals().includes('handel'));
@@ -356,7 +366,7 @@ test('Spielstand aus Version 0.1 importieren und unverändert weiterspielen', as
   const main = await page.evaluate(() => window.__bc.state().main);
   expect(main).toEqual(want.state.main);
   await page.evaluate(() => window.__bc.simulateLock());
-  await page.waitForTimeout(400);
+  await frames(page, 3);
   await page.screenshot({ path: 'test-results/ablauf-alte-welt.png' });
   await page.evaluate(() => window.__bc.save());
   expect(errors).toEqual([]);

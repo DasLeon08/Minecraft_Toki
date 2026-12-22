@@ -126,10 +126,11 @@ Multiplayer identisch auf dem Server (autoritativ, Räume mit Code).
 2. «New» → «Blueprint» → dieses Repository wählen. `render.yaml` wird erkannt und legt den
    Dienst `blockcraft-server` (Free-Plan, Branch `main`) an.
 3. Nach dem Deploy `https://<dienst>.onrender.com/health` öffnen – Antwort `{"ok":true,…}`.
-4. In GitHub unter *Settings → Secrets and variables → Actions → Variables* die Variable
-   **`VITE_SERVER_URL`** = `https://<dienst>.onrender.com` anlegen (öffentlich, kein Geheimnis).
-5. Die Action `Toki-Build` einmal manuell starten (*Actions → Toki-Build → Run workflow*) – danach
-   verbindet sich das Spiel auf Toki mit diesem Server.
+4. Die Adresse steht als Vorgabe in `.github/workflows/toki.yml` (`https://blockcraft-server.onrender.com`).
+   Heisst dein Dienst anders, in GitHub unter *Settings → Secrets and variables → Actions → Variables* die
+   Variable **`VITE_SERVER_URL`** anlegen – sie hat Vorrang (öffentlich, kein Geheimnis).
+5. Bei jedem Push auf `main` baut die Action `Toki-Build` das Spiel mit dieser Adresse neu
+   (oder von Hand: *Actions → Toki-Build → Run workflow*).
 6. `ALLOWED_ORIGINS` (in `render.yaml` bzw. im Render-Dashboard) muss die Domain enthalten, unter
    der Toki das Spiel ausliefert (Standard: `https://*.playtoki.app`, mehrere kommagetrennt).
 
