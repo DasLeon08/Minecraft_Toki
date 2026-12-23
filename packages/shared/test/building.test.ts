@@ -17,6 +17,7 @@ import {
   TORCH,
   WALL_TORCH,
 } from '../src/registry/blocks';
+import { CHESTS } from '../src/registry/blocksExtra';
 import { AABB } from '../src/physics/aabb';
 import { collides, moveBox } from '../src/physics/move';
 import { PlayerBody } from '../src/physics/player';
@@ -236,5 +237,37 @@ describe('Bauen in der Simulation', () => {
     place(s, hit(0, 59, 1, [0, 1, 0]), DIRT);
     expect(world.getBlock(0, 60, 1)).toBe(DIRT);
     expect(p.inventory.count(DIRT)).toBe(4);
+  });
+});
+
+describe('Sichtbares für andere', () => {
+  it('Truhendeckel geht auf und erst zu, wenn niemand mehr hineinschaut', () => {
+    const { world, light } = flat();
+    const s = new Sim({ world, light, time: 6000, dayLengthTicks: 24000 });
+    const a = s.addPlayer(1, 'survival');
+    const b = s.addPlayer(2, 'survival');
+    for (const p of [a, b]) [p.x, p.y, p.z] = [0.5, 60, 2.5];
+    s.setBlock(0, 60, 0, CHESTS[2]);
+    const lids: boolean[] = [];
+    s.onEvent((ev) => {
+      if (ev.t === 'lid') lids.push(ev.open);
+    });
+    s.handle({ t: 'useBlock', x: 0, y: 60, z: 0 }, 1);
+    s.handle({ t: 'useBlock', x: 0, y: 60, z: 0 }, 2);
+    expect(lids).toEqual([true, true]);
+    s.handle({ t: 'closeWindow' }, 1);
+    expect(lids).toEqual([true, true]);
+    s.handle({ t: 'closeWindow' }, 2);
+    expect(lids).toEqual([true, true, false]);
+  });
+
+  it('Armschläge zählen hoch, ohne den nächsten Angriff zu schwächen', () => {
+    const { world, light } = flat();
+    const s = new Sim({ world, light, time: 6000, dayLengthTicks: 24000 });
+    const p = s.addPlayer(1, 'survival');
+    const before = p.lastAttack;
+    s.handle({ t: 'swing' }, 1);
+    expect(p.swings).toBe(1);
+    expect(p.lastAttack).toBe(before);
   });
 });

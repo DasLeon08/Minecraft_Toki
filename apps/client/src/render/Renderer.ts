@@ -7,6 +7,7 @@ import { HandRenderer } from './HandRenderer';
 import { ItemModels } from './itemModels';
 import { ItemRenderer } from './ItemRenderer';
 import { MobRenderer } from './MobRenderer';
+import { ChestLids } from './ChestLids';
 import { ObjectRenderer } from './ObjectRenderer';
 import { SignRenderer } from './SignRenderer';
 import { Particles } from './Particles';
@@ -32,6 +33,7 @@ export class Renderer {
   readonly items: ItemRenderer;
   readonly mobs: MobRenderer;
   readonly objects: ObjectRenderer;
+  readonly lids: ChestLids;
   readonly particles = new Particles();
   readonly weather = new Weather();
   readonly signs = new SignRenderer();
@@ -97,6 +99,7 @@ export class Renderer {
     this.items = new ItemRenderer(this.models);
     this.mobs = new MobRenderer(this.figures);
     this.objects = new ObjectRenderer(this.models);
+    this.lids = new ChestLids(this.models);
     this.hand = new HandRenderer(this.models, u);
     this.sky = new Sky(seed, u);
     this.scene.add(this.sky.group, this.chunks.group);
@@ -110,7 +113,7 @@ export class Renderer {
     this.highlight.renderOrder = 4;
     this.scene.add(this.highlight);
     this.breakOverlay = new BreakOverlay(this.chunks.uniforms.uAtlas);
-    this.scene.add(this.breakOverlay.mesh, this.items.group, this.objects.group, this.figures.mesh, this.particles.points, this.weather.group, this.signs.group);
+    this.scene.add(this.breakOverlay.mesh, this.items.group, this.objects.group, this.lids.group, this.figures.mesh, this.particles.points, this.weather.group, this.signs.group);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -126,6 +129,7 @@ export class Renderer {
     this.models.clear();
     this.items.clearTextures();
     this.hand.clearTextures();
+    this.lids.clearTextures();
     this.particles.clearPalettes();
   }
 
@@ -219,6 +223,7 @@ export class Renderer {
     this.breakOverlay.dispose();
     this.items.dispose();
     this.objects.dispose();
+    this.lids.dispose();
     this.figures.dispose();
     this.particles.dispose();
     this.weather.dispose();

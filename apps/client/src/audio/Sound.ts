@@ -253,6 +253,11 @@ export class Sound {
   }
 
   /** Klopfen beim Abbauen. */
+  /** Ein Biss beim Essen. */
+  chew(): void {
+    this.burst('dirt', 0.3, undefined, undefined, undefined, 1.4 + Math.random() * 0.4);
+  }
+
   dig(block: number, x: number, y: number, z: number): void {
     this.burst(materialOf(block), 0.2, x, y, z, 0.95);
   }
@@ -415,7 +420,9 @@ export class Sound {
         this.burst('water', 0.5, x, y, z);
         break;
       case 'open':
-        this.tone(180, 120, 0.18, 0.2, 'sawtooth', x, y, z);
+        // `pitch` 0 = Deckel fällt zu
+        if (pitch === 0) this.tone(130, 80, 0.12, 0.22, 'sawtooth', x, y, z);
+        else this.tone(180, 120, 0.18, 0.2, 'sawtooth', x, y, z);
         break;
     }
   }

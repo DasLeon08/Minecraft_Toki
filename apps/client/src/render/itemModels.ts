@@ -144,6 +144,18 @@ export class ItemModels {
     return m;
   }
 
+  /** Flaches Bild einer Textur, die zu keinem eigenen Item gehört (gespannter Bogen). */
+  icon(name: TextureName): ItemModel {
+    const layer = TEXTURE_NAMES.indexOf(name);
+    const key = 200000 + layer;
+    let m = this.cache.get(key);
+    if (!m) {
+      m = { geometry: flatGeometry(layer), flat: true };
+      this.cache.set(key, m);
+    }
+    return m;
+  }
+
   /** Form eines Blockzustands (fallende Blöcke). */
   block(id: number): ItemModel {
     const key = 100000 + id;

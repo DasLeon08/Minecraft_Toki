@@ -8,6 +8,11 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 
 ## Stand: Version 0.6
 
+**Neu in 0.6.1: Bewegungen**
+- Schlagen, Abbauen, Essen, Bogenspannen, Laufen, Schleichen, Treffer und Umfallen neu animiert, für Hand, Figuren und Kreaturen
+- Kamera wippt beim Laufen (abschaltbar) und kippt bei Treffern, Truhendeckel klappen auf, grosse Stapel liegen als Haufen am Boden
+- Sprinten liegt auf Strg, antippen genügt
+
 **Neu in 0.6: Unter der Erde** (Landschaft und Werkstatt nur in neuen Welten)
 - *Höhlenlandschaften*: Moosgrotten mit Teichen, Hängeranken und Leuchtbeeren, Kristallgrotten in drei Farben, Tropfsteinhöhlen, in denen Lärm lose Zapfen herabstürzen lässt
 - *Versunkene Werkstatt*: Unter einem alten Schornstein liegen drei Rätsel aus echtem Glimmwerk und eine Schatzkammer
@@ -94,7 +99,7 @@ und Rezepte gibt es auch dort; neue Landschaft, Erze und Dörfer nur in neuen We
 | W A S D | bewegen |
 | Leertaste | springen · 2× = fliegen (Kreativ) |
 | Shift | schleichen · im Flug: sinken |
-| R oder 2× W | sprinten |
+| Strg (antippen genügt) oder R | sprinten |
 | Linksklick (halten) | abbauen · angreifen |
 | Rechtsklick | platzieren · benutzen (Tür, Truhe, Bett, Tier, Siedler …) · halten: essen, Bogen spannen, Schild heben |
 | Mittelklick | anvisierten Block wählen |

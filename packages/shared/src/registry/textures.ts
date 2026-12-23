@@ -384,6 +384,10 @@ export const TEXTURE_NAMES = [
   'kristallsplitter',
   'lauscherfell',
   'grubenhelm',
+  // Gespannter Bogen in drei Stufen (0.6.1)
+  'bogen_zug1',
+  'bogen_zug2',
+  'bogen_zug3',
 ] as const;
 
 export type TextureName = (typeof TEXTURE_NAMES)[number];

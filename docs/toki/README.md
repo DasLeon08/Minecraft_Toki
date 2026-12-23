@@ -38,7 +38,7 @@ Deine Welten werden automatisch im Browser gespeichert.
 Mit Freunden spielen: Öffne deine Welt als Raum und teile den Code.
 
 **Steuerung:**
-WASD bewegen · Leertaste springen · Shift schleichen · R sprinten · Linksklick abbauen und angreifen ·
+WASD bewegen · Leertaste springen · Shift schleichen · Strg oder R sprinten · Linksklick abbauen und angreifen ·
 Rechtsklick platzieren und benutzen (halten: essen, Bogen, Schild) · E Inventar · F Nebenhand · 1–9 Hotbar · M Karte · G Ziele ·
 V Ansicht · T Chat · Tab Spielerliste · Esc Pause
 

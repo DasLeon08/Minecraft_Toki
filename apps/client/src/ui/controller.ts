@@ -441,7 +441,7 @@ function exposeTestHooks(): void {
     },
     player() {
       const b = game?.player.body;
-      return b ? { x: b.x, y: b.y, z: b.z, onGround: b.onGround, flying: b.flying } : null;
+      return b ? { x: b.x, y: b.y, z: b.z, onGround: b.onGround, flying: b.flying, sprinting: b.sprinting } : null;
     },
     getBlock(x: number, y: number, z: number) {
       return game?.world.getBlock(x, y, z) ?? -1;

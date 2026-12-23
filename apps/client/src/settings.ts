@@ -8,6 +8,8 @@ export interface Settings {
   /** Maus-Sensitivität in Prozent (100 = Standard). */
   sensitivity: number;
   invertY: boolean;
+  /** Kamera wippt beim Laufen und kippt bei Treffern. */
+  bobbing: boolean;
   showFps: boolean;
   /** Auflösungsfaktor (0.5–1). */
   renderScale: number;
@@ -25,9 +27,10 @@ const KEY = 'bc.settings.v1';
 
 export const DEFAULT_SETTINGS: Settings = {
   renderDistance: Math.min(env.VITE_DEFAULT_RENDER_DISTANCE, env.VITE_MAX_RENDER_DISTANCE),
-  fov: 75,
+  fov: 70,
   sensitivity: 100,
   invertY: false,
+  bobbing: true,
   showFps: false,
   renderScale: 1,
   textureStyle: 1,

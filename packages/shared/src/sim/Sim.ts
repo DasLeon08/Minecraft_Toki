@@ -424,6 +424,9 @@ export class Sim {
       case 'setBlock':
         this.actions.set(p, msg.seq, msg.x, msg.y, msg.z, msg.id);
         break;
+      case 'swing':
+        p.swings++;
+        break;
       case 'startBreak':
         p.breakStart = { x: msg.x, y: msg.y, z: msg.z, tick: this.time };
         break;

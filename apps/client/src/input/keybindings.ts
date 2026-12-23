@@ -8,8 +8,8 @@ export const DEFAULT_KEYBINDINGS = {
   right: ['KeyD', 'ArrowRight'],
   jump: ['Space'],
   sneak: ['ShiftLeft', 'ShiftRight'],
-  // Bewusst nicht Strg: Strg+W schliesst im Browser den Tab
-  sprint: ['KeyR'],
+  // Antippen genügt. R bleibt als zweite Taste, weil Strg+W im Browserfenster den Tab schliesst
+  sprint: ['ControlLeft', 'KeyR'],
   inventory: ['KeyE'],
   drop: ['KeyQ'],
   swap: ['KeyF'],
@@ -45,15 +45,20 @@ export const ACTION_LABELS: Record<Action, string> = {
   debug: 'Debug-Anzeige',
 };
 
-const KEY = 'bc.keys.v1';
+const KEY = 'bc.keys.v2';
+/** Bis 0.6.0: dort lag Sprinten standardmässig nur auf R. */
+const OLD_KEY = 'bc.keys.v1';
 
 function load(): Keybindings {
   const base = structuredClone(DEFAULT_KEYBINDINGS) as Keybindings;
   try {
-    const raw = localStorage.getItem(KEY);
+    const now = localStorage.getItem(KEY);
+    const raw = now ?? localStorage.getItem(OLD_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<Keybindings>;
       for (const a of Object.keys(base) as Action[]) if (Array.isArray(parsed[a])) base[a] = parsed[a]!.filter((c) => typeof c === 'string').slice(0, 2);
+      // Wer Sprinten nie geändert hat, bekommt den neuen Standard
+      if (!now && base.sprint.length === 1 && base.sprint[0] === 'KeyR') base.sprint = [...DEFAULT_KEYBINDINGS.sprint];
     }
   } catch {
     // ignorieren
@@ -82,6 +87,7 @@ export function resetBindings(): void {
   keybindings.value = structuredClone(DEFAULT_KEYBINDINGS) as Keybindings;
   try {
     localStorage.removeItem(KEY);
+    localStorage.removeItem(OLD_KEY);
   } catch {
     // ignorieren
   }

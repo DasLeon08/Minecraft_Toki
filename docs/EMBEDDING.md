@@ -41,10 +41,12 @@ Pfaden. Er funktioniert auf jedem Host und in iframes.
 ```
 
 - Mit einem `sandbox`-Attribut läuft das Spiel ebenfalls, am besten mit
-  `sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads"`.
+  `sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads allow-modals"`.
   `allow-forms` ist nicht nötig, das Spiel verwendet keine Formulare.
   - Ohne `allow-pointer-lock` wechselt es in den **freien Modus**: Die Maus wird nicht eingefangen,
     die Kamera dreht am Rand des Spielfelds weiter.
+  - Ohne `allow-modals` fragt der Browser bei Strg+W nicht nach, bevor er den Tab schliesst
+    (die Welt ist trotzdem gespeichert).
   - Ohne `allow-same-origin` gibt es keinen Speicher, Welten gehen beim Schliessen verloren
     (das Spiel weist darauf hin).
 - Der Spiel-Host darf keinen `X-Frame-Options: DENY`-Header senden.

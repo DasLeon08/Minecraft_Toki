@@ -18,6 +18,8 @@ export type ClientMessage =
   /** Direktes Setzen (Kreativ/Tests). */
   | { t: 'setBlock'; seq: number; x: number; y: number; z: number; id: number }
   | { t: 'startBreak'; x: number; y: number; z: number }
+  /** Armschlag (nur fürs Auge der anderen, ohne Wirkung). */
+  | { t: 'swing' }
   | { t: 'breakBlock'; seq: number; x: number; y: number; z: number }
   /** Zelle (x, y, z) mit dem Block-Item `id`; `hit` und `yaw` bestimmen die Ausrichtung. */
   | { t: 'placeBlock'; seq: number; x: number; y: number; z: number; id: number; hit?: PlaceHit; yaw?: number; pitch?: number; off?: boolean }
@@ -181,6 +183,8 @@ export type ServerEvent =
   | { t: 'ride'; mob: number; seat: number; x: number; y: number; z: number; yaw: number; cart?: boolean }
   /** Ort auf der Karte eintragen (Auftrag). */
   | { t: 'mark'; x: number; z: number; name: string }
+  /** Truhendeckel geht auf bzw. zu. */
+  | { t: 'lid'; x: number; y: number; z: number; open: boolean }
   /** Text einer Schrifttafel hat sich geändert. */
   | { t: 'text'; x: number; y: number; z: number; lines: string[] }
   /** Eigene Tafel gesetzt oder angeklickt: Eingabefenster öffnen. */

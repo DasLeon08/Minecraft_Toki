@@ -52,10 +52,11 @@ export class Input {
       // Tippen in Textfeldern (Chat, Namen, Suche) steuert nicht das Spiel
       if (isTextField(e.target)) return;
       if (this.locked && SCROLL_KEYS.has(e.code)) e.preventDefault(); // auch bei gehaltener Taste
+      // Strg+S, Strg+D, Strg+1 … gehören beim Spielen dem Spiel – auch, wenn die Taste gehalten wird
+      if (this.locked && (/^F[135]$/.test(e.code) || e.ctrlKey)) e.preventDefault();
       if (e.repeat) return;
       this.down.add(e.code);
       this.pressedOnce.add(e.code);
-      if (this.locked && (/^F[135]$/.test(e.code) || e.ctrlKey)) e.preventDefault();
     });
     on(document, 'keyup', (e) => {
       this.down.delete(e.code);

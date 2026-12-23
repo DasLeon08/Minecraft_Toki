@@ -3,6 +3,7 @@ import { MobFlag, MOBS, MobType, rayBox, type MobSnapshot, type World } from '@b
 import type { BoxBatch } from './BoxBatch';
 import { drawModel, modelFor, type Pose } from './creatures';
 import { entityLight, type LightEnv } from './entityLight';
+import { approach, HURT_SECONDS, stepGait, topple, wrapAngle } from './motion';
 
 interface View {
   prev: MobSnapshot;
@@ -16,6 +17,11 @@ interface View {
   yaw: number;
   walk: number;
   swing: number;
+  stride: number;
+  gait: number;
+  /** Übergeblendet: Kopf am Boden, in der Luft (0–1). */
+  graze: number;
+  air: number;
   attack: number;
   hurt: number;
   dying: number;
@@ -23,12 +29,6 @@ interface View {
   rest: number;
   flat: number;
 }
-
-const wrapAngle = (d: number): number => {
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  return d;
-};
 
 /** Stellt Kreaturen dar: Zwischenbilder, Laufen, Treffer, Umfallen. */
 export class MobRenderer {
@@ -59,7 +59,7 @@ export class MobRenderer {
       seen.add(s[0]);
       const v = this.views.get(s[0]);
       if (!v) {
-        this.views.set(s[0], { prev: s, next: s, t0: now - 100, t1: now, x: s[2], y: s[3], z: s[4], yaw: s[5], walk: 0, swing: 0, attack: 0, hurt: 0, dying: 0, rest: s[8] & MobFlag.Sitting ? 1 : 0, flat: 0 });
+        this.views.set(s[0], { prev: s, next: s, t0: now - 100, t1: now, x: s[2], y: s[3], z: s[4], yaw: s[5], walk: 0, swing: 0, stride: s[0] * 1.3, gait: 0, graze: 0, air: 0, attack: 0, hurt: 0, dying: 0, rest: s[8] & MobFlag.Sitting ? 1 : 0, flat: 0 });
         continue;
       }
       // Vom gerade gezeigten Stand aus weiterblenden (kein Springen bei ungleichmässigen Paketen)
@@ -67,7 +67,12 @@ export class MobRenderer {
       v.next = s;
       v.t0 = now;
       v.t1 = now + Math.max(60, Math.min(160, now - v.t0 + 100));
-      if (s[11] && v.hurt <= 0) v.hurt = 1;
+      // Nur beim Beginn eines Treffers – oder wenn ohne sichtbare Lücke gleich der nächste folgt
+      if (s[11] && (!v.prev[11] || v.hurt <= -0.3)) {
+        v.hurt = 1;
+        // Getroffene zappeln kurz mit den Beinen
+        v.gait = 1.5;
+      }
       if (Math.hypot(s[2] - v.x, s[3] - v.y, s[4] - v.z) > 6) {
         v.x = s[2];
         v.y = s[3];
@@ -84,6 +89,7 @@ export class MobRenderer {
       const def = MOBS[v.next[1]];
       const k = Math.max(0, Math.min(1, (now - v.t0) / Math.max(1, v.t1 - v.t0)));
       const px = v.x;
+      const py = v.y;
       const pz = v.z;
       v.x = v.prev[2] + (v.next[2] - v.prev[2]) * k;
       v.y = v.prev[3] + (v.next[3] - v.prev[3]) * k;
@@ -96,15 +102,23 @@ export class MobRenderer {
       const speed = Math.hypot(v.x - px, v.z - pz) / Math.max(1e-3, dt);
       v.walk += Math.min(speed, 8) * dt * (3.4 / scale) * (def.height < 1 ? 1.4 : 1);
       v.swing += (Math.min(1, speed / 2.2) - v.swing) * Math.min(1, dt * 10);
+      stepGait(v, flags & MobFlag.Dying ? 0 : speed, dt, flags & MobFlag.Baby ? 2 : 1);
+      v.graze += ((flags & MobFlag.Grazing ? 1 : 0) - v.graze) * approach(0.35, dt);
+      v.air += ((Math.abs(v.y - py) / Math.max(1e-3, dt) > 1.2 ? 1 : 0) - v.air) * approach(0.3, dt);
       const angry = flags & MobFlag.Angry ? 1 : 0;
       v.attack += (angry - v.attack) * Math.min(1, dt * 9);
-      v.hurt = Math.max(0, v.hurt - dt * 2.6);
-      if (flags & MobFlag.Dying) v.dying = Math.min(1, v.dying + dt * 1.6);
+      v.hurt = Math.max(-0.3, v.hurt - dt / HURT_SECONDS);
+      if (flags & MobFlag.Dying) v.dying += dt;
+      const fallen = topple(v.dying);
 
       const swell = v.next[10] / 10;
       const pose: Pose = {
         walk: v.walk,
         swing: v.swing,
+        stride: v.stride,
+        gait: v.gait,
+        graze: v.graze,
+        air: v.air,
         headYaw: v.prev[6] + (v.next[6] - v.prev[6]) * k,
         headPitch: v.prev[7] + (v.next[7] - v.prev[7]) * k,
         time: seconds + v.next[0] * 1.7,
@@ -113,7 +127,6 @@ export class MobRenderer {
         sheared: (flags & MobFlag.Sheared) !== 0,
         grazing: (flags & MobFlag.Grazing) !== 0,
         variant: v.next[9],
-        sneaking: false,
         resting: (v.rest += ((flags & MobFlag.Sitting ? 1 : 0) - v.rest) * Math.min(1, dt * 9)),
       };
       // Der Schlickling liegt flach im Schlamm, bis er sich aufrichtet
@@ -121,9 +134,9 @@ export class MobRenderer {
       // Lage: Füsse, Drehung, Umfallen beim Tod
       this.base.makeRotationY(v.yaw);
       if (v.next[1] === MobType.Lore) this.base.multiply(this.rot.makeRotationX(pose.headPitch));
-      if (v.dying > 0) this.base.multiply(this.rot.makeRotationZ((Math.min(1, v.dying * 1.4) * Math.PI) / 2));
+      if (fallen > 0) this.base.multiply(this.rot.makeRotationZ((fallen * Math.PI) / 2));
       this.base.multiply(this.rot.makeScale(scale * (1 + v.flat * 0.25), scale * (1 - v.flat * 0.74), scale * (1 + v.flat * 0.25)));
-      this.base.setPosition(v.x, v.y + (v.dying > 0 ? def.width * 0.3 * v.dying : 0), v.z);
+      this.base.setPosition(v.x, v.y + def.width * 0.3 * fallen, v.z);
       entityLight(world, v.x, v.y + def.height * 0.6 * scale, v.z, env, this.light);
       // Quallen leuchten selbst, silberne Schuppen fangen auch in der Tiefe noch Licht
       const own = v.next[1] === MobType.Glimmqualle || v.next[1] === MobType.Glutfalter ? 0.95 : v.next[1] === MobType.Fahlmotte ? 0.7 : v.next[1] === MobType.Fahlfalter ? 0.55 : v.next[1] === MobType.Silberling ? 0.45 : v.next[1] === MobType.Grottling ? 0.6 : v.next[1] === MobType.Kristallkrabbe ? 0.4 : 0;
@@ -132,7 +145,7 @@ export class MobRenderer {
         this.light[0] = Math.max(this.light[0], 1);
         this.light[1] = Math.max(this.light[1], 0.6);
       }
-      const flash = v.hurt > 0.45 || v.dying > 0 ? 0.42 : swell > 0 && Math.sin(seconds * 26) > 0 ? -0.55 * swell : 0;
+      const flash = v.hurt > 0 || v.dying > 0 ? 0.42 : swell > 0 && Math.sin(seconds * 26) > 0 ? -0.55 * swell : 0;
       drawModel(this.batch, modelFor(v.next[1] as MobType), this.base, pose, this.light, flash);
     }
   }

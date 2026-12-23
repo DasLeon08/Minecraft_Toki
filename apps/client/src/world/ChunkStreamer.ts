@@ -10,7 +10,9 @@ import {
   columnKeyZ,
   decodeColumnFull,
   type BlockEntityData,
+  AIR,
   fillPadded,
+  padIndex,
   PAD_VOLUME,
   sectionKey,
   sectionKeyColumn,
@@ -44,6 +46,8 @@ export class ChunkStreamer {
   private readonly loading = new Set<number>();
   private readonly meshable = new Set<number>();
   private readonly dirty = new Set<number>();
+  /** Blöcke, die gerade jemand anders zeichnet (offene Truhen), je Section. */
+  private readonly hidden = new Map<number, Set<number>>();
   private readonly meshing = new Set<number>();
   private readonly results: MeshResult[] = [];
   private readonly padPool: { blocks: Uint16Array; light: Uint8Array }[] = [];
@@ -67,6 +71,18 @@ export class ChunkStreamer {
     this.offDirty = world.onSectionDirty((cx, sy, cz) => {
       if (world.hasColumn(cx, cz)) this.dirty.add(sectionKey(cx, sy, cz));
     });
+  }
+
+  /** Block im Gelände aus- oder wieder einblenden (die Welt bleibt, wie sie ist). */
+  hide(x: number, y: number, z: number, hidden: boolean): void {
+    const key = sectionKey(x >> 4, y >> 4, z >> 4);
+    const cell = padIndex(x & 15, y & 15, z & 15);
+    const set = this.hidden.get(key) ?? new Set<number>();
+    if (hidden) set.add(cell);
+    else set.delete(cell);
+    if (set.size) this.hidden.set(key, set);
+    else this.hidden.delete(key);
+    if (this.world.hasColumn(x >> 4, z >> 4)) this.dirty.add(key);
   }
 
   get loadedCount(): number {
@@ -284,6 +300,7 @@ export class ChunkStreamer {
       const ck = sectionKeyColumn(key);
       const pad = this.takePad();
       const nonEmpty = fillPadded(this.world, columnKeyX(ck), sectionKeyY(key), columnKeyZ(ck), pad.blocks, pad.light);
+      for (const i of this.hidden.get(key) ?? []) pad.blocks[i] = AIR;
       if (!nonEmpty) {
         this.meshes.remove(key);
         this.padPool.push(pad);

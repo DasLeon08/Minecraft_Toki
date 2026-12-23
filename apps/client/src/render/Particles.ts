@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getBlock, paintTexture, TEXTURE_NAMES, type ParticleKind, type TextureName, type World } from '@blockcraft/shared';
+import { getBlock, getItem, paintTexture, TEXTURE_NAMES, type ParticleKind, type TextureName, type World } from '@blockcraft/shared';
 import { entityLight, type LightEnv } from './entityLight';
 
 const MAX = 1500;
@@ -59,16 +59,20 @@ export class Particles {
 
   /** Einige typische Farben eines Blocks (aus seiner Textur). */
   private palette(block: number): number[] {
-    let p = this.palettes.get(block);
+    return this.colorsOf(block, getBlock(block).faces[0], getBlock(block).mapColor);
+  }
+
+  private colorsOf(key: number, layer: number, fallback: number): number[] {
+    let p = this.palettes.get(key);
     if (!p) {
-      const px = paintTexture(TEXTURE_NAMES[getBlock(block).faces[0]] as TextureName);
+      const px = paintTexture(TEXTURE_NAMES[layer] as TextureName);
       p = [];
       for (let i = 0; i < 40 && p.length < 12; i++) {
         const o = ((i * 37) % 256) * 4;
         if (px[o + 3] > 120) p.push((px[o] << 16) | (px[o + 1] << 8) | px[o + 2]);
       }
-      if (!p.length) p.push(getBlock(block).mapColor);
-      this.palettes.set(block, p);
+      if (!p.length) p.push(fallback);
+      this.palettes.set(key, p);
     }
     return p;
   }
@@ -142,6 +146,12 @@ export class Particles {
   chip(x: number, y: number, z: number, nx: number, ny: number, nz: number, block: number): void {
     const c = this.palette(block);
     this.burst(x + nx * 0.06, y + ny * 0.06, z + nz * 0.06, 1, c, { spread: 0.12, speed: 0.8, up: 0.5, max: 0.45, size: 0.07 });
+  }
+
+  /** Krümel beim Essen: fallen vor dem Mund in Blickrichtung (`dir`) herunter. */
+  crumbs(eye: THREE.Vector3, dir: THREE.Vector3, item: number): void {
+    const c = this.colorsOf(-1 - item, getItem(item)?.icon ?? 0, 0xc08a4a);
+    this.burst(eye.x + dir.x * 0.6, eye.y - 0.3 + dir.y * 0.6, eye.z + dir.z * 0.6, 5, c, { spread: 0.1, speed: 0.5, up: 0.7, max: 0.5, size: 0.03 });
   }
 
   clearPalettes(): void {

@@ -101,8 +101,11 @@ function FullscreenButton() {
         }
         document.documentElement
           .requestFullscreen()
-          .then(() => (navigator as { keyboard?: { lock?: (k: string[]) => Promise<void> } }).keyboard?.lock?.(['KeyW', 'KeyQ', 'KeyS', 'KeyD']))
-          .catch(() => showNotice('Vollbild ist auf dieser Seite nicht erlaubt.'));
+          .then(
+            // In einem iframe verweigert der Browser die Sperre; das Vollbild gilt trotzdem
+            () => (navigator as { keyboard?: { lock?: (k: string[]) => Promise<void> } }).keyboard?.lock?.(['KeyW', 'KeyQ', 'KeyS', 'KeyD', 'KeyT', 'KeyN']).catch(() => undefined),
+            () => showNotice('Vollbild ist auf dieser Seite nicht erlaubt.'),
+          );
       }}
     >
       {on ? 'Vollbild beenden' : 'Vollbild'}
@@ -391,6 +394,10 @@ function SettingsScreen() {
         <label class="check">
           <input type="checkbox" checked={s.invertY} onChange={(e) => updateSettings({ invertY: (e.target as HTMLInputElement).checked })} />
           Maus-Y-Achse umkehren
+        </label>
+        <label class="check">
+          <input type="checkbox" checked={s.bobbing} onChange={(e) => updateSettings({ bobbing: (e.target as HTMLInputElement).checked })} />
+          Kamera wippt beim Laufen
         </label>
         <label class="check">
           <input
@@ -864,6 +871,7 @@ function KeysScreen() {
           ))}
         </div>
         <p class="hint">Klicke ein Feld und drücke die neue Taste. Esc entfernt die Belegung. Rot = doppelt belegt.</p>
+        <p class="hint">Strg+W schliesst im Browserfenster den Tab. Tippe Strg nur an, nimm R oder spiele im Vollbild.</p>
         <div class="row">
           <Button onClick={() => resetBindings()}>Standard wiederherstellen</Button>
           <Button kind="primary" onClick={() => (screen.value = 'settings')}>

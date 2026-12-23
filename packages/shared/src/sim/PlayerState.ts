@@ -169,6 +169,8 @@ export class PlayerState {
   /** Zeitpunkt des Bogenspannens (−1 = nicht gespannt). */
   drawStart = -1;
   lastAttack = -100;
+  /** Zähler der Armschläge (für die Figur bei Mitspielern). */
+  swings = 0;
   lastThrow = -100;
   /** Kahn, in dem der Spieler sitzt (Kreaturen-ID, 0 = keiner) und Platz darin. */
   vehicle = 0;

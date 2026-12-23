@@ -3,7 +3,8 @@ import { boatSeat, getItem, type RemotePlayer, type World } from '@blockcraft/sh
 import type { MobRenderer } from './MobRenderer';
 import { layoutPixelText, GLYPH_HEIGHT } from '../ui/pixelFont';
 import type { BoxBatch } from './BoxBatch';
-import { drawModel, WANDERER, type Pose } from './creatures';
+import { drawModel, WANDERER, type Pose, armMatrix, RIGHT } from './creatures';
+import { approach, stepGait, SWING_SECONDS, turnBody, wrapAngle } from './motion';
 import { entityLight, type LightEnv } from './entityLight';
 import type { ItemMesh, ItemModels } from './itemModels';
 
@@ -12,19 +13,31 @@ interface Sample {
   p: RemotePlayer;
 }
 
+/** Gegenstand an einem Arm. */
+interface Held {
+  mesh: ItemMesh | null;
+  id: number;
+}
+
 interface Figure {
   tag: THREE.Sprite;
   samples: Sample[];
-  walk: number;
-  swing: number;
-  attack: number;
+  /** Gang der Beine, Fortschritt des Schlags (1 = Ruhe), Ducken 0–1 und Richtung des Körpers. */
+  stride: number;
+  gait: number;
+  strike: number;
+  crouch: number;
+  yaw: number;
   lastAct: number;
-  held: ItemMesh | null;
-  heldId: number;
-  off: ItemMesh | null;
-  offId: number;
+  main: Held;
+  off: Held;
   pos: THREE.Vector3;
 }
+
+/** Achsen des Bogenbilds am waagrecht gestreckten Arm: Wölbung nach vorn, Bild aufrecht. */
+const BOW_X = new THREE.Vector3(0, 1, 0);
+const BOW_Y = new THREE.Vector3(0, 0, -1);
+const BOW_Z = new THREE.Vector3(-1, 0, 0);
 
 const INTERP_DELAY = 110; // ms Puffer für flüssige Bewegung
 
@@ -64,7 +77,7 @@ function nameTag(name: string): THREE.Sprite {
 }
 
 function newFigure(p: RemotePlayer, tag: THREE.Sprite): Figure {
-  return { tag, samples: [], walk: 0, swing: 0, attack: 0, lastAct: p.act ?? 0, held: null, heldId: 0, off: null, offId: 0, pos: new THREE.Vector3(p.x, p.y, p.z) };
+  return { tag, samples: [], stride: 0, gait: 0, strike: 1, crouch: 0, yaw: p.yaw, lastAct: p.act ?? 0, main: { mesh: null, id: 0 }, off: { mesh: null, id: 0 }, pos: new THREE.Vector3(p.x, p.y, p.z) };
 }
 
 /** Andere Spieler als Figuren mit Rüstung, Item in der Hand und Namensschild. */
@@ -75,6 +88,8 @@ export class PlayerRenderer {
   private self: Figure | null = null;
   private readonly base = new THREE.Matrix4();
   private readonly tmp = new THREE.Matrix4();
+  private readonly grip = new THREE.Matrix4();
+  private readonly size = new THREE.Vector3();
   private readonly light: [number, number, number] = [1, 1, 1];
   /** Liefert die gezeigte Lage der Kähne. */
   boats: Pick<MobRenderer, 'where'> | null = null;
@@ -102,16 +117,19 @@ export class PlayerRenderer {
       if (f.samples.length > 20) f.samples.shift();
       if ((p.act ?? 0) !== f.lastAct) {
         f.lastAct = p.act ?? 0;
-        f.attack = 1;
+        if (f.strike >= 0.5) f.strike = 0;
       }
     }
     for (const [id, f] of this.figures) if (!seen.has(id)) this.remove(id, f);
   }
 
+  private dropHeld(f: Figure): void {
+    for (const h of [f.main, f.off]) if (h.mesh) this.group.remove(h.mesh);
+  }
+
   private remove(id: number, f: Figure): void {
     this.group.remove(f.tag);
-    if (f.held) this.group.remove(f.held);
-    if (f.off) this.group.remove(f.off);
+    this.dropHeld(f);
     (f.tag.material as THREE.SpriteMaterial).map?.dispose();
     f.tag.material.dispose();
     this.figures.delete(id);
@@ -146,111 +164,98 @@ export class PlayerRenderer {
   /** Zeichnet die eigene Figur in der Aussenansicht; `null` blendet sie aus. */
   drawSelf(p: RemotePlayer | null, dt: number, seconds: number, world: World, env: LightEnv): void {
     if (!p) {
-      if (this.self?.held) this.group.remove(this.self.held);
-      if (this.self?.off) this.group.remove(this.self.off);
+      if (this.self) this.dropHeld(this.self);
       this.self = null;
       return;
     }
     const f = (this.self ??= newFigure(p, new THREE.Sprite()));
     if ((p.act ?? 0) !== f.lastAct) {
       f.lastAct = p.act ?? 0;
-      f.attack = 1;
+      // Beim Abbauen setzt der nächste Schlag schon ab der Hälfte an
+      if (f.strike >= 0.5) f.strike = 0;
     }
     this.draw(f, p, p.x, p.y, p.z, p.yaw, dt, seconds, world, env);
   }
 
-  private draw(f: Figure, p: RemotePlayer, x: number, y: number, z: number, yaw: number, dt: number, seconds: number, world: World, env: LightEnv): void {
+  private draw(f: Figure, p: RemotePlayer, x: number, y: number, z: number, look: number, dt: number, seconds: number, world: World, env: LightEnv): void {
     // Im Kahn: genau dort sitzen, wo der Kahn gezeichnet wird, und mit ihm schauen
     const boat = p.ride ? this.boats?.where(p.ride) : null;
-    let look = 0;
     if (boat) {
       const s = boat.cart ? { x: boat.x, y: boat.y + 0.2, z: boat.z } : boatSeat(boat.x, boat.y, boat.z, boat.yaw, p.seat ?? 0, boat.both);
       [x, y, z] = [s.x, s.y - 0.5, s.z];
-      look = Math.max(-1.3, Math.min(1.3, ((yaw - boat.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI));
-      yaw = boat.yaw;
     }
-    const moved = Math.hypot(x - f.pos.x, z - f.pos.z);
+    const [dx, dz] = [x - f.pos.x, z - f.pos.z];
     f.pos.set(x, y, z);
-    const speed = moved / Math.max(1e-3, dt);
-    f.walk += Math.min(speed, 8) * dt * 2.6;
-    f.swing += (Math.min(1, speed / 4) - f.swing) * Math.min(1, dt * 10);
-    f.attack = Math.max(0, f.attack - dt * 4);
+    stepGait(f, boat ? 0 : Math.hypot(dx, dz) / Math.max(1e-3, dt), dt);
+    f.strike = Math.min(1, f.strike + dt / SWING_SECONDS);
+    f.crouch += ((p.sneak && !boat ? 1 : 0) - f.crouch) * approach(0.5, dt);
+    f.yaw = boat ? boat.yaw : p.sleeping ? look : turnBody(f.yaw, look, dx, dz, f.strike < 1, dt);
+    const held = p.held ?? 0;
     const pose: Pose = {
-      walk: f.walk,
-      swing: boat ? 0 : f.swing,
+      walk: 0,
+      swing: 0,
+      stride: f.stride,
+      gait: f.gait,
       sitting: !!boat,
       rowing: boat && !boat.cart && (p.seat ?? 0) === 0 ? boat.walk * 0.5 : undefined,
-      headYaw: look,
-      headPitch: p.pitch,
+      headYaw: p.sleeping ? 0 : Math.max(-1.3, Math.min(1.3, wrapAngle(look - f.yaw))),
+      headPitch: p.sleeping ? 0 : p.pitch,
       time: seconds,
-      attack: Math.sin(f.attack * Math.PI),
+      attack: 0,
+      strike: f.strike,
+      crouch: f.crouch,
+      holds: [!!held, !!p.off],
+      bow: !!p.bow && !!getItem(held)?.bow,
       swell: 0,
       sheared: false,
       grazing: false,
       variant: 0,
-      sneaking: !!p.sneak,
-      guard: p.guard ? (getItem(p.held ?? 0)?.shield ? -1 : 1) : 0,
+      guard: p.guard ? (getItem(held)?.shield ? RIGHT : -RIGHT) : 0,
       armor: armorColors(p.armor),
       color: p.color,
     };
-    this.base.makeRotationY(yaw);
+    this.base.makeRotationY(f.yaw);
     if (p.sleeping) this.base.multiply(this.tmp.makeRotationX(-Math.PI / 2));
-    this.base.setPosition(x, y - (p.sneak ? 0.12 : 0), z);
+    this.base.setPosition(x, y - f.crouch * 0.12, z);
     entityLight(world, x, y + 1.2, z, env, this.light);
-    drawModel(this.batch, WANDERER, this.base, pose, this.light, 0);
-    f.tag.position.set(x, y + (p.sleeping ? 0.8 : 2.2), z);
-    this.updateHeld(f, p, pose);
-    this.updateOff(f, p, pose);
+    drawModel(this.batch, WANDERER, this.base, pose, this.light, p.hurt ? 0.42 : 0);
+    f.tag.position.set(x, y + (p.sleeping ? 0.8 : 2.2 - f.crouch * 0.25), z);
+    // Am Ruder sind beide Hände belegt
+    this.updateHeld(f.main, pose.rowing !== undefined ? 0 : held, pose, RIGHT);
+    this.updateHeld(f.off, pose.rowing !== undefined ? 0 : (p.off ?? 0), pose, -RIGHT as 1 | -1);
   }
 
-  /** Item der Nebenhand am linken Arm. */
-  private updateOff(f: Figure, p: RemotePlayer, pose: Pose): void {
-    const id = pose.rowing !== undefined ? 0 : (p.off ?? 0);
-    if (id !== f.offId) {
-      if (f.off) this.group.remove(f.off);
-      f.offId = id;
-      f.off = null;
+  /** Gegenstand am Ende eines Arms. */
+  private updateHeld(h: Held, id: number, pose: Pose, side: 1 | -1): void {
+    if (id !== h.id) {
+      if (h.mesh) this.group.remove(h.mesh);
+      h.id = id;
+      h.mesh = null;
       if (id && getItem(id)) {
-        f.off = this.models.mesh(this.models.get(id));
-        f.off.matrixAutoUpdate = false;
-        this.group.add(f.off);
+        h.mesh = this.models.mesh(this.models.get(id));
+        h.mesh.matrixAutoUpdate = false;
+        this.group.add(h.mesh);
       }
     }
-    if (!f.off) return;
-    const shield = !!getItem(id)?.shield;
-    const angle = pose.guard === 1 ? 1.25 : -Math.sin(pose.walk) * 0.7 * pose.swing;
-    this.tmp.makeRotationX(angle).setPosition(5.6 / 16, 22 / 16, 0);
-    f.off.matrix.multiplyMatrices(this.base, this.tmp);
+    if (!h.mesh) return;
+    h.mesh.matrix.multiplyMatrices(this.base, armMatrix(pose, side, this.tmp));
+    if (getItem(id)?.bow) h.mesh.geometry = (pose.bow && side === RIGHT ? this.models.icon('bogen_zug3') : this.models.get(id)).geometry;
     const flat = this.models.get(id).flat;
-    const grip = shield
-      ? new THREE.Matrix4().makeRotationFromEuler(pose.guard === 1 ? new THREE.Euler(-1.25, 0, 0) : new THREE.Euler(0, Math.PI / 2, 0)).scale(new THREE.Vector3(0.85, 0.85, 0.85)).setPosition(pose.guard === 1 ? -0.15 : 0.16, -9 / 16, pose.guard === 1 ? -0.12 : 0)
-      : new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(flat ? -1.1 : 0, flat ? Math.PI / 2 : -0.6, 0)).scale(new THREE.Vector3(1, 1, 1).multiplyScalar(flat ? 0.6 : 0.3)).setPosition(0, -10 / 16, -4 / 16);
-    f.off.matrix.multiply(grip);
-    f.off.light = [...this.light];
-  }
-
-  private updateHeld(f: Figure, p: RemotePlayer, pose: Pose): void {
-    const id = pose.rowing !== undefined ? 0 : (p.held ?? 0); // am Ruder sind beide Hände belegt
-    if (id !== f.heldId) {
-      if (f.held) this.group.remove(f.held);
-      f.heldId = id;
-      f.held = null;
-      if (id && getItem(id)) {
-        f.held = this.models.mesh(this.models.get(id));
-        f.held.matrixAutoUpdate = false;
-        this.group.add(f.held);
-      }
+    const up = pose.guard === side;
+    const g = this.grip;
+    if (getItem(id)?.shield) {
+      g.makeRotationFromEuler(up ? new THREE.Euler(-1.25, 0, 0) : new THREE.Euler(0, Math.PI / 2, 0));
+      g.scale(this.size.setScalar(0.85)).setPosition(up ? -0.15 * side : 0.16 * side, -9 / 16, up ? -0.12 : 0);
+    } else if (pose.bow && side === RIGHT) {
+      // Der Bogen steht senkrecht vor der ausgestreckten Hand, die Sehne zum Körper
+      g.makeBasis(BOW_X, BOW_Y, BOW_Z);
+      g.scale(this.size.setScalar(0.62)).setPosition(0, -11 / 16, 0);
+    } else {
+      g.makeRotationFromEuler(new THREE.Euler(flat ? -1.1 : 0, flat ? Math.PI / 2 : 0.6 * side, 0));
+      g.scale(this.size.setScalar(flat ? 0.6 : 0.3)).setPosition(0, -10 / 16, -4 / 16);
     }
-    if (!f.held) return;
-    const flat = this.models.get(id).flat;
-    // Hand am Ende des rechten Arms
-    const angle = Math.sin(pose.walk) * 0.7 * pose.swing + pose.attack * 1.7;
-    this.tmp.makeRotationX(angle).setPosition(-5.6 / 16, 22 / 16, 0);
-    f.held.matrix.multiplyMatrices(this.base, this.tmp);
-    const grip = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(flat ? -1.1 : 0, flat ? Math.PI / 2 : 0.6, 0));
-    grip.scale(new THREE.Vector3(1, 1, 1).multiplyScalar(flat ? 0.6 : 0.3)).setPosition(0, -10 / 16, -4 / 16);
-    f.held.matrix.multiply(grip);
-    f.held.light = [...this.light];
+    h.mesh.matrix.multiply(g);
+    h.mesh.light = [...this.light];
   }
 
   /** Mitspieler auf dem Strahl (für Angriffe). */
@@ -287,8 +292,7 @@ export class PlayerRenderer {
 
   dispose(): void {
     for (const [id, f] of [...this.figures]) this.remove(id, f);
-    if (this.self?.held) this.group.remove(this.self.held);
-    if (this.self?.off) this.group.remove(this.self.off);
+    if (this.self) this.dropHeld(this.self);
     this.self = null;
   }
 }

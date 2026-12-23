@@ -63,7 +63,7 @@ import { Input } from '../input/Input';
 import { keybindings, keyLabel } from '../input/keybindings';
 import { PlanTool } from '../plans/PlanTool';
 import { WorldMap } from '../map/WorldMap';
-import { PlayerController } from '../player/PlayerController';
+import { EAT_SECONDS, PlayerController } from '../player/PlayerController';
 import { entityLight, type LightEnv } from '../render/entityLight';
 import { Renderer } from '../render/Renderer';
 import { rememberDaily } from '../ui/dailyBest';
@@ -185,6 +185,7 @@ export class Game {
   private readonly best = { score: 0, days: 0 };
   /** Zähler der eigenen Schläge (löst die Armbewegung der eigenen Figur aus). */
   private swings = 0;
+  private swingSent = -1;
   private readonly chest = new THREE.Vector3();
   private readonly handLight: [number, number, number] = [1, 1, 1];
   private lightning = 8;
@@ -241,6 +242,16 @@ export class Game {
     this.player.onSwing = () => {
       this.swings++;
       this.renderer.hand.swing();
+      // Mitspieler sehen den Schlag; beim Abbauen kommt der Aufruf in jedem Bild
+      if (this.remote && this.seconds - this.swingSent > 0.15) {
+        this.swingSent = this.seconds;
+        this.transport.send({ t: 'swing' });
+      }
+    };
+    this.player.onUsed = () => this.renderer.hand.dip();
+    this.player.onChew = (item) => {
+      this.renderer.particles.crumbs(this.player.eyeAt, this.player.lookDir(), item);
+      this.sound.chew();
     };
     this.player.onLook = (y, p) => this.renderer.hand.look(y, p);
     this.player.onChip = (t) => {
@@ -385,6 +396,7 @@ export class Game {
       },
       remote: !!this.remote,
     });
+    this.renderer.lids.onHide = (x, y, z, hidden) => this.streamer?.hide(x, y, z, hidden);
     this.applySettings();
     // Zentrum setzen und vorab angekommene Chunks übernehmen
     this.streamer.update(this.spawn.x, this.spawn.y, this.spawn.z, 0);
@@ -594,6 +606,9 @@ export class Game {
         break;
       case 'teleport':
         this.player.body.setPosition(ev.x, ev.y, ev.z);
+        break;
+      case 'lid':
+        this.renderer.lids.set(ev.x, ev.y, ev.z, ev.open, this.world);
         break;
       case 'text':
         if (this.remote) this.setSignText(ev.x, ev.y, ev.z, ev.lines);
@@ -960,7 +975,7 @@ export class Game {
     const alpha = paused ? 1 : this.acc / TICK_SECONDS;
 
     this.handleHotkeys();
-    this.player.frame(dt, this.renderer.camera, alpha, settings.value.sensitivity, settings.value.invertY, screen.value === 'playing' && !dead);
+    this.player.frame(dt, this.renderer.camera, alpha, settings.value.sensitivity, settings.value.invertY, screen.value === 'playing' && !dead, settings.value.bobbing);
     eatProgress.value = this.player.eatProgress;
     const t = this.player.target;
     const outline = t ? this.outline(t) : undefined;
@@ -1032,6 +1047,7 @@ export class Game {
     this.thirdPerson(dt, env);
     r.objects.drawBobbers(r.figures, dt, this.seconds, this.world, env);
     r.figures.end();
+    r.lids.update(dt, this.world, env);
     r.items.update(dt, this.seconds, this.world, env, cam, this.chest);
     r.objects.update(dt, this.seconds, this.world, env);
     r.signs.update(dt, b.x, b.z, this.world, env);
@@ -1064,9 +1080,11 @@ export class Game {
       itemId: this.player.held()?.id ?? 0,
       offId: playerState.value?.offhand?.id ?? 0,
       guard: this.player.blocking,
-      bob: this.player.bobPhase,
-      moving: b.flying ? 0 : this.player.moving,
+      bob: this.player.bob,
+      charge: this.player.attackCharge,
       eating: this.player.eatProgress,
+      eatSeconds: EAT_SECONDS,
+      eatingOff: this.player.eatingOff,
       drawing: this.player.drawProgress,
       light: this.handLight,
       color: 0xf2b544,
@@ -1083,10 +1101,10 @@ export class Game {
       return;
     }
     const cam = this.renderer.camera;
-    const eye = cam.position.clone();
+    const eye = p.eyeAt.clone();
     const ps = playerState.value;
     this.players.drawSelf(
-      { id: -1, name: '', color: 0xf2b544, x: eye.x, y: eye.y - b.eyeHeight, z: eye.z, yaw: p.yaw, pitch: p.pitch, held: p.held()?.id ?? 0, armor: ps?.armor.map((s) => s?.id ?? 0), sneak: b.sneaking, sleeping: p.sleeping, act: this.swings, ride: p.ride?.id, seat: p.ride?.seat, off: ps?.offhand?.id, guard: p.blocking },
+      { id: -1, name: '', color: 0xf2b544, x: eye.x, y: eye.y - b.eyeHeight, z: eye.z, yaw: p.yaw, pitch: p.pitch, held: p.held()?.id ?? 0, armor: ps?.armor.map((s) => s?.id ?? 0), sneak: b.sneaking, sleeping: p.sleeping, bow: p.drawProgress > 0, hurt: performance.now() - hurtAt.value < 500, act: this.swings, ride: p.ride?.id, seat: p.ride?.seat, off: ps?.offhand?.id, guard: p.blocking },
       dt,
       this.seconds,
       this.world,

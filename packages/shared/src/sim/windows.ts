@@ -88,6 +88,7 @@ export class WindowManager {
       }
       win.addPlayer(p.inventory);
       p.window = { win, pos };
+      if (be.type === 'chest') this.sim.emit({ t: 'lid', x, y, z, open: true });
       if (be.type === 'chest' || be.type === 'furnace' || be.type === 'kessel') this.sim.sound('open', x + 0.5, y + 0.5, z + 0.5, id);
     } else if (id === RUNE_TABLE) {
       const win = new Window('runes', this.nextId++);
@@ -137,6 +138,15 @@ export class WindowManager {
     p.cursor = null;
     p.window = null;
     p.dirty = true;
+    if (w?.win.kind === 'chest' && w.pos) {
+      // Der Deckel fällt zu, sobald niemand mehr hineinschaut
+      const { x, y, z } = w.pos;
+      const busy = [...this.sim.players.values()].some((o) => o.window?.win.kind === 'chest' && o.window.pos?.x === x && o.window.pos.y === y && o.window.pos.z === z);
+      if (!busy) {
+        this.sim.emit({ t: 'lid', x, y, z, open: false });
+        this.sim.sound('open', x + 0.5, y + 0.5, z + 0.5, undefined, 0);
+      }
+    }
     if (w) this.sim.emit({ t: 'window', window: null }, p.id);
   }
 

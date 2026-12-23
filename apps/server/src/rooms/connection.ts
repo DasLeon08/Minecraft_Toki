@@ -24,6 +24,7 @@ import type { RoomManager } from './RoomManager';
 const GAME_MESSAGE_LIST: Record<ClientMessage['t'], true> = {
   setBlock: true,
   startBreak: true,
+  swing: true,
   breakBlock: true,
   placeBlock: true,
   useBlock: true,

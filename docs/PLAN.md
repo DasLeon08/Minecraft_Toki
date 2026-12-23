@@ -140,7 +140,7 @@ Multiplayer:  Transport = WsTransport → Render-Server (dieselbe Sim, autoritat
 
 ## 5. Gameplay (nach Phasen)
 
-**Bewegungsmodell**: festes 20-TPS-Physikmodell mit Interpolation auf die Framerate. Werte sind auf ein vertrautes Gefühl abgestimmt: Gravitation, Luftwiderstand, Sprunghöhe ca. 1,25 Blöcke, Hitbox 0,6×1,8, Augenhöhe 1,62. Laufen, Sprinten (Doppel-W oder Taste), Schleichen (schützt vor dem Runterfallen an Kanten), Springen, Schwimmen (Auftrieb, langsamer). Kollision über AABB-Sweep pro Achse, automatisches Hochsteigen von Stufen nur beim Laufen auf Halbblöcken. Fallschaden ab mehr als 3 Blöcken (1 HP pro weiterem Block), Wasser dämpft den Fall.
+**Bewegungsmodell**: festes 20-TPS-Physikmodell mit Interpolation auf die Framerate. Werte sind auf ein vertrautes Gefühl abgestimmt: Gravitation, Luftwiderstand, Sprunghöhe ca. 1,25 Blöcke, Hitbox 0,6×1,8, Augenhöhe 1,62. Laufen, Sprinten (Strg oder R), Schleichen (schützt vor dem Runterfallen an Kanten), Springen, Schwimmen (Auftrieb, langsamer). Kollision über AABB-Sweep pro Achse, automatisches Hochsteigen von Stufen nur beim Laufen auf Halbblöcken. Fallschaden ab mehr als 3 Blöcken (1 HP pro weiterem Block), Wasser dämpft den Fall.
 
 **Abbauen/Platzieren**: DDA-Raycast mit 4,5 Blöcken Reichweite (Creative 5). Abbauzeit = Härte × Faktor, abhängig von Werkzeugtyp und Material. Abbau-Risse als Overlay-Textur. Platzieren prüft die Kollision mit Entities. Hotbar mit 9 Slots, Mausrad, Tasten 1–9.
 
@@ -360,4 +360,4 @@ Jede Phase endet mit: CI grün (Lint, Typecheck, Unit, E2E), Benchmark-Werte im 
 - Der Weltgenerator ist versioniert (`genVersion` in der Welt): 0.1-Welten nutzen weiter Generator 2
   (`gen/terrainV2.ts`, eingefroren), neue Welten Generator 3.
 - Kreaturen sind eigene Entwürfe. Früher geplante Gegenstücke zu bekannten Figuren wurden aus der Namensliste gestrichen.
-- Sprinten liegt auf R statt Strg, weil Strg+W im Browser den Tab schliesst.
+- Sprinten liegt seit 0.6.1 auf Strg (antippen genügt) und zusätzlich auf R. Strg+W schliesst im Browserfenster den Tab: Im Vollbild sperren Chrome und Edge das, sonst fragt der Browser vor dem Verlassen nach.

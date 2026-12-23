@@ -6,6 +6,7 @@ import type { ItemMesh, ItemModels } from './itemModels';
 interface View {
   mesh: ItemMesh;
   itemId: number;
+  pile: number;
   snap: ItemEntitySnapshot;
   x: number;
   y: number;
@@ -19,7 +20,11 @@ interface Flying {
   from: THREE.Vector3;
 }
 
-/** Herumliegende Items: drehende kleine Blöcke bzw. dicke Pixelbilder. */
+const PICKUP_SECONDS = 0.15;
+/** Grosse Stapel zeigen mehrere leicht versetzte Stücke. */
+const pileOf = (count: number): number => (count > 48 ? 5 : count > 32 ? 4 : count > 16 ? 3 : count > 1 ? 2 : 1);
+
+/** Herumliegende Items: schweben auf und ab und drehen sich, Stapel als kleine Haufen. */
 export class ItemRenderer {
   readonly group = new THREE.Group();
   private readonly views = new Map<number, View>();
@@ -32,15 +37,17 @@ export class ItemRenderer {
     const seen = new Set<number>();
     for (const snap of list) {
       seen.add(snap.id);
+      const orb = snap.item.id === XP_ORB;
+      const pile = orb ? 1 : pileOf(snap.item.count);
       let v = this.views.get(snap.id);
-      if (!v || v.itemId !== snap.item.id) {
+      if (!v || v.itemId !== snap.item.id || v.pile !== pile) {
+        const at = v ? { x: v.x, y: v.y, z: v.z } : { x: snap.x, y: snap.y, z: snap.z };
         if (v) this.remove(snap.id);
-        const model = this.models.get(snap.item.id);
-        const mesh = this.models.mesh(model);
-        const orb = snap.item.id === XP_ORB;
-        mesh.scale.setScalar(orb ? 0.16 + Math.min(0.2, snap.item.count * 0.006) : model.flat ? 0.42 : 0.27);
+        const mesh = this.build(snap.item.id, pile);
+        const flat = this.models.get(snap.item.id).flat;
+        mesh.scale.setScalar(orb ? 0.16 + Math.min(0.2, snap.item.count * 0.006) : flat ? 0.5 : 0.25);
         this.group.add(mesh);
-        v = { mesh, itemId: snap.item.id, snap, x: snap.x, y: snap.y, z: snap.z };
+        v = { mesh, itemId: snap.item.id, pile, snap, ...at };
         this.views.set(snap.id, v);
       }
       v.snap = snap;
@@ -54,6 +61,20 @@ export class ItemRenderer {
     }
   }
 
+  private build(itemId: number, pile: number): ItemMesh {
+    const model = this.models.get(itemId);
+    const mesh = this.models.mesh(model);
+    for (let i = 1; i < pile; i++) {
+      const more = this.models.mesh(model);
+      more.light = mesh.light;
+      // Flache Bilder liegen hintereinander, Blöcke leicht versetzt übereinander
+      if (model.flat) more.position.set(0, 0, i * 0.075);
+      else more.position.set(Math.sin(i * 2.4) * 0.3, i * 0.16, Math.cos(i * 1.7) * 0.3);
+      mesh.add(more);
+    }
+    return mesh;
+  }
+
   private remove(id: number): void {
     const v = this.views.get(id);
     if (!v) return;
@@ -62,16 +83,17 @@ export class ItemRenderer {
   }
 
   update(dt: number, seconds: number, world: World, env: LightEnv, camera: THREE.Camera, target: THREE.Vector3): void {
-    const k = Math.min(1, dt * 14);
+    const k = Math.min(1, dt * 18);
     for (const v of this.views.values()) {
       const { snap, mesh } = v;
       v.x += (snap.x - v.x) * k;
       v.y += (snap.y - v.y) * k;
       v.z += (snap.z - v.z) * k;
       const orb = v.itemId === XP_ORB;
-      mesh.position.set(v.x, v.y + 0.24 + Math.sin(seconds * 2.4 + snap.id) * 0.05, v.z);
+      // Jedes Item schwebt und dreht sich in seinem eigenen Takt
+      mesh.position.set(v.x, v.y + (orb ? 0.2 : 0.32) + Math.sin(seconds * 2 + snap.id) * 0.1, v.z);
       if (orb) mesh.quaternion.copy(camera.quaternion);
-      else mesh.rotation.set(0, seconds * 1.4 + snap.id, 0);
+      else mesh.rotation.set(0, seconds + snap.id, 0);
       if (orb) {
         const p = 0.85 + Math.sin(seconds * 8 + snap.id) * 0.15;
         mesh.light = [p, 1, p * 0.8];
@@ -79,14 +101,13 @@ export class ItemRenderer {
     }
     for (let i = this.flying.length - 1; i >= 0; i--) {
       const f = this.flying[i];
-      f.t += dt / 0.16;
+      f.t += dt / PICKUP_SECONDS;
       if (f.t >= 1) {
         this.group.remove(f.mesh);
         this.flying.splice(i, 1);
         continue;
       }
-      f.mesh.position.lerpVectors(f.from, target, f.t);
-      f.mesh.scale.multiplyScalar(1 - dt * 2);
+      f.mesh.position.lerpVectors(f.from, target, f.t * f.t);
     }
   }
 
@@ -95,7 +116,10 @@ export class ItemRenderer {
   }
 
   clearTextures(): void {
-    for (const v of this.views.values()) v.mesh.geometry = this.models.get(v.itemId).geometry;
+    for (const v of this.views.values()) {
+      const { geometry } = this.models.get(v.itemId);
+      v.mesh.traverse((m) => ((m as THREE.Mesh).geometry = geometry));
+    }
   }
 
   dispose(): void {

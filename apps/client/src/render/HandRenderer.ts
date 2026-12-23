@@ -3,22 +3,33 @@ import { getItem, mobSkin } from '@blockcraft/shared';
 import { BoxBatch } from './BoxBatch';
 import type { ChunkUniforms } from './ChunkMeshStore';
 import type { ItemMesh, ItemModels } from './itemModels';
+import { approach, armSwing, chew, itemSwing, SWING_SECONDS, type Bob, type Swing } from './motion';
 
 export interface HandState {
   itemId: number;
   /** Item in der Nebenhand (0 = leer) und ob der Schild oben ist. */
   offId: number;
   guard: boolean;
-  /** Lauf-Phase für das Wippen und dessen Stärke. */
-  bob: number;
-  moving: number;
-  /** 0–1: Essen bzw. Bogen spannen. */
+  /** Wippen der Kamera (die Hand wippt mit). */
+  bob: Bob;
+  /** 0–1: Wie weit ist der nächste Schlag bereit? Davor hängt der Gegenstand tiefer. */
+  charge: number;
+  /** 0–1: Essen (samt Dauer in Sekunden) bzw. Bogen spannen. */
   eating: number;
+  eatSeconds: number;
+  eatingOff: boolean;
   drawing: number;
   light: readonly [number, number, number];
   color: number;
   visible: boolean;
 }
+
+/** Vor dem Mund bzw. im Anschlag (Bogen). */
+const MOUTH = new THREE.Vector3(0.1, -0.34, -0.62);
+const AIM = new THREE.Vector3(0.36, -0.2, -0.8);
+
+/** Bild des Bogens je nach Spannung (0–1). */
+export const bowIcon = (pull: number) => (pull >= 0.9 ? 'bogen_zug3' : pull >= 0.65 ? 'bogen_zug2' : 'bogen_zug1');
 
 /** Arm bzw. gehaltenes Item in der Ich-Ansicht (eigene Szene über der Welt). */
 export class HandRenderer {
@@ -32,42 +43,64 @@ export class HandRenderer {
   private offId = -1;
   private offFlat = false;
   private guardT = 0;
+  /** Alles, was man in den Händen hält; wippt und dreht als Ganzes. */
+  private readonly rig = new THREE.Group();
   private swingT = 1;
+  /** 0 = Hand unten (Wechsel), 1 = oben. */
   private raise = 0;
-  private lagX = 0;
-  private lagY = 0;
+  /** So weit ist die Hand hinter der Kameradrehung zurück (Radiant). */
+  private lagYaw = 0;
+  private lagPitch = 0;
+  private drawSince = 0;
   private readonly m = new THREE.Matrix4();
+  private readonly t = new THREE.Matrix4();
   private readonly e = new THREE.Euler();
+  private readonly pos = new THREE.Vector3();
+  private readonly t2 = new THREE.Vector3();
 
   constructor(
     private readonly models: ItemModels,
     uniforms: ChunkUniforms,
   ) {
     this.arm = new BoxBatch({ ...uniforms, uFogNear: { value: 100 }, uFogFar: { value: 200 } });
-    this.scene.add(this.arm.mesh);
+    this.rig.add(this.arm.mesh);
+    this.scene.add(this.rig);
   }
 
-  /** Schlagbewegung starten (nicht neu ansetzen, solange der Schlag noch ausholt). */
+  /** Schlagbewegung starten; beim Abbauen setzt der nächste Schlag schon ab der Hälfte an. */
   swing(): void {
-    if (this.swingT > 0.45) this.swingT = 0;
+    if (this.swingT >= 0.5) this.swingT = 0;
   }
 
-  /** Kameradrehung: das Item zieht leicht nach. */
+  /** Nach dem Setzen eines Blocks taucht die Hand kurz ab. */
+  dip(): void {
+    this.raise = 0;
+  }
+
+  /** Kameradrehung: die Hand kommt träge nach. */
   look(dYaw: number, dPitch: number): void {
-    this.lagX = Math.max(-0.12, Math.min(0.12, this.lagX + dYaw * 0.12));
-    this.lagY = Math.max(-0.1, Math.min(0.1, this.lagY + dPitch * 0.12));
+    this.lagYaw = Math.max(-1.6, Math.min(1.6, this.lagYaw + dYaw));
+    this.lagPitch = Math.max(-1.2, Math.min(1.2, this.lagPitch + dPitch));
+  }
+
+  /** `this.m` = Lage, verschoben um den Schlag und gedreht um den Griff. */
+  private compose(pos: THREE.Vector3, sw: Swing, around: number, still: THREE.Euler): void {
+    this.m.makeTranslation(pos.x + sw.x, pos.y + sw.y, pos.z + sw.z);
+    this.m.multiply(this.t.makeRotationY(around + sw.yaw)).multiply(this.t.makeRotationZ(sw.roll)).multiply(this.t.makeRotationX(sw.pitch)).multiply(this.t.makeRotationY(-around));
+    this.m.multiply(this.t.makeRotationFromEuler(still));
   }
 
   update(dt: number, s: HandState): void {
-    this.swingT = Math.min(1, this.swingT + dt / 0.28);
-    this.lagX *= Math.max(0, 1 - dt * 9);
-    this.lagY *= Math.max(0, 1 - dt * 9);
+    this.swingT = Math.min(1, this.swingT + dt / SWING_SECONDS);
+    const back = 1 - approach(0.5, dt);
+    this.lagYaw *= back;
+    this.lagPitch *= back;
     // Beim Wechsel senkt sich die Hand, tauscht das Item und kommt wieder hoch
     if (s.itemId !== this.meshId) {
-      this.raise -= dt * 9;
+      this.raise -= dt * 8;
       if (this.raise <= 0 || this.meshId < 0) {
         this.raise = 0;
-        if (this.mesh) this.scene.remove(this.mesh);
+        if (this.mesh) this.rig.remove(this.mesh);
         this.mesh = null;
         this.meshId = s.itemId;
         if (s.itemId > 0 && getItem(s.itemId)) {
@@ -75,57 +108,71 @@ export class HandRenderer {
           this.flat = model.flat;
           this.mesh = this.models.mesh(model);
           this.mesh.matrixAutoUpdate = false;
-          this.scene.add(this.mesh);
+          this.rig.add(this.mesh);
         }
       }
-    } else this.raise = Math.min(1, this.raise + dt * 7);
+    } else {
+      // Nach einem Schlag hängt die Waffe tief und hebt sich, während der nächste bereit wird
+      // (erst nach dem ersten Drittel, damit man den Schlag selbst noch sieht)
+      const goal = this.swingT < 0.35 ? this.raise : s.charge ** 3;
+      const step = dt * 8;
+      this.raise += Math.max(-step, Math.min(step, goal - this.raise));
+    }
+    this.rig.position.set(s.bob.x, s.bob.y, 0);
+    this.rig.rotation.set(s.bob.pitch - this.lagPitch * 0.1, -this.lagYaw * 0.1, s.bob.roll);
 
-    const sw = Math.sin(this.swingT * Math.PI);
-    const swRoot = Math.sin(Math.sqrt(this.swingT) * Math.PI);
-    const bx = Math.sin(s.bob) * 0.028 * s.moving;
-    const by = -Math.abs(Math.cos(s.bob)) * 0.03 * s.moving - (1 - this.raise) * 0.7;
+    const low = (1 - this.raise) * 0.62;
     const L = s.light;
     this.guardT += ((s.guard ? 1 : 0) - this.guardT) * Math.min(1, dt * 14);
-    this.updateOff(s, bx, by);
+    this.updateOff(s);
     this.arm.begin();
     if (this.mesh) {
       // Werkzeuge schräg nach vorn geneigt, übriges flaches kleiner und tiefer
-      const tool = this.flat && getItem(s.itemId)?.kind === 'tool';
-      const pos = tool ? new THREE.Vector3(0.72, -0.27, -0.95) : this.flat ? new THREE.Vector3(0.64, -0.36, -0.95) : new THREE.Vector3(0.62, -0.5, -0.95);
-      pos.x += bx - this.lagX;
-      pos.y += by + this.lagY;
+      const def = getItem(s.itemId);
+      const tool = this.flat && def?.kind === 'tool';
+      const pos = this.pos;
+      if (tool) pos.set(0.72, -0.27, -0.95);
+      else if (this.flat) pos.set(0.64, -0.36, -0.95);
+      else pos.set(0.62, -0.5, -0.95);
       if (tool) this.e.set(0, -1.05, 0.5);
       else if (this.flat) this.e.set(0, -1.05, 0.28);
       else this.e.set(0.1, 0.72, 0);
       let scale = tool ? 0.5 : this.flat ? 0.38 : 0.35;
-      if (s.eating > 0) {
-        // Zum Mund führen und kauen
-        const k = Math.min(1, s.eating * 5);
-        pos.lerp(new THREE.Vector3(0.12, -0.3 + Math.abs(Math.sin(s.eating * 34)) * 0.045, -0.62), k);
-        this.e.y += 0.9 * k;
-        this.e.x += 0.4 * k;
+      if (def?.key === 'bc:fackel') scale *= 1.15;
+      this.drawSince = s.drawing > 0 ? this.drawSince + dt : 0;
+      if (def?.bow) this.mesh.geometry = (s.drawing > 0 ? this.models.icon(bowIcon(s.drawing)) : this.models.get(s.itemId)).geometry;
+      if (s.eating > 0 && !s.eatingOff) {
+        // Zum Mund führen, dann im Viertakt kauen
+        const { near, nod } = chew(s.eating, s.eatSeconds);
+        pos.lerp(MOUTH, near);
+        this.e.x += 0.17 * near;
+        this.e.y += 0.95 * near;
+        this.e.z += 0.52 * near;
+        pos.y += nod - low;
+        this.m.makeRotationFromEuler(this.e).setPosition(pos);
       } else if (s.drawing > 0) {
+        // Sehne spannen: Bogen kommt heran, voll gespannt zittert er
         const k = s.drawing;
-        pos.lerp(new THREE.Vector3(0.36, -0.2, -0.8 + k * 0.08), Math.min(1, k * 2.5));
+        pos.lerp(AIM, Math.min(1, k * 2.5));
         this.e.set(0.05, -0.75, 0.55);
-        if (k >= 1) pos.x += Math.sin(performance.now() / 28) * 0.004;
+        if (k > 0.1) pos.y += Math.sin((this.drawSince * 20 - 0.1) * 1.3) * (k - 0.1) * 0.0045;
+        pos.z += k * 0.05;
+        this.m.makeRotationFromEuler(this.e).setPosition(pos);
       } else {
-        pos.x -= swRoot * 0.34;
-        pos.y += Math.sin(Math.sqrt(this.swingT) * Math.PI * 2) * 0.17;
-        pos.z -= sw * 0.22;
-        this.e.x -= swRoot * 1.05;
-        this.e.y += sw * 0.35;
-        this.e.z += swRoot * 0.3;
+        pos.y -= low;
+        if (def?.shield) scale = this.shieldPose(pos, 1);
+        this.compose(pos, itemSwing(this.swingT), Math.PI / 4, this.e);
       }
-      if (getItem(s.itemId)?.key === 'bc:fackel') scale *= 1.15;
-      if (getItem(s.itemId)?.shield) scale = this.shieldPose(pos, 1);
-      this.m.makeRotationFromEuler(this.e).scale(new THREE.Vector3(scale, scale, scale)).setPosition(pos);
+      this.m.multiply(this.t.makeScale(scale, scale, scale));
       this.mesh.matrix.copy(this.m);
       this.mesh.light = [L[0], L[1], L[2]];
     } else {
       // Blosser Arm mit Ärmel
-      this.e.set(-1.05 - swRoot * 0.7 + sw * 0.25, 0.42 + swRoot * 0.75, 0.1);
-      this.m.makeRotationFromEuler(this.e).setPosition(0.66 + bx - this.lagX - swRoot * 0.3, -0.62 + by + this.lagY + sw * 0.16, -0.72 - sw * 0.16);
+      this.pos.set(0.66, -0.62 - low, -0.72);
+      this.compose(this.pos, armSwing(this.swingT), 0, this.e.set(-1.05, 0.42, 0.1));
+      // Der Zeichenstapel kennt die Gruppe nicht: ihre Lage hier einrechnen
+      this.rig.updateMatrix();
+      this.m.premultiply(this.rig.matrix);
       const c = s.color;
       this.arm.add(this.m, { size: [4, 7, 4], pivot: [0, 0, 0], at: [0, -3, 0], side: mobSkin('stoff') }, (L[0] * ((c >> 16) & 255)) / 255, (L[1] * ((c >> 8) & 255)) / 255, (L[2] * (c & 255)) / 255, 0);
       this.arm.add(this.m, { size: [3.6, 6, 3.6], pivot: [0, 0, 0], at: [0, 3, 0], side: mobSkin('haut') }, L[0], L[1], L[2], 0);
@@ -142,26 +189,29 @@ export class HandRenderer {
   }
 
   /** Item in der Nebenhand (links). */
-  private updateOff(s: HandState, bx: number, by: number): void {
+  private updateOff(s: HandState): void {
     if (s.offId !== this.offId) {
       this.offId = s.offId;
-      if (this.off) this.scene.remove(this.off);
+      if (this.off) this.rig.remove(this.off);
       this.off = null;
       if (s.offId > 0 && getItem(s.offId)) {
         const model = this.models.get(s.offId);
         this.offFlat = model.flat;
         this.off = this.models.mesh(model);
         this.off.matrixAutoUpdate = false;
-        this.scene.add(this.off);
+        this.rig.add(this.off);
       }
     }
     if (!this.off) return;
     const pos = this.offFlat ? new THREE.Vector3(-0.66, -0.4, -0.98) : new THREE.Vector3(-0.64, -0.52, -0.98);
-    pos.x += bx + this.lagX * -1;
-    pos.y += by * 0.8 + this.lagY;
     let scale = this.offFlat ? 0.38 : 0.33;
     if (getItem(s.offId)?.shield) scale = this.shieldPose(pos, -1);
-    else this.e.set(this.offFlat ? 0 : 0.1, this.offFlat ? 1.05 : -0.72, this.offFlat ? -0.28 : 0);
+    else if (s.eating > 0 && s.eatingOff) {
+      const { near, nod } = chew(s.eating, s.eatSeconds);
+      pos.lerp(this.t2.set(-MOUTH.x, MOUTH.y, MOUTH.z), near);
+      pos.y += nod;
+      this.e.set(0.17 * near, 1.05 - 0.95 * near, -0.28 - 0.24 * near);
+    } else this.e.set(this.offFlat ? 0 : 0.1, this.offFlat ? 1.05 : -0.72, this.offFlat ? -0.28 : 0);
     this.m.makeRotationFromEuler(this.e).scale(new THREE.Vector3(scale, scale, scale)).setPosition(pos);
     this.off.matrix.copy(this.m);
     this.off.light = [s.light[0], s.light[1], s.light[2]];
@@ -179,9 +229,9 @@ export class HandRenderer {
   clearTextures(): void {
     this.meshId = -1;
     this.offId = -1;
-    if (this.off) this.scene.remove(this.off);
+    if (this.off) this.rig.remove(this.off);
     this.off = null;
-    if (this.mesh) this.scene.remove(this.mesh);
+    if (this.mesh) this.rig.remove(this.mesh);
     this.mesh = null;
   }
 

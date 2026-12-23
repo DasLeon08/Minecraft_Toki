@@ -213,6 +213,21 @@ const wing = (raw: boolean): Painter => sprite(WING, raw ? { d: 0xb0705a, m: 0xf
 const BUCKET = ['', '', '...kkkkkkkkkk...', '..k..........k..', '..kccccccccckk..', '..kdccccccccdk..', '...dmlmmmmmmd...', '...dmlmmmmmmd...', '...dmlmmmmmmd...', '....dmlmmmmd....', '....dmlmmmmd....', '....dmlmmmmd....', '.....dmmmmd.....', '.....dddddd.....'];
 const bucket = (content: number): Painter => sprite(BUCKET, { k: 0x7f838d, c: content, d: 0x6a6e78, m: 0xb9bdc7, l: 0xf2f4f7 });
 
+const BOW_ROWS = ['', '......HhHH......', '....Hh....Ht....', '...Hh......t....', '..Hh.......t....', '..hH.......t....', '.Hh........t....', '.hH........t....', '.Hh........t....', '.hH........t....', '..Hh.......t....', '..hH.......t....', '...Hh......t....', '....Hh....Ht....', '......HhHH......'];
+/** Bogen; gespannt knickt die Sehne bis zur Spalte `nock` ein, der Pfeil reicht bis `tip`. */
+function bow(nock = 0, tip = 0): Painter {
+  const rows = BOW_ROWS.map((r) => [...r.padEnd(16, '.')]);
+  if (nock) {
+    for (let y = 1; y < 15; y++) for (let x = 11; x < 16; x++) if (rows[y][x] === 't') rows[y][x] = '.';
+    for (let y = 2; y <= 13; y++) rows[y][Math.round(nock - (Math.abs(y - 7.5) - 0.5) * ((nock - 11) / 5))] = 't';
+    for (let x = tip + 2; x < nock; x++) rows[7][x] = 'w';
+    rows[7][tip] = rows[7][tip + 1] = 's';
+    rows[6][tip + 1] = rows[8][tip + 1] = 's';
+    rows[6][nock - 1] = rows[8][nock - 1] = 'f';
+  }
+  return sprite(rows.map((r) => r.join('')), { ...HANDLE, t: 0xe8ecf2, w: 0xb08850, s: 0xc3c7cf, f: 0xb84a3a });
+}
+
 const NEW: Partial<Record<TextureName, Painter>> = {
   kupferbarren: barren(0xd07a4a),
   goldbarren: barren(0xf0bd36),
@@ -239,7 +254,10 @@ const NEW: Partial<Record<TextureName, Painter>> = {
   wassereimer: bucket(0x3879d4),
   lavaeimer: bucket(0xf08a24),
   milcheimer: bucket(0xfbfaf4),
-  bogen: sprite(['', '......HhHH......', '....Hh....Ht....', '...Hh......t....', '..Hh.......t....', '..hH.......t....', '.Hh........t....', '.hH........t....', '.Hh........t....', '.hH........t....', '..Hh.......t....', '..hH.......t....', '...Hh......t....', '....Hh....Ht....', '......HhHH......'], { ...HANDLE, t: 0xe8ecf2 }),
+  bogen: bow(),
+  bogen_zug1: bow(12, 1),
+  bogen_zug2: bow(13, 2),
+  bogen_zug3: bow(14, 3),
   schere: sprite(['', '', '..........dl....', '.........dld....', '..dl....dld.....', '...dl..dld......', '....dldld.......', '.....dkd........', '....dldld.......', '...rr..rr.......', '..r..rr..r......', '..r..rr..r......', '...rr..rr.......'], { d: 0x7f838d, l: 0xf2f4f7, k: 0x3a3d48, r: 0xb84a3a }),
   feuerstahl: sprite(['', '', '....dddddd......', '...dllllmmd.....', '..dlm...dmd.....', '..dlm....d......', '..dmm.......y...', '..dmmd....yYy...', '...dmmddd..y....', '....dmmmd.......', '.....ddd.kkk....', '........klmmk...', '.......klmmmk...', '........kkkk....'], { d: 0x7f838d, m: 0xc3c7cf, l: 0xf2f4f7, k: 0x1d1d24, y: 0xffb22e, Y: 0xfff0a0 }),
   grunzel_roh: meat(true, 0xf08a90),

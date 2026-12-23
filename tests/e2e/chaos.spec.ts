@@ -62,7 +62,7 @@ test(`Chaos: ${SECONDS} s zufälliges Spielen ohne Fehler`, async ({ page }) => 
 
   const r = rng(Number(process.env.CHAOS_SEED ?? 12345));
   const pick = <T,>(a: T[]): T => a[Math.floor(r() * a.length)];
-  const keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'KeyR'];
+  const keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ControlLeft', 'KeyR'];
   const end = Date.now() + SECONDS * 1000;
   let steps = 0;
   while (Date.now() < end) {

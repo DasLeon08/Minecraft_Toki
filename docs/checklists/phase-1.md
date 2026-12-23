@@ -17,7 +17,7 @@
 - [ ] `…/?bench=60` → Ø ≥ 60 FPS, 1%-Low ≥ 45 FPS (Ergebnis oben eingeblendet)
 - [ ] Spawn < 5 s nach «Welt erstellen» (F3 bzw. Konsole: «Spawn bereit nach … ms»)
 - [ ] Keine sichtbaren Lücken/Risse an Chunkgrenzen beim Herumfliegen
-- [ ] Laufen, Sprinten (Strg / 2× W), Schleichen an Kanten, Springen, Schwimmen, Fliegen fühlen sich richtig an
+- [ ] Laufen, Sprinten (Strg oder R), Schleichen an Kanten, Springen, Schwimmen, Fliegen fühlen sich richtig an
 - [ ] Abbauen/Platzieren, Mittelklick, Hotbar (1–9, Mausrad), Blockauswahl (E)
 - [ ] Tag-Nacht-Zyklus, Leuchtkristall leuchtet nachts
 - [ ] 3 Welten anlegen, umbenennen, exportieren, importieren, löschen

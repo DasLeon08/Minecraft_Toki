@@ -38,6 +38,9 @@ export interface RemotePlayer {
   /** Item in der Nebenhand und ob der Schild oben ist. */
   off?: number;
   guard?: boolean;
+  /** Spannt gerade den Bogen bzw. wurde eben getroffen (rotes Aufleuchten). */
+  bow?: boolean;
+  hurt?: boolean;
   sneak?: boolean;
   sleeping?: boolean;
   /** Ändert sich bei jedem Schlag (löst die Armbewegung aus). */

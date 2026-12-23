@@ -42,13 +42,17 @@ import {
 } from '@blockcraft/shared';
 import type { Input } from '../input/Input';
 import type { MobRenderer } from '../render/MobRenderer';
+import { approach, BOB_MAX, BOB_PER_BLOCK, HURT_SECONDS, hurtTilt, viewBob, type Bob } from '../render/motion';
 import type { PlayerRenderer } from '../render/PlayerRenderer';
 
 const CREATIVE_BREAK_DELAY = 0.25;
 const BREAK_COOLDOWN = 0.25;
 const PLACE_DELAY = 0.2;
-const EAT_SECONDS = 1.6;
-const DOUBLE_TAP = 0.3;
+export const EAT_SECONDS = 1.6;
+const DOUBLE_TAP = 0.35;
+const offset = new THREE.Vector3();
+const turn = new THREE.Quaternion();
+const angles = new THREE.Euler();
 const ENTITY_REACH = 3.2;
 
 export interface EntityTarget {
@@ -81,10 +85,18 @@ export class PlayerController {
   selected = 0;
   /** Sichtfeld-Faktor (Sprinten weitet, Bogen zoomt). */
   fovScale = 1;
-  /** Neigung der Kamera nach einem Treffer. */
-  roll = 0;
+  /** Phase des Wippens beim Laufen. */
   bobPhase = 0;
+  /** Stärke des Wippens in Blöcken und die Werte des letzten Ticks (zum Überblenden). */
   moving = 0;
+  private prevMoving = 0;
+  private prevBobPhase = 0;
+  /** Aktuelles Wippen (auch für die Hand) und Lage des Auges ohne Wippen. */
+  bob: Bob = { x: 0, y: 0, roll: 0, pitch: 0 };
+  readonly eyeAt = new THREE.Vector3();
+  /** Kippen nach einem Treffer: Rest 1 → 0 und Richtung der Quelle relativ zum Blick. */
+  private hurtLeft = 0;
+  private hurtFrom = 0;
   onSwing: (() => void) | null = null;
   onLook: ((dYaw: number, dPitch: number) => void) | null = null;
   onChip: ((t: RayHit) => void) | null = null;
@@ -100,9 +112,9 @@ export class PlayerController {
   private placeCooldown = 0;
   private chipTimer = 0;
   private lastAttack = -10;
+  private lastSelected = 0;
   private breaking: { x: number; y: number; z: number } | null = null;
   private lastJumpTap = -10;
-  private lastForwardTap = -10;
   private sprintToggle = false;
   private clock = 0;
   private seq = 0;
@@ -126,6 +138,7 @@ export class PlayerController {
     const active = !dead && !this.sleeping;
     const forward = active ? (inp.isDown('forward') ? 1 : 0) - (inp.isDown('back') ? 1 : 0) : 0;
     const strafe = active ? (inp.isDown('right') ? 1 : 0) - (inp.isDown('left') ? 1 : 0) : 0;
+    // Der angetippte Sprint hält, bis man die Vorwärtstaste loslässt (Kanten und Schleichen unterbrechen ihn nur)
     if (forward <= 0) this.sprintToggle = false;
     const slow = (this.state?.slow ? 0.45 : 1) * (this.drawProgress > 0 || this.eatProgress > 0 || this.blocking ? 0.35 : 1);
     const fed = this.creative || (this.state?.hunger ?? 20) > 6;
@@ -159,8 +172,10 @@ export class PlayerController {
       if (wasGround && this.body.onGround && dy > 0.05 && dy <= 0.65) this.stepOffset = Math.min(0.7, this.stepOffset + dy);
     }
     const speed = Math.hypot(this.body.x - this.body.prevX, this.body.z - this.body.prevZ);
-    if (this.body.onGround && speed > 0.01) this.bobPhase += speed * 2.2;
-    this.moving += ((this.body.onGround ? Math.min(1, speed * 4.5) : 0) - this.moving) * 0.35;
+    this.prevBobPhase = this.bobPhase;
+    this.prevMoving = this.moving;
+    if (speed < 2) this.bobPhase += speed * BOB_PER_BLOCK;
+    this.moving += ((this.body.onGround && !dead ? Math.min(BOB_MAX, speed) : 0) - this.moving) * 0.4;
     const b = this.body;
     this.send({
       t: 'playerState',
@@ -223,7 +238,9 @@ export class PlayerController {
     [b.x, b.y, b.z] = [s.x, s.y, s.z];
     b.vx = b.vy = b.vz = b.fallDistance = 0;
     b.onGround = b.inWater = b.eyesInWater = b.inLava = b.onLadder = b.sneaking = b.sprinting = false;
-    this.moving *= 0.65;
+    this.prevBobPhase = this.bobPhase;
+    this.prevMoving = this.moving;
+    this.moving *= 0.6;
     this.lastEvents = { landedFrom: 0, jumped: false };
     this.send({
       t: 'playerState',
@@ -259,8 +276,10 @@ export class PlayerController {
 
   /** Kamera kippt weg von der Trefferrichtung. */
   hurt(yaw: number): void {
-    const side = Math.sin(yaw - this.yaw);
-    this.roll = 0.09 * (Math.abs(side) < 0.25 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(side));
+    const from = yaw - this.yaw;
+    // Ohne Richtung (Sturz, Hunger, Feuer) kippt der Blick zur Seite
+    this.hurtFrom = Math.abs(Math.sin(from)) < 0.02 && Math.cos(from) > 0 ? -Math.PI / 2 : from;
+    this.hurtLeft = 1;
   }
 
   /** Stufe eines aktiven Elixiers (0 = nicht aktiv). */
@@ -279,8 +298,13 @@ export class PlayerController {
   }
 
   /** Pro Frame: Maus, Doppeltipp-Gesten, Interaktion. */
-  frame(dt: number, camera: THREE.PerspectiveCamera, alpha: number, sensitivity: number, invertY: boolean, canInteract: boolean): void {
+  frame(dt: number, camera: THREE.PerspectiveCamera, alpha: number, sensitivity: number, invertY: boolean, canInteract: boolean, shake = true): void {
     this.clock += dt;
+    // Nach einem Wechsel muss die neue Waffe erst bereit werden (wie in der Simulation)
+    if (this.selected !== this.lastSelected) {
+      this.lastSelected = this.selected;
+      this.lastAttack = this.clock;
+    }
     const inp = this.input;
     // Nur beim Spielen umschauen: Ist ein Fenster offen, bewegt die Maus bloss den Zeiger
     if (inp.locked && !this.sleeping && canInteract) {
@@ -300,10 +324,8 @@ export class PlayerController {
           this.lastJumpTap = -10;
         } else this.lastJumpTap = this.clock;
       }
-      if (inp.wasPressed('forward')) {
-        if (this.clock - this.lastForwardTap < DOUBLE_TAP) this.sprintToggle = true;
-        this.lastForwardTap = this.clock;
-      }
+      // Antippen genügt: Der Sprint hält, bis man stehen bleibt
+      if (inp.wasPressed('sprint')) this.sprintToggle = true;
     }
 
     // Kamera (interpoliert zwischen Ticks)
@@ -318,16 +340,20 @@ export class PlayerController {
       const k = this.ride.boat;
       if (this.ride.seat === 0 && !this.ride.cart) this.mobs.pinned = { id: this.ride.id, x: k.prevX + (k.x - k.prevX) * alpha, y: k.prevY + (k.y - k.prevY) * alpha, z: k.prevZ + (k.z - k.prevZ) * alpha, yaw: k.prevYaw + (k.yaw - k.prevYaw) * alpha };
     }
-    this.eye += ((this.sleeping ? 0.35 : this.ride ? 1.12 : b.eyeHeight) - this.eye) * Math.min(1, dt * 14);
+    this.eye += ((this.sleeping ? 0.35 : this.ride ? 1.12 : b.eyeHeight) - this.eye) * approach(0.5, dt);
     this.stepOffset *= Math.max(0, 1 - dt * 14);
-    const bobbing = b.flying ? 0 : this.moving;
-    camera.position.set(x, y + this.eye + Math.abs(Math.sin(this.bobPhase)) * 0.045 * bobbing - this.stepOffset, z);
-    this.roll *= Math.max(0, 1 - dt * 7);
-    camera.rotation.set(this.sleeping ? 0.5 : this.pitch, this.yaw, this.roll + Math.sin(this.bobPhase) * 0.004 * bobbing + (this.sleeping ? 0.35 : 0));
-    const wantFov = (b.sprinting ? 1.1 : 1) * (b.flying ? 1.03 : 1) * (this.state?.slow ? 0.94 : 1) * (1 - 0.16 * this.drawProgress);
-    this.fovScale += (wantFov - this.fovScale) * Math.min(1, dt * 9);
+    camera.position.set(x, y + this.eye - this.stepOffset, z);
+    this.eyeAt.copy(camera.position);
+    camera.rotation.set(this.sleeping ? 0.5 : this.pitch, this.yaw, this.sleeping ? 0.35 : 0);
+    const pull = this.drawProgress;
+    const wantFov = (b.sprinting ? 1.15 : 1) * (b.flying ? 1.1 : 1) * (this.state?.slow ? 0.94 : 1) * (1 - 0.15 * pull * pull) * (b.eyesInWater ? 0.86 : 1);
+    this.fovScale += (wantFov - this.fovScale) * approach(0.5, dt);
 
+    // Gezielt wird vom ruhigen Auge aus, erst danach wippt und kippt das Bild
     this.updateTargets(camera);
+    this.bob = viewBob(this.prevBobPhase + (this.bobPhase - this.prevBobPhase) * alpha, b.flying || !shake ? 0 : this.prevMoving + (this.moving - this.prevMoving) * alpha);
+    this.hurtLeft = Math.max(0, this.hurtLeft - dt / HURT_SECONDS);
+    this.sway(camera, shake ? 1 : 0.3);
 
     this.breakCooldown = Math.max(0, this.breakCooldown - dt);
     this.placeCooldown = Math.max(0, this.placeCooldown - dt);
@@ -357,6 +383,18 @@ export class PlayerController {
       this.send({ t: 'dismount' });
     }
     if (inp.wasPressed('drop')) this.send({ t: 'drop', all: inp.isDown('sneak') });
+  }
+
+  /** Bewegt die Kamera um das Wippen beim Laufen und das Kippen nach einem Treffer. */
+  private sway(camera: THREE.PerspectiveCamera, tilt: number): void {
+    const { x, y, roll, pitch } = this.bob;
+    if (this.moving > 1e-4) {
+      camera.position.add(offset.set(-x, -y, 0).applyQuaternion(camera.quaternion));
+      camera.quaternion.multiply(turn.setFromEuler(angles.set(-pitch, 0, -roll)));
+    }
+    const a = hurtTilt(this.hurtLeft) * tilt;
+    // Der Kopf wird von der Quelle weggestossen: von vorn nach hinten, von der Seite zur anderen
+    if (a) camera.quaternion.multiply(turn.setFromAxisAngle(offset.set(Math.cos(this.hurtFrom), 0, -Math.sin(this.hurtFrom)), a));
   }
 
   private updateTargets(camera: THREE.PerspectiveCamera): void {
@@ -401,6 +439,26 @@ export class PlayerController {
   /** Schild oben? (für Haltung und Tempo) */
   blocking = false;
 
+  /** Ein Block wurde gesetzt (die Hand senkt sich kurz) bzw. ein Bissen gekaut. */
+  onUsed: (() => void) | null = null;
+  onChew: ((item: number) => void) | null = null;
+  /** Isst gerade aus der Nebenhand. */
+  eatingOff = false;
+  private chewTick = 0;
+
+  /** Führt das Essen fort; gibt true zurück, wenn der letzte Bissen geschluckt ist. */
+  private eat(dt: number, item: number, off: boolean): boolean {
+    this.eatingOff = off;
+    this.eatProgress += dt / EAT_SECONDS;
+    // Nach dem Hinführen alle vier Ticks ein Biss
+    const bite = Math.floor((this.eatProgress * EAT_SECONDS * TICKS_PER_SECOND) / 4);
+    if (bite !== this.chewTick && this.eatProgress > 0.2) this.onChew?.(item);
+    this.chewTick = bite;
+    if (this.eatProgress < 1) return false;
+    this.eatProgress = 0;
+    return true;
+  }
+
   private setBlocking(on: boolean): void {
     if (on === this.blocking) return;
     this.blocking = on;
@@ -417,11 +475,7 @@ export class PlayerController {
     this.setBlocking(down && !this.ride && (!!main?.shield || (!used && !!def?.shield)));
     if (!down || used || !def || def.shield || main?.shield) return;
     if (def.food && (def.food.always || this.creative || (this.state?.hunger ?? 20) < 20)) {
-      this.eatProgress += dt / EAT_SECONDS;
-      if (this.eatProgress >= 1) {
-        this.send({ t: 'eat', off: true });
-        this.eatProgress = 0;
-      }
+      if (this.eat(dt, off!.id, true)) this.send({ t: 'eat', off: true });
       return;
     }
     const click = inp.clicked.has(2);
@@ -485,11 +539,7 @@ export class PlayerController {
     const plantable = def.block !== undefined && t && FARMLAND.includes(t.id) && t.ny === 1;
     const food = def.food;
     if (food && !plantable && (food.always || this.creative || (this.state?.hunger ?? 20) < 20)) {
-      this.eatProgress += dt / EAT_SECONDS;
-      if (this.eatProgress >= 1) {
-        this.send({ t: 'eat' });
-        this.eatProgress = 0;
-      }
+      if (this.eat(dt, held.id, false)) this.send({ t: 'eat' });
       return true;
     }
     // Isst gerade aus der Nebenhand? Dann nicht zurücksetzen
@@ -614,6 +664,7 @@ export class PlayerController {
       for (const b of collisionBoxes(c.id, () => 0, c.x, c.y, c.z))
         if (new AABB(c.x + b[0] / 16, c.y + b[1] / 16, c.z + b[2] / 16, c.x + b[3] / 16, c.y + b[4] / 16, c.z + b[5] / 16).intersects(me)) return false;
     this.onPredict?.(cells);
+    if (!off) this.onUsed?.();
     this.send({ t: 'placeBlock', seq: ++this.seq, x: cells[0].x, y: cells[0].y, z: cells[0].z, id, hit, yaw: this.yaw, pitch: this.pitch, off: off || undefined });
     return true;
   }

@@ -2,12 +2,16 @@
 import * as THREE from 'three';
 import { mobSkin, MobType, WOOL_COLORS } from '@blockcraft/shared';
 import type { Part } from './BoxBatch';
+import { figureSwing } from './motion';
 
 /** Zustand einer Figur für ein Bild. */
 export interface Pose {
-  /** Lauf-Phase und Stärke des Schwungs (0–1). */
+  /** Lauf-Phase und Stärke des Schwungs (0–1) für Leib, Fühler, Ruder … */
   walk: number;
   swing: number;
+  /** Gang der Beine (und Arme der Spielfigur): Phase und Ausschlag nach Tempo. */
+  stride: number;
+  gait: number;
   headYaw: number;
   headPitch: number;
   /** Laufende Zeit in Sekunden (für Atmen, Zappeln). */
@@ -18,15 +22,24 @@ export interface Pose {
   swell: number;
   sheared: boolean;
   grazing: boolean;
+  /** 0–1: Kopf beim Fressen am Boden (weich übergeblendet); 0–1: in der Luft (Flügel schlagen). */
+  graze?: number;
+  air?: number;
   variant: number;
-  sneaking: boolean;
+  /** 0–1: geduckt (weich übergeblendet). */
+  crouch?: number;
+  /** Fortschritt des Armschlags 0–1 (1 = Ruhe). */
+  strike?: number;
+  /** Trägt etwas in der Haupthand bzw. Nebenhand; zielt mit dem Bogen. */
+  holds?: readonly [boolean, boolean];
+  bow?: boolean;
   /** Rüstung des Spielers: Farbe je Platz (Helm, Brust, Beine, Stiefel) oder −1. */
   armor?: readonly number[];
   /** Grundfarbe der Kleidung (Spieler). */
   color?: number;
   /** Sitzt im Kahn; `rowing` = Phase des Ruderschlags (nur am Ruderplatz). */
   sitting?: boolean;
-  /** Schild oben: 1 = linker Arm, −1 = rechter Arm. */
+  /** Schild oben: `RIGHT` = Haupthand, `-RIGHT` = Nebenhand. */
   guard?: number;
   rowing?: number;
   /** 0–1: sitzt am Boden (Begleiter). */
@@ -61,10 +74,16 @@ const leg = (x: number, z: number, y: number, size: V3, side: string, phase: 1 |
   at: [0, -size[1] / 2, 0],
   side: s(side),
   front: s(front ?? side),
-  rot: (p) => (p.sitting ? [1.42, x > 0 ? -0.16 : 0.16, 0] : [Math.sin(p.walk) * 0.75 * p.swing * phase, 0, 0]),
+  rot: (p) => (p.sitting ? [1.42, x > 0 ? -0.16 : 0.16, 0] : [Math.cos(p.stride) * 1.4 * p.gait * phase, 0, 0]),
 });
 /** Kopfteile drehen sich gemeinsam um den Halsansatz. */
-const headRot = (p: Pose): V3 => [p.grazing ? -0.9 : p.headPitch, p.headYaw, 0];
+const headRot = (p: Pose): V3 => {
+  // Beim Fressen senkt sich der Kopf und zupft am Gras
+  const g = p.graze ?? (p.grazing ? 1 : 0);
+  return [p.headPitch * (1 - g) + g * (-0.95 + Math.sin(p.time * 18) * 0.13), p.headYaw * (1 - g), 0];
+};
+/** Pendeln eines Arms gegenläufig zum Bein derselben Seite. */
+const armSway = (p: Pose, side: number, amount = 1): number => -Math.cos(p.stride) * p.gait * amount * side;
 const head = (pivot: V3, at: V3, size: V3, side: string, front?: string, extra: Partial<Limb> = {}): Limb => ({ size, pivot, at, side: s(side), front: s(front ?? side), rot: headRot, ...extra });
 
 const WOOL_TINT: number[] = WOOL_COLORS.map((c) => ({ weiss: 0xffffff, grau: 0x9a969e, schwarz: 0x47424c, rot: 0xd05048, gelb: 0xf0c850, gruen: 0x70b050, blau: 0x5080d8, violett: 0xa068d0 })[c]);
@@ -130,8 +149,8 @@ const MODELS: Partial<Record<MobType, Limb[]>> = {
     head(HUHN_NECK, [0, 6.5, -0.5], [1, 4, 4], 'huhn_kamm'),
     // Aufgestellter Schwanzfächer
     { size: [6, 6, 1], pivot: [0, 9, 4.5], at: [0, 2.5, 0.5], side: s('huhn'), rot: () => [-0.5, 0, 0] },
-    { size: [1, 4, 6], pivot: [3.5, 9, 0.5], at: [0, -2, 0], side: s('huhn'), rot: (p) => [0, 0, p.swing > 0.95 ? Math.abs(Math.sin(p.time * 18)) : 0.06] },
-    { size: [1, 4, 6], pivot: [-3.5, 9, 0.5], at: [0, -2, 0], side: s('huhn'), rot: (p) => [0, 0, p.swing > 0.95 ? -Math.abs(Math.sin(p.time * 18)) : -0.06] },
+    { size: [1, 4, 6], pivot: [3.5, 9, 0.5], at: [0, -2, 0], side: s('huhn'), rot: (p) => [0, 0, 0.06 + (p.air ?? 0) * (0.9 + Math.sin(p.time * 26) * 0.75)] },
+    { size: [1, 4, 6], pivot: [-3.5, 9, 0.5], at: [0, -2, 0], side: s('huhn'), rot: (p) => [0, 0, -0.06 - (p.air ?? 0) * (0.9 + Math.sin(p.time * 26) * 0.75)] },
     leg(1.6, 0.5, 4, [1, 4, 1], 'huhn_bein', 1),
     leg(-1.6, 0.5, 4, [1, 4, 1], 'huhn_bein', -1),
   ],
@@ -143,8 +162,8 @@ const MODELS: Partial<Record<MobType, Limb[]>> = {
     head([0, 20, -2.5], [0, 7.6, -2], [9, 2, 9], 'moderling_moos'),
     head([0, 20, -2.5], [3.8, 4.5, 1], [2, 6, 3], 'moderling_moos'),
     head([0, 20, -2.5], [-3.8, 4.5, 1], [2, 6, 3], 'moderling_moos'),
-    { size: [3, 14, 3], pivot: [6, 19, -1], at: [0, -6, 0], side: s('moderling'), rot: (p) => [0.35 + p.attack * 1.1 + Math.sin(p.walk) * 0.35 * p.swing + Math.sin(p.time * 1.3) * 0.05, 0, -0.08] },
-    { size: [3, 14, 3], pivot: [-6, 19, -1], at: [0, -6, 0], side: s('moderling'), rot: (p) => [0.35 + p.attack * 1.1 - Math.sin(p.walk) * 0.35 * p.swing - Math.sin(p.time * 1.3) * 0.05, 0, 0.08] },
+    { size: [3, 14, 3], pivot: [6, 19, -1], at: [0, -6, 0], side: s('moderling'), rot: (p) => [0.35 + p.attack * 1.1 + armSway(p, 1, 0.5) + Math.sin(p.time * 1.34) * 0.05, 0, -0.08] },
+    { size: [3, 14, 3], pivot: [-6, 19, -1], at: [0, -6, 0], side: s('moderling'), rot: (p) => [0.35 + p.attack * 1.1 + armSway(p, -1, 0.5) - Math.sin(p.time * 1.34) * 0.05, 0, 0.08] },
     leg(2.4, 1, 9, [4, 9, 4], 'moderling', 1),
     leg(-2.4, 1, 9, [4, 9, 4], 'moderling', -1),
   ],
@@ -182,7 +201,7 @@ const MODELS: Partial<Record<MobType, Limb[]>> = {
         pivot: [6 * side, 6, z] as V3,
         at: [4.5 * side, 0, 0] as V3,
         side: s('krabbler_bein'),
-        rot: (p: Pose): V3 => [0, Math.sin(p.walk * 1.6 + i * 2.1) * 0.45 * p.swing + (i - 1) * -0.35 * side, (-0.55 + Math.max(0, Math.cos(p.walk * 1.6 + i * 2.1)) * 0.35 * p.swing) * side],
+        rot: (p: Pose): V3 => [0, Math.cos(p.stride * 2 + i * 2.1) * 0.45 * p.gait + (i - 1) * -0.35 * side, (-0.55 + Math.abs(Math.sin(p.stride + i * 2.1)) * 0.4 * p.gait) * side],
       })),
     ),
   ],
@@ -203,8 +222,8 @@ const MODELS: Partial<Record<MobType, Limb[]>> = {
     { size: [8, 6, 14], pivot: [11, 32, 0], at: [0, 0, 0], side: s('hueter'), rot: () => [0, 0, -0.18] },
     { size: [8, 6, 14], pivot: [-11, 32, 0], at: [0, 0, 0], side: s('hueter'), rot: () => [0, 0, 0.18] },
     head([0, 32, -4], [0, 4, -2], [9, 8, 9], 'hueter', 'hueter_gesicht'),
-    { size: [7, 20, 7], pivot: [13.5, 30, 0], at: [0, -9, 0], side: s('hueter'), rot: (p) => [0.1 + p.attack * 2 - Math.sin(p.walk) * 0.45 * p.swing, 0, 0.06] },
-    { size: [7, 20, 7], pivot: [-13.5, 30, 0], at: [0, -9, 0], side: s('hueter'), rot: (p) => [0.1 + p.attack * 2 + Math.sin(p.walk) * 0.45 * p.swing, 0, -0.06] },
+    { size: [7, 20, 7], pivot: [13.5, 30, 0], at: [0, -9, 0], side: s('hueter'), rot: (p) => [0.1 + p.attack * 2 + armSway(p, 1, 0.9), 0, 0.06] },
+    { size: [7, 20, 7], pivot: [-13.5, 30, 0], at: [0, -9, 0], side: s('hueter'), rot: (p) => [0.1 + p.attack * 2 + armSway(p, -1, 0.9), 0, -0.06] },
     leg(4.5, 0, 12, [7, 12, 8], 'hueter', 1),
     leg(-4.5, 0, 12, [7, 12, 8], 'hueter', -1),
   ],
@@ -212,8 +231,8 @@ const MODELS: Partial<Record<MobType, Limb[]>> = {
     ...['robe_bauer', 'robe_schmied', 'robe_gelehrter', 'robe_jaeger', 'robe_fischer', 'robe_tueftler', 'robe_karten'].flatMap((robe, i): Limb[] => [
       { size: [8, 12, 5], pivot: [0, 17, 0], at: [0, 0, 0], side: s(robe), show: (p) => p.variant % 7 === i },
       { size: [9, 9, 6], pivot: [0, 7, 0], at: [0, 0, 0], side: s(robe), show: (p) => p.variant % 7 === i },
-      { size: [3, 10, 4], pivot: [5.5, 22, 0], at: [0, -4, 0], side: s(robe), show: (p) => p.variant % 7 === i, rot: (p) => [0.5 - Math.sin(p.walk) * 0.4 * p.swing, 0, 0] },
-      { size: [3, 10, 4], pivot: [-5.5, 22, 0], at: [0, -4, 0], side: s(robe), show: (p) => p.variant % 7 === i, rot: (p) => [0.5 + Math.sin(p.walk) * 0.4 * p.swing, 0, 0] },
+      { size: [3, 10, 4], pivot: [5.5, 22, 0], at: [0, -4, 0], side: s(robe), show: (p) => p.variant % 7 === i, rot: (p) => [0.5 + armSway(p, 1, 0.6), 0, 0] },
+      { size: [3, 10, 4], pivot: [-5.5, 22, 0], at: [0, -4, 0], side: s(robe), show: (p) => p.variant % 7 === i, rot: (p) => [0.5 + armSway(p, -1, 0.6), 0, 0] },
     ]),
     head([0, 23, 0], [0, 4, 0], [8, 8, 8], 'haut', 'siedler_gesicht', { show: (p) => p.variant % 2 === 0 }),
     head([0, 23, 0], [0, 4, 0], [8, 8, 8], 'haut', 'siedler_gesicht2', { show: (p) => p.variant % 2 === 1 }),
@@ -288,8 +307,8 @@ const MODELS: Partial<Record<MobType, Limb[]>> = {
     head([0, 23, -2], [0, 2.5, -1.5], [7, 6, 7], 'lauscher', 'lauscher_gesicht'),
     ...[1, -1].flatMap((k): Limb[] => [
       head([0, 23, -2], [6.2 * k, 7, -0.5], [6, 9, 1.2], 'lauscher_ohr', undefined, { rot: (p) => [headRot(p)[0], headRot(p)[1] + k * (0.25 - p.attack * 0.35), k * (-0.28 + Math.sin(p.time * 2.4 + k) * 0.06 + p.attack * 0.2)] }),
-      { size: [3, 13, 3], pivot: [5.8 * k, 20, -1], at: [0, -6, 0], side: s('lauscher'), rot: (p) => [0.35 + p.attack * 1.1 + Math.sin(p.walk + (k > 0 ? 0 : Math.PI)) * 0.5 * p.swing, 0, k * 0.08] },
-      { size: [3.6, 3, 4], pivot: [5.8 * k, 20, -1], at: [0, -13, -0.6], side: s('lauscher_pfote'), rot: (p) => [0.35 + p.attack * 1.1 + Math.sin(p.walk + (k > 0 ? 0 : Math.PI)) * 0.5 * p.swing, 0, k * 0.08] },
+      { size: [3, 13, 3], pivot: [5.8 * k, 20, -1], at: [0, -6, 0], side: s('lauscher'), rot: (p) => [0.35 + p.attack * 1.1 + armSway(p, k, 0.8), 0, k * 0.08] },
+      { size: [3.6, 3, 4], pivot: [5.8 * k, 20, -1], at: [0, -13, -0.6], side: s('lauscher_pfote'), rot: (p) => [0.35 + p.attack * 1.1 + armSway(p, k, 0.8), 0, k * 0.08] },
     ]),
     leg(2.6, 1, 11, [3.4, 11, 4], 'lauscher', 1),
     leg(-2.6, 1, 11, [3.4, 11, 4], 'lauscher', -1),
@@ -340,8 +359,8 @@ MODELS[MobType.Moosfuchs] = [
   { size: [2.4, 2.4, 2.4], pivot: [0, 8.5, 6], at: [0, 0, 8.6], side: s('moos'), rot: foxTail, shift: (p) => [0, rest(p) * -4.6, rest(p) * -1.2] },
   leg(1.7, -3.4, 5, [1.8, 5, 1.8], 'fuchs_bein', 1),
   leg(-1.7, -3.4, 5, [1.8, 5, 1.8], 'fuchs_bein', -1),
-  { ...leg(1.7, 4.4, 5, [1.8, 5, 1.8], 'fuchs_bein', -1), rot: (p) => [rest(p) > 0.05 ? rest(p) * 1.35 : -Math.sin(p.walk) * 0.75 * p.swing, 0, 0], shift: (p) => [0, rest(p) * -3.6, 0] },
-  { ...leg(-1.7, 4.4, 5, [1.8, 5, 1.8], 'fuchs_bein', 1), rot: (p) => [rest(p) > 0.05 ? rest(p) * 1.35 : Math.sin(p.walk) * 0.75 * p.swing, 0, 0], shift: (p) => [0, rest(p) * -3.6, 0] },
+  { ...leg(1.7, 4.4, 5, [1.8, 5, 1.8], 'fuchs_bein', -1), rot: (p) => [rest(p) > 0.05 ? rest(p) * 1.35 : -Math.cos(p.stride) * 1.4 * p.gait, 0, 0], shift: (p) => [0, rest(p) * -3.6, 0] },
+  { ...leg(-1.7, 4.4, 5, [1.8, 5, 1.8], 'fuchs_bein', 1), rot: (p) => [rest(p) > 0.05 ? rest(p) * 1.35 : Math.cos(p.stride) * 1.4 * p.gait, 0, 0], shift: (p) => [0, rest(p) * -3.6, 0] },
 ];
 
 const LAUF_NECK: V3 = [0, 17, -6.5];
@@ -359,7 +378,7 @@ MODELS[MobType.Sandlaeufer] = [
   { size: [2, 2, 8], pivot: [0, 15, 6.5], at: [0, 0, 4], side: s('laeufer_leib'), rot: (p) => [0.45, Math.sin(p.time * 2.6) * 0.25, 0] },
   ...([[4.4, -4.6, 1], [-4.4, -4.6, -1], [4.4, 4.6, -1], [-4.4, 4.6, 1]] as const).flatMap(([x, z, ph]): Limb[] => [
     // Schenkel nach aussen, Schienbein senkrecht: hoch gestellte, sehnige Beine
-    { size: [2, 13.5, 2], pivot: [x, 13.6, z], at: [0, -6.8, 0], side: s('laeufer_bein'), rot: (p) => [Math.sin(p.walk * 1.2) * 0.7 * p.swing * ph, 0, x > 0 ? 0.13 : -0.13] },
+    { size: [2, 13.5, 2], pivot: [x, 13.6, z], at: [0, -6.8, 0], side: s('laeufer_bein'), rot: (p) => [Math.cos(p.stride) * 1.1 * p.gait * ph, 0, x > 0 ? 0.13 : -0.13] },
   ]),
 ];
 
@@ -421,28 +440,73 @@ MODELS[MobType.Fahlmotte] = [
 const armorShow = (slot: number) => (p: Pose): boolean => (p.armor?.[slot] ?? -1) >= 0;
 const armorTint = (slot: number) => (p: Pose): number => Math.max(0, p.armor?.[slot] ?? 0xffffff);
 const WANDERER_HEAD: V3 = [0, 23, 0];
-const armRot = (side: 1 | -1) => (p: Pose): V3 => p.guard === side ? [1.25, 0, -0.25 * side] : p.sitting ? [p.rowing === undefined ? 0.6 : 0.95 + Math.sin(p.rowing) * 0.4, 0, side * (p.rowing === undefined ? 0 : 0.2)] : [-Math.sin(p.walk) * 0.7 * p.swing * side + (side === -1 ? p.attack * 1.7 : 0), 0, 0.05 * side];
+/** Seite der Haupthand: Mit Blick nach −Z liegt rechts bei +X. */
+export const RIGHT = 1;
 
-/** Spielfigur «Wanderer» (rechte Hand auf der −X-Seite, Blick nach −Z). */
+/** Haltung eines Arms der Spielfigur: Drehung und Lage der Schulter (Pixel). */
+function armPose(p: Pose, side: 1 | -1): { rot: V3; at: V3 } {
+  const main = side === RIGHT;
+  const crouch = p.crouch ?? 0;
+  const hit = figureSwing(p.strike ?? 1, p.headPitch);
+  const twist = -RIGHT * hit.twist;
+  const at: V3 = [5.6 * side * Math.cos(twist), 22 - 3.2 * crouch, -5.6 * side * Math.sin(twist)];
+  if (p.guard === side) return { rot: [1.25 - 0.3 * crouch, 0, -0.25 * side], at };
+  if (p.bow) return { rot: [Math.PI / 2 + p.headPitch, p.headYaw + (main ? 0.1 : -0.5) * RIGHT, 0], at };
+  let x: number;
+  let z = side * (0.05 + Math.cos(p.time * 1.8) * 0.05);
+  if (p.sitting) {
+    x = p.rowing === undefined ? 0.6 : 0.95 + Math.sin(p.rowing) * 0.4;
+    if (p.rowing !== undefined) z += side * 0.15;
+  } else {
+    x = -Math.cos(p.stride) * p.gait * side;
+    // Wer etwas trägt, hält den Arm leicht vor und pendelt weniger
+    if (p.holds?.[main ? 0 : 1]) x = x * 0.5 + 0.314;
+  }
+  x += Math.sin(p.time * 1.34) * 0.05 * side - 0.4 * crouch;
+  if (main) return { rot: [x + hit.raise, twist * 3, z - side * hit.inward], at };
+  return { rot: [x - hit.twist, twist, z], at };
+}
+
+const armEuler = new THREE.Euler();
+/** Matrix des Arms relativ zu den Füssen (für Gegenstände in der Hand). */
+export function armMatrix(p: Pose, side: 1 | -1, out: THREE.Matrix4): THREE.Matrix4 {
+  const { rot, at } = armPose(p, side);
+  return out.makeRotationFromEuler(armEuler.set(rot[0], rot[1], rot[2], 'YXZ')).setPosition(at[0] / 16, at[1] / 16, at[2] / 16);
+}
+
+/** Teil am Arm: sitzt `down` Pixel unter der Schulter. */
+const onArm = (side: 1 | -1, size: V3, down: number, skin: string, extra: Partial<Limb> = {}): Limb => ({ size, pivot: [0, 0, 0], at: [0, -down, 0], side: s(skin), rot: (p) => armPose(p, side).rot, shift: (p) => armPose(p, side).at, ...extra });
+/** Teil am Rumpf: Drehpunkt ist der Hals, geduckt neigt er sich nach vorn. */
+const onBody = (size: V3, down: number, skin: string, extra: Partial<Limb> = {}): Limb => ({
+  size,
+  pivot: [0, 23, 0],
+  at: [0, -down, 0],
+  side: s(skin),
+  rot: (p) => [-0.5 * (p.crouch ?? 0), -RIGHT * figureSwing(p.strike ?? 1, 0).twist, 0],
+  shift: (p) => [0, -3.2 * (p.crouch ?? 0), 0],
+  ...extra,
+});
+const onHead = (at: V3, size: V3, skin: string, front?: string, extra: Partial<Limb> = {}): Limb => head(WANDERER_HEAD, at, size, skin, front, { shift: (p) => [0, -4.2 * (p.crouch ?? 0), 0], ...extra });
+const onLeg = (side: 1 | -1, size: V3, skin: string, extra: Partial<Limb> = {}): Limb => ({ ...leg(2.1 * side, 0, 11, size, skin, side), shift: (p) => [0, 0, 4 * (p.crouch ?? 0)], ...extra });
+const cloth = (p: Pose): number => p.color ?? 0xffffff;
+const BOTH = [1, -1] as const;
+
+/** Spielfigur «Wanderer» (Blick nach −Z, Haupthand auf der +X-Seite). */
 export const WANDERER: Limb[] = [
-  head(WANDERER_HEAD, [0, 4, 0], [8, 8, 8], 'haar', 'wanderer_gesicht'),
-  head(WANDERER_HEAD, [0, 4.5, 0], [8, 8, 8], 'metall', undefined, { show: armorShow(0), tint: armorTint(0), grow: () => 1.4, at: [0, 5.6, 0.6], size: [8, 6, 8] }),
-  { size: [8, 12, 5], pivot: [0, 17, 0], at: [0, 0, 0], side: s('stoff'), tint: (p) => p.color ?? 0xffffff },
+  onHead([0, 4, 0], [8, 8, 8], 'haar', 'wanderer_gesicht'),
+  onHead([0, 5.6, 0.6], [8, 6, 8], 'metall', undefined, { show: armorShow(0), tint: armorTint(0), grow: () => 1.4 }),
+  onBody([8, 12, 5], 6, 'stoff', { tint: cloth }),
   // Schal
-  { size: [9, 2, 7], pivot: [0, 22.5, 0], at: [0, 0, 0], side: s('stoff'), tint: () => 0xe8dcc0 },
-  { size: [8, 12, 5], pivot: [0, 17, 0], at: [0, 0, 0], side: s('metall'), show: armorShow(1), tint: armorTint(1), grow: () => 1.2 },
-  { size: [3, 11, 4], pivot: [5.6, 22, 0], at: [0, -4.5, 0], side: s('stoff'), tint: (p) => p.color ?? 0xffffff, rot: armRot(1) },
-  { size: [3, 11, 4], pivot: [-5.6, 22, 0], at: [0, -4.5, 0], side: s('stoff'), tint: (p) => p.color ?? 0xffffff, rot: armRot(-1) },
-  { size: [3.2, 3, 4.2], pivot: [5.6, 22, 0], at: [0, -9.6, 0], side: s('haut'), rot: armRot(1) },
-  { size: [3.2, 3, 4.2], pivot: [-5.6, 22, 0], at: [0, -9.6, 0], side: s('haut'), rot: armRot(-1) },
-  leg(2.1, 0, 11, [4, 11, 4], 'hose', 1),
-  leg(-2.1, 0, 11, [4, 11, 4], 'hose', -1),
-  { ...leg(2.1, 0, 11, [4, 7, 4], 'metall', 1), show: armorShow(2), tint: armorTint(2), grow: () => 0.9 },
-  { ...leg(-2.1, 0, 11, [4, 7, 4], 'metall', -1), show: armorShow(2), tint: armorTint(2), grow: () => 0.9 },
-  { ...leg(2.1, 0, 11, [4, 4, 4.6], 'stiefel', 1), at: [0, -9.4, -0.2], grow: () => 0.4 },
-  { ...leg(-2.1, 0, 11, [4, 4, 4.6], 'stiefel', -1), at: [0, -9.4, -0.2], grow: () => 0.4 },
-  { ...leg(2.1, 0, 11, [4, 4, 4.6], 'metall', 1), at: [0, -9.4, -0.2], show: armorShow(3), tint: armorTint(3), grow: () => 1.3 },
-  { ...leg(-2.1, 0, 11, [4, 4, 4.6], 'metall', -1), at: [0, -9.4, -0.2], show: armorShow(3), tint: armorTint(3), grow: () => 1.3 },
+  onBody([9, 2, 7], 0.5, 'stoff', { tint: () => 0xe8dcc0 }),
+  onBody([8, 12, 5], 6, 'metall', { show: armorShow(1), tint: armorTint(1), grow: () => 1.2 }),
+  ...BOTH.flatMap((side) => [
+    onArm(side, [3, 11, 4], 4.5, 'stoff', { tint: cloth }),
+    onArm(side, [3.2, 3, 4.2], 9.6, 'haut'),
+    onLeg(side, [4, 11, 4], 'hose'),
+    onLeg(side, [4, 7, 4], 'metall', { show: armorShow(2), tint: armorTint(2), grow: () => 0.9 }),
+    onLeg(side, [4, 4, 4.6], 'stiefel', { at: [0, -9.4, -0.2], grow: () => 0.4 }),
+    onLeg(side, [4, 4, 4.6], 'metall', { at: [0, -9.4, -0.2], show: armorShow(3), tint: armorTint(3), grow: () => 1.3 }),
+  ]),
 ];
 
 export function modelFor(type: MobType): Limb[] {
