@@ -2,10 +2,10 @@
   "title": "Blockcraft",
   "description": "Build, dig and survive in an endless block world, right in your browser.",
   "description_de": "Baue, grabe und überlebe in einer unendlichen Blockwelt, direkt im Browser.",
-  "controls": "WASD move, Space jump, Shift sneak, R sprint, left click mine or attack, right click place or use (hold: eat, bow, shield), E inventory, F swap hands, 1-9 hotbar, M map, B blueprints, G goals, V camera, T chat, Esc pause",
+  "controls": "WASD move, Space jump, Shift sneak, Ctrl or R sprint, left click mine or attack, right click place or use (hold: eat, bow, shield), E inventory, F swap hands, 1-9 hotbar, M map, B blueprints, G goals, V camera, T chat, Esc pause",
   "category": "adventure",
   "engine": "Three.js",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "update_title": "Beneath the Surface",
   "notes": [
     "Three cave landscapes: moss grottoes, crystal caverns and dripstone halls",
