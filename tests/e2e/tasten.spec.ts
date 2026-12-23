@@ -24,6 +24,24 @@ async function start(page: Page, keys?: { name: string; value: unknown }): Promi
   return errors;
 }
 
+/** Uhr des Spiels verlangsamen: Rechner mit 3 Bildern pro Sekunde überspringen sonst kurze Bewegungen. */
+const slowable = (page: Page) =>
+  page.addInitScript(() => {
+    const real = performance.now.bind(performance);
+    let from = real();
+    let at = from;
+    let factor = 1;
+    const now = (): number => at + (real() - from) * factor;
+    performance.now = now;
+    (window as any).tempo = (f: number) => {
+      at = now();
+      from = real();
+      factor = f;
+    };
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => raf(() => cb(now()));
+  });
+
 const sprinting = (page: Page): Promise<boolean> => page.evaluate(() => (window as any).__bc.player().sprinting);
 const waitSprint = (page: Page, on: boolean) => page.waitForFunction((v) => (window as any).__bc.player().sprinting === v, on);
 /** Zurück an den Anfang der Bahn. */
@@ -98,6 +116,7 @@ test('Alte Belegung bekommt Strg, eine eigene bleibt', async ({ page, browser })
 });
 
 test('Kamera wippt beim Laufen, kippt bei Treffern und zielt trotzdem ruhig; Truhe klappt auf', async ({ page }) => {
+  await slowable(page);
   const errors = await start(page);
   await page.keyboard.down('KeyW');
   const range = await page.evaluate(async () => {
@@ -125,16 +144,19 @@ test('Kamera wippt beim Laufen, kippt bei Treffern und zielt trotzdem ruhig; Tru
     const s = b.sim();
     const p = s.getPlayer(1);
     const rest = Math.abs(b.renderer().camera.rotation.z);
+    (window as any).tempo(0.1);
     s.hurtPlayer(p, 1, 'mob', { x: p.x + 3, y: p.y, z: p.z, strength: 0 });
     let most = 0;
-    for (let i = 0; i < 40; i++) {
+    const t0 = performance.now();
+    while (performance.now() - t0 < 500) {
       await b.frames(1);
       most = Math.max(most, Math.abs(b.renderer().camera.rotation.z));
     }
+    (window as any).tempo(1);
     return { rest, most };
   });
   expect(tilt.rest).toBeLessThan(0.02);
-  expect(tilt.most).toBeGreaterThan(0.05);
+  expect(tilt.most).toBeGreaterThan(0.15);
 
   // Truhe vor der Nase öffnen und schliessen
   const at = await page.evaluate(() => {
