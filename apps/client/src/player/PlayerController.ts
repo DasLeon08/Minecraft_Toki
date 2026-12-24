@@ -43,6 +43,11 @@ import {
   type PlayerSnapshot,
   type RayHit,
   type World,
+  ROPE,
+  ZipBody,
+  onward,
+  ropeEnd,
+  type Point,
 } from '@blockcraft/shared';
 import type { Input } from '../input/Input';
 import type { MobRenderer } from '../render/MobRenderer';
@@ -184,6 +189,13 @@ export class PlayerController {
     if (this.autoJump && !move.jump && this.stepAhead(move)) move.jump = true;
     this.body.canFly = this.creative;
     if (!this.creative) this.body.flying = false;
+    if (this.zip) {
+      if (dead || this.sleeping || this.ride) this.zip = null;
+      else {
+        this.tickZip(move);
+        return;
+      }
+    }
     if (this.ride) {
       this.tickRide(move);
       return;
@@ -242,6 +254,58 @@ export class PlayerController {
     const s = hopper ? { x, y: y + HOPPER_SEAT, z } : cart ? { x, y: y + 0.12, z } : boatSeat(x, y, z, yaw, seat, seat === 1);
     this.body.setPosition(s.x, s.y, s.z);
     this.body.sneaking = this.body.sprinting = this.body.flying = false;
+  }
+
+  /** Fahrt an der Seilrutsche: Rollen (Blockposition), Lage auf dem Seil; `armed` = Tasten seit dem Start losgelassen. */
+  zip: { at: Point; to: Point; body: ZipBody; armed: boolean } | null = null;
+
+  startZip(at: Point, to: Point, from: Point, end: Point, speed?: number): void {
+    this.zip = { at, to, body: new ZipBody(from, end, speed), armed: false };
+    const b = this.body;
+    b.flying = b.sprinting = b.sneaking = false;
+    b.vx = b.vy = b.vz = 0;
+  }
+
+  /** Tempo am Seil in Blöcken pro Tick (für Klang und Blickfeld). */
+  get zipSpeed(): number {
+    return this.zip ? Math.abs(this.zip.body.v) : 0;
+  }
+
+  private tickZip(move: MoveInput): void {
+    const z = this.zip!;
+    const b = this.body;
+    const [dx, dz] = z.body.dir();
+    // Ziehen zählt in Blickrichtung: Wer zurückschaut, zieht sich zurück
+    const facing = dx * -Math.sin(this.yaw) + dz * -Math.cos(this.yaw) >= 0 ? 1 : -1;
+    const hit = z.body.tick(this.world, move.forward * facing);
+    [b.prevX, b.prevY, b.prevZ] = [b.x, b.y, b.z];
+    const feet = z.body.feet(this.world);
+    if (feet) [b.x, b.y, b.z] = feet;
+    b.fallDistance = 0;
+    b.onGround = b.inWater = b.eyesInWater = b.inLava = b.onLadder = b.sneaking = b.sprinting = false;
+    const v = z.body.v;
+    const off = (k: number, vy: number): void => {
+      this.zip = null;
+      [b.vx, b.vy, b.vz] = [dx * v * k, vy, dz * v * k];
+    };
+    if (!move.jump && !move.sneak) z.armed = true;
+    if (!feet) off(0, 0);
+    else if (z.armed && move.jump) off(1, 0.36);
+    else if (z.armed && move.sneak) off(0.7, 0);
+    else if (hit === 'wand') off(-0.25, 0.1);
+    else if (hit === 'start') off(0, 0.1);
+    else if (hit === 'ziel') {
+      const next = onward(this.world, z.to, z.at);
+      const [here, there] = [this.world.getBlock(z.to[0], z.to[1], z.to[2]), next ? this.world.getBlockOrUnloaded(...next) : -1];
+      // Mit Schwung geht es an der nächsten Rolle gleich weiter
+      if (next && there >= 0 && v > 0.1) this.zip = { at: z.to, to: next, body: new ZipBody(ropeEnd(here, z.to[0], z.to[1], z.to[2]), ropeEnd(there, ...next), v), armed: z.armed };
+      else off(Math.min(0.55, 0.4 / Math.max(0.1, v)), 0.16);
+    }
+    this.prevBobPhase = this.bobPhase;
+    this.prevMoving = this.moving;
+    this.moving *= 0.6;
+    this.lastEvents = { landedFrom: 0, jumped: false };
+    this.send({ t: 'playerState', x: b.x, y: b.y, z: b.z, yaw: this.yaw, pitch: this.pitch, inWater: false, eyesInWater: false, sprinting: false, jumped: false, landedFrom: 0, onGround: false, zip: true });
   }
 
   /** Im Kahn: am Ruder selbst fahren, hinten mitfahren. Die Lore lenkt immer die Simulation. */
@@ -378,13 +442,13 @@ export class PlayerController {
       const k = this.ride.boat;
       if (this.ride.seat === 0 && !this.ride.cart) this.mobs.pinned = { id: this.ride.id, x: k.prevX + (k.x - k.prevX) * alpha, y: k.prevY + (k.y - k.prevY) * alpha, z: k.prevZ + (k.z - k.prevZ) * alpha, yaw: k.prevYaw + (k.yaw - k.prevYaw) * alpha, duck: this.leapCharge };
     }
-    this.eye += ((this.sleeping ? 0.35 : this.ride ? 1.12 - this.leapCharge * 0.22 : b.eyeHeight) - this.eye) * approach(0.5, dt);
+    this.eye += ((this.sleeping ? 0.35 : this.ride ? 1.12 - this.leapCharge * 0.22 : this.zip ? 1.28 : b.eyeHeight) - this.eye) * approach(0.5, dt);
     this.stepOffset *= Math.max(0, 1 - dt * 14);
     camera.position.set(x, y + this.eye - this.stepOffset, z);
     this.eyeAt.copy(camera.position);
     camera.rotation.set(this.sleeping ? 0.5 : this.pitch, this.yaw, this.sleeping ? 0.35 : 0);
     const pull = this.drawProgress;
-    const wantFov = (b.sprinting ? 1.15 : 1) * (b.flying ? 1.1 : 1) * (this.state?.slow ? 0.94 : 1) * (1 - 0.15 * pull * pull) * (b.eyesInWater ? 0.86 : 1) * (this.zooming ? 0.17 : 1);
+    const wantFov = (b.sprinting ? 1.15 : 1) * (b.flying ? 1.1 : 1) * (this.state?.slow ? 0.94 : 1) * (1 - 0.15 * pull * pull) * (b.eyesInWater ? 0.86 : 1) * (this.zooming ? 0.17 : 1) * (1 + this.zipSpeed * 0.16);
     this.fovScale += (wantFov - this.fovScale) * approach(0.5, dt);
 
     // Gezielt wird vom ruhigen Auge aus, erst danach wippt und kippt das Bild
@@ -663,6 +727,14 @@ export class PlayerController {
       }
       return true;
     }
+    // Kletterseil ins Leere: den Haken werfen
+    if (held.id === ROPE[0] && !t && !this.entity) {
+      if (click) {
+        this.send({ t: 'throwItem' });
+        this.onSwing?.();
+      }
+      return true;
+    }
     if (!t || this.entity) return false;
     const tool = def.tool?.type;
     if (tool === 'hacke' || (tool === 'schaufel' && t.id === GRASS) || held.id === COMPOST) {
@@ -730,13 +802,19 @@ export class PlayerController {
     }
   }
 
+  /** Hinweis, warum sich etwas hier nicht anbringen lässt. */
+  onHint: ((text: string) => void) | null = null;
+
   private placeBlock(t: RayHit, off = false): boolean {
     const held = off ? (this.state?.offhand ?? null) : this.held();
     const id = held ? getItem(held.id)?.block : undefined;
     if (id === undefined) return false;
     const hit = hitOf(t);
     const cells = resolvePlacement((x, y, z) => this.world.getBlockOrUnloaded(x, y, z), id, hit, this.yaw, this.pitch);
-    if (typeof cells === 'string') return false;
+    if (typeof cells === 'string') {
+      if (id === ROPE[0] && this.input.clicked.has(2)) this.onHint?.(cells);
+      return false;
+    }
     const me = this.body.box();
     for (const c of cells)
       for (const b of collisionBoxes(c.id, () => 0, c.x, c.y, c.z))

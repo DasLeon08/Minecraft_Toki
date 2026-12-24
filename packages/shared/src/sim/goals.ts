@@ -45,6 +45,8 @@ export const GOALS: readonly GoalDef[] = [
   { id: 'fuchs', name: 'Freund auf vier Pfoten', info: 'Zähme einen Moosfuchs mit Waldbeeren.', icon: 'waldbeeren', needs: 'holz', toki: false },
   { id: 'sternenbrocken', name: 'Vom Himmel gefallen', info: 'Baue einen Sternenbrocken ab, solange er noch glüht.', icon: 'sternenbrocken', needs: 'eisen', toki: false },
   { id: 'irrlicht', name: 'Dem Licht nach', info: 'Folge an einem Nebelmorgen einem Irrlicht bis zu seinem Versteck.', icon: 'fundstelle', needs: 'holz', toki: false },
+  { id: 'seil', name: 'Der Haken sitzt', info: 'Wirf ein Kletterseil an eine Wand oder Kante.', icon: 'kletterseil', needs: 'eisen', toki: false },
+  { id: 'seilrutsche', name: 'Freie Sicht', info: 'Rutsche 40 Blöcke am Stück an einem Seil.', icon: 'seilrolle', needs: 'seil', toki: false },
   { id: 'fischkenner', name: 'Fischkenner', info: 'Fange sechs verschiedene Fischarten.', icon: 'schlammwels', needs: 'angeln', toki: false },
   { id: 'bartkoenig', name: 'Der Alte vom Fluss', info: 'Fange den Bartkönig. Er beisst nur bei Sonnenaufgang.', icon: 'bartkoenig', needs: 'fischkenner', toki: false },
   { id: 'kochen', name: 'Mahlzeit!', info: 'Koche an einer Kochstelle ein eigenes Gericht.', icon: 'kochstelle', needs: 'schmelze', toki: false },

@@ -5,6 +5,7 @@ import type { Mob } from '../mobs/Mob';
 import { AABB } from '../physics/aabb';
 import { moveBox } from '../physics/move';
 import { BLAST_BARREL, defs, DIR_X, DIR_Y, DIR_Z, FLUID_KIND, isLava } from '../registry/blocks';
+import { ROPE } from '../registry/blocksNacht';
 import { ARROW, EGG, THORN } from '../registry/items';
 import { rayBox, raycast } from '../world/raycast';
 import { tickBobber } from './fishing';
@@ -103,6 +104,36 @@ export class ObjectManager {
     o.owner = p.id;
   }
 
+  /** Wirft den Haken eines Kletterseils. */
+  throwHook(p: PlayerState): void {
+    const cp = Math.cos(p.pitch);
+    const o = this.add(ObjKind.Hook, p.x, p.y + 1.5, p.z);
+    o.vx = -Math.sin(p.yaw) * cp * 1.35;
+    o.vy = Math.sin(p.pitch) * 1.35 + 0.12;
+    o.vz = -Math.cos(p.yaw) * cp * 1.35;
+    o.owner = p.id;
+  }
+
+  private tickHook(o: ObjectEntity): void {
+    const { sim } = this;
+    const len = Math.hypot(o.vx, o.vy, o.vz);
+    const hit = raycast(sim.world, o.x, o.y, o.z, o.vx, o.vy, o.vz, len);
+    const p = sim.players.get(o.owner);
+    if ((hit && defs[hit.id].solid) || !p || o.age > 100) {
+      o.dead = true;
+      if (hit && p && sim.ropes.catch(o.owner, hit, o.vx, o.vz)) return;
+      if (p) sim.notice(p, 'Der Haken findet keinen Halt. Ziele auf eine Wand oder über eine Kante.');
+      if (p?.mode !== 'creative') sim.spawnItem({ id: ROPE[0], count: 1 }, o.x, o.y + 0.1, o.z);
+      return;
+    }
+    o.x += o.vx;
+    o.y += o.vy;
+    o.z += o.vz;
+    o.vx *= 0.99;
+    o.vy = o.vy * 0.99 - 0.04;
+    o.vz *= 0.99;
+  }
+
   /** Wirft den Schwimmer einer Angel aus. */
   cast(p: PlayerState): ObjectEntity {
     const cp = Math.cos(p.pitch);
@@ -133,6 +164,9 @@ export class ObjectManager {
           break;
         case ObjKind.Cloud:
           this.tickCloud(o);
+          break;
+        case ObjKind.Hook:
+          this.tickHook(o);
           break;
         case ObjKind.Bobber:
           tickBobber(sim, o);

@@ -10,6 +10,8 @@ import { TICKS_PER_SECOND, WORLD_HEIGHT } from '../constants';
 import type { ItemEntity, ItemEntitySnapshot } from '../entity/ItemEntity';
 import type { Biome } from '../gen/biomes';
 import type { WorldGenerator } from '../gen/generator';
+import { ROPE } from '../registry/blocksNacht';
+import { Ropes } from './ropes';
 import { SkyEvents } from './skyEvents';
 import { roomAt, standHeight } from '../world/stand';
 import { inRim } from '../gen/rim';
@@ -184,6 +186,7 @@ export class Sim {
   /** Naturkundebuch. */
   readonly codex = new Codex(this);
   readonly sky = new SkyEvents(this);
+  readonly ropes = new Ropes(this);
   /** Geräusche der letzten Sekunden (Lauscher, Horchsteine). */
   readonly noises: Noise[] = [];
   readonly itemManager: ItemManager;
@@ -543,6 +546,13 @@ export class Sim {
           this.sound('order', p.x, p.y + 1.4, p.z, undefined, 1.5);
           break;
         }
+        if (p.heldId() === ROPE[0] && this.tickCount - p.lastThrow >= 8) {
+          p.lastThrow = this.tickCount;
+          this.objects.throwHook(p);
+          p.consumeHeld();
+          this.sound('bow', p.x, p.y + 1.4, p.z);
+          break;
+        }
         if (getItem(p.heldId() ?? 0)?.throwable && this.tickCount - p.lastThrow >= 4) {
           p.lastThrow = this.tickCount;
           this.objects.throwEgg(p);
@@ -598,7 +608,10 @@ export class Sim {
     p.sprinting = !!m.sprinting;
     p.inLava = !!m.inLava;
     p.onLadder = !!m.onLadder;
+    p.zip = !!m.zip;
     if (p.dead) return;
+    p.zipped = p.zip ? p.zipped + Math.min(2, dist) : 0;
+    if (p.zipped > 40) this.goal(p, 'seilrutsche');
     if (p.vehicle) {
       p.drive = Number.isFinite(m.drive) ? Math.max(-1, Math.min(1, m.drive!)) : 0;
       if (m.ride) this.vehicles.steer(p, m.ride);
@@ -1036,6 +1049,11 @@ export class Sim {
       // Block-Entities pflegen (Schmelze an/aus behält ihren Inhalt)
       const key = columnIndex(x & 15, y, z & 15);
       const type = blockEntityTypeFor(id);
+      const gone = col.blockEntities.get(key);
+      if (gone?.type === 'seilrolle' && type !== 'seilrolle') {
+        col.blockEntities.delete(key);
+        this.ropes.removed(x, y, z, gone.links);
+      }
       if (!type) col.blockEntities.delete(key);
       else if (blockEntityTypeFor(old) !== type) this.ensureBlockEntity(x, y, z, id);
       const k = posKey(x, y, z);
@@ -1061,6 +1079,11 @@ export class Sim {
   swapState(x: number, y: number, z: number, id: number): void {
     if (!applyBlockChange(this.world, this.light, x, y, z, id)) return;
     this.emit({ t: 'blockChanged', x, y, z, id });
+  }
+
+  /** Fällt gerade nichts herunter (Abbauen im Kreativmodus)? */
+  get dropless(): boolean {
+    return this.noDrops;
   }
 
   /** Führt `fn` aus, ohne dass mitgerissene Blöcke Items fallen lassen (Kreativ). */
@@ -1370,6 +1393,7 @@ export class Sim {
     this.orders.tick();
     this.codex.tick();
     this.sky.tick();
+    this.ropes.tick();
     while (this.noises.length && this.tickCount - this.noises[0].tick > 40) this.noises.shift();
     this.tickStructures();
     this.tickSleep();

@@ -459,35 +459,36 @@ export class Sound {
   }
 
   private rainSrc: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
-  private windSrc: { src: AudioBufferSourceNode; gain: GainNode; f: BiquadFilterNode } | null = null;
+  private readonly loops = new Map<string, { src: AudioBufferSourceNode; gain: GainNode; f: BiquadFilterNode }>();
   private nextCave = 25;
 
   /** Regenrauschen als Dauerklang, Lautstärke folgt der Regenstärke. */
-  /** Heulender Wind: gefiltertes Rauschen, dessen Tonhöhe langsam wandert. */
-  private windLevel(v: number): void {
+  /** Dauerrauschen (Wind, Seilrutsche): Lautstärke und Tonhöhe folgen dem Spiel, bei 0 verstummt es. */
+  private loop(name: 'wind' | 'zip', v: number, freq: number, q: number): void {
     const ctx = this.ctx;
     if (!ctx || !this.fx || !this.noise) return;
-    if (v < 0.02) {
-      this.windSrc?.src.stop();
-      this.windSrc = null;
+    let l = this.loops.get(name);
+    if (v < 0.005) {
+      l?.src.stop();
+      this.loops.delete(name);
       return;
     }
-    if (!this.windSrc) {
+    if (!l) {
       const src = ctx.createBufferSource();
       src.buffer = this.noise;
       src.loop = true;
       const f = ctx.createBiquadFilter();
       f.type = 'bandpass';
-      f.Q.value = 2.4;
+      f.Q.value = q;
       const gain = ctx.createGain();
       gain.gain.value = 0;
       src.connect(f).connect(gain).connect(this.fx);
       src.start();
-      this.windSrc = { src, gain, f };
+      l = { src, gain, f };
+      this.loops.set(name, l);
     }
-    const t = this.elapsed;
-    this.windSrc.f.frequency.setTargetAtTime(420 + Math.sin(t * 0.7) * 160 + Math.sin(t * 1.9) * 90, ctx.currentTime, 0.2);
-    this.windSrc.gain.gain.setTargetAtTime(v * (0.24 + Math.sin(t * 0.9) * 0.08), ctx.currentTime, 0.4);
+    l.f.frequency.setTargetAtTime(freq, ctx.currentTime, 0.15);
+    l.gain.gain.setTargetAtTime(v, ctx.currentTime, 0.2);
   }
 
   /** Ein Brocken rauscht heran: tiefer werdendes Zischen bis zum Einschlag. */
@@ -524,9 +525,12 @@ export class Sound {
   }
 
   /** Generative Ambient-Musik (pentatonische Motive über weichen Flächen), Regen und Höhlenklänge. */
-  update(dt: number, daylight: number, rain = 0, cave = 0, wind = 0): void {
+  update(dt: number, daylight: number, rain = 0, cave = 0, wind = 0, zip = 0): void {
     if (!this.ctx || !this.music) return;
-    this.windLevel(wind);
+    const t = this.elapsed;
+    this.loop('wind', wind * (0.24 + Math.sin(t * 0.9) * 0.08), 420 + Math.sin(t * 0.7) * 160 + Math.sin(t * 1.9) * 90, 2.4);
+    // Surrende Laufrolle: je schneller, desto heller
+    this.loop('zip', Math.min(0.3, zip * 0.34), 700 + zip * 2300, 5);
     this.rainLevel(rain * (cave ? 0 : 1));
     this.elapsed += dt;
     if (cave) {
@@ -577,7 +581,8 @@ export class Sound {
 
   dispose(): void {
     this.unsub?.();
-    this.rainSrc = this.windSrc = null;
+    this.rainSrc = null;
+    this.loops.clear();
     void this.ctx?.close();
     this.ctx = null;
   }

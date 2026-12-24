@@ -98,6 +98,10 @@ export function rotateBlock(id: number, times: number): number {
     case 'linse':
     case 'furnace':
       return four(4);
+    case 'seil':
+      return s < 4 ? four(0) : id;
+    case 'seilrolle':
+      return group(6, 1);
     case 'chest':
     case 'ladder':
     case 'torch':

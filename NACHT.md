@@ -5,7 +5,6 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 
 ## Ideenliste (nach Nutzen sortiert)
 
-7. **Kletterseil und Seilrutsche** – neue Fortbewegung über Schluchten und in Höhlen
 8. **Nachtansturm aufs Dorf** – mit Glocke, Fackeln und Siedlern verteidigen
 9. **Wanderkrämer** – reisender Händler mit Lasttier und wechselnder Ware
 10. **Generator 6** – Geysirfeld, Aschenland, Herbstwald (nur neue Welten)
@@ -53,6 +52,12 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
    Dazu Regenbogen nach dem Regen, Polarlicht im Schnee und ein Buchkapitel «Himmel».
    *Testen:* Die zweite Nacht jeder neuen Welt ist immer eine Sternschnuppennacht. Gebautes wird nie getroffen.
 
+7. **Kletterseil und Seilrutsche** – ein Seil, drei Arten: *aufhängen* (an die Wand klicken, es rollt sich bis zum
+   Boden ab), *werfen* (in die Luft klicken, der Haken greift an Wand oder Kante) und *spannen* (mit Seil in der Hand
+   zwei Seilrollen anklicken). Mit leerer Hand auf die obere Rolle klicken und losrutschen, mit der Leertaste
+   loslassen. Rezepte: Seil aus 4 Faden und 1 Eisenbarren, Seilrolle aus 3 Eisenbarren, 1 Stamm, 1 Brett.
+   *Testen:* von einem Berg zum nächsten spannen. Mehrere Rollen hintereinander fährt man in einem Zug durch.
+
 ## Fragen an Leon
 
 Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
@@ -67,4 +72,5 @@ Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
 
 ## Probleme
 
-Keine.
+- Der Zeit-Test «Spalte generieren unter 40 ms» liegt auf dieser Maschine heute genau an der Grenze (40,05 ms). Die
+  Live-Version misst dasselbe, die neuen Funktionen bremsen also nicht. Am Test habe ich nichts geändert.

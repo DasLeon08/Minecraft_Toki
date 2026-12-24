@@ -86,6 +86,8 @@ export type ClientMessage =
       sneaking?: boolean;
       inLava?: boolean;
       onLadder?: boolean;
+      /** Fährt gerade an einer Seilrutsche. */
+      zip?: boolean;
       /** Lage des selbst gesteuerten Kahns: x, y, z, Drehung. */
       ride?: [number, number, number, number];
       /** In der Lore: vorwärts (1) oder rückwärts (−1) anschieben, bezogen auf die Blickrichtung. */
@@ -199,6 +201,12 @@ export type ServerEvent =
   | { t: 'lid'; x: number; y: number; z: number; open: boolean }
   /** Inhalt und Zustand einer Kochstelle. */
   | { t: 'pot'; x: number; y: number; z: number; items: number[]; cook: number; burn: number; ready: boolean; served: number }
+  /** Verbindungen einer Seilrolle. */
+  | { t: 'links'; x: number; y: number; z: number; links: [number, number, number][] }
+  /** Angefangenes Seil in der eigenen Hand (null = losgelassen). */
+  | { t: 'ropeFrom'; at: [number, number, number] | null }
+  /** Losfahren: von Rolle `at` zu Rolle `to`; `from` und `end` sind die Enden des Seils. */
+  | { t: 'zip'; at: [number, number, number]; to: [number, number, number]; from: [number, number, number]; end: [number, number, number] }
   /** Text einer Schrifttafel hat sich geändert. */
   | { t: 'text'; x: number; y: number; z: number; lines: string[] }
   /** Eigene Tafel gesetzt oder angeklickt: Eingabefenster öffnen. */

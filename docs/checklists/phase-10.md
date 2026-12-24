@@ -8,6 +8,7 @@
 - [x] Kochstelle: alle 13 Gerichte erreichbar, Portionen, Wirkung, Feuer, Abbauen, Speichern, Stapeln nur gleicher Gerichte
 - [x] Fischarten: jede Art fangbar, Ort/Zeit/Wetter, Rekord, Buch, Braten und Kochen, Handel, Speichern
 - [x] Himmelsereignisse: Fahrplan fest je Welt, Einschläge verschonen Gebautes, Irrlicht wartet und führt, Verwehungen verschwinden, beide Spieler sehen dasselbe
+- [x] Kletterseil: abrollen, verlängern, kappen, klettern, Wurfhaken an Wand und Kante; Seilrutsche: verbinden, Gefälle, Hindernisse, Weiterfahrt, abspringen, Mehrspieler
 
 ## Manuell
 

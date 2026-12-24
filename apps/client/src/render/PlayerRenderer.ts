@@ -135,7 +135,11 @@ export class PlayerRenderer {
     this.figures.delete(id);
   }
 
+  /** Mitspieler, die in diesem Bild an einem Seil hängen (bekommen eine Laufrolle). */
+  readonly hanging: { x: number; y: number; z: number; yaw: number }[] = [];
+
   update(dt: number, seconds: number, world: World, env: LightEnv): void {
+    this.hanging.length = 0;
     const t = performance.now() - INTERP_DELAY;
     for (const f of this.figures.values()) {
       const s = f.samples;
@@ -186,7 +190,7 @@ export class PlayerRenderer {
     }
     const [dx, dz] = [x - f.pos.x, z - f.pos.z];
     f.pos.set(x, y, z);
-    stepGait(f, boat ? 0 : Math.hypot(dx, dz) / Math.max(1e-3, dt), dt);
+    stepGait(f, boat || p.zip ? 0 : Math.hypot(dx, dz) / Math.max(1e-3, dt), dt);
     f.strike = Math.min(1, f.strike + dt / SWING_SECONDS);
     f.crouch += ((p.sneak && !boat ? 1 : 0) - f.crouch) * approach(0.5, dt);
     f.yaw = boat ? boat.yaw : p.sleeping ? look : turnBody(f.yaw, look, dx, dz, f.strike < 1, dt);
@@ -197,6 +201,7 @@ export class PlayerRenderer {
       stride: f.stride,
       gait: f.gait,
       sitting: !!boat,
+      hang: !!p.zip,
       rowing: boat && !boat.cart && !boat.hopper && (p.seat ?? 0) === 0 ? boat.walk * 0.5 : undefined,
       headYaw: p.sleeping ? 0 : Math.max(-1.3, Math.min(1.3, wrapAngle(look - f.yaw))),
       headPitch: p.sleeping ? 0 : p.pitch,
@@ -221,8 +226,10 @@ export class PlayerRenderer {
     drawModel(this.batch, WANDERER, this.base, pose, this.light, p.hurt ? 0.42 : 0);
     f.tag.position.set(x, y + (p.sleeping ? 0.8 : 2.2 - f.crouch * 0.25), z);
     // Am Ruder sind beide Hände belegt
-    this.updateHeld(f.main, pose.rowing !== undefined ? 0 : held, pose, RIGHT);
-    this.updateHeld(f.off, pose.rowing !== undefined ? 0 : (p.off ?? 0), pose, -RIGHT as 1 | -1);
+    const busy = pose.rowing !== undefined || !!p.zip;
+    if (p.zip && p.id !== -1) this.hanging.push({ x, y, z, yaw: f.yaw });
+    this.updateHeld(f.main, busy ? 0 : held, pose, RIGHT);
+    this.updateHeld(f.off, busy ? 0 : (p.off ?? 0), pose, -RIGHT as 1 | -1);
   }
 
   /** Gegenstand am Ende eines Arms. */

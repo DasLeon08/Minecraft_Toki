@@ -43,6 +43,8 @@ export interface RemotePlayer {
   hurt?: boolean;
   sneak?: boolean;
   sleeping?: boolean;
+  /** Hängt mit beiden Händen an einer Seilrutsche. */
+  zip?: boolean;
   /** Ändert sich bei jedem Schlag (löst die Armbewegung aus). */
   act?: number;
   /** Sitzt in diesem Kahn (Kreaturen-ID) auf Platz 0 (Ruder) oder 1. */

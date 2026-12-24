@@ -59,6 +59,8 @@ import {
   skyAt,
   windAt,
   RAINBOW_TICKS,
+  ROPE,
+  cleanLinks,
 } from '@blockcraft/shared';
 import * as THREE from 'three';
 import type { BinaryFrame, WsTransport } from '../net/WsTransport';
@@ -265,6 +267,7 @@ export class Game {
     catchToast.value = null;
     fishRecords.value = {};
     if (options.bench || options.daily !== undefined) this.sim.codex.enabled = this.sim.sky.enabled = false;
+    this.player.onHint = (text) => showNotice(`${text}.`);
     this.player.onSwing = () => {
       this.swings++;
       this.renderer.hand.swing();
@@ -665,7 +668,18 @@ export class Game {
         this.sound.play(ev.name, ev.x, ev.y, ev.z, ev.block, ev.mob, ev.pitch);
         break;
       case 'teleport':
+        this.player.zip = null;
         this.player.body.setPosition(ev.x, ev.y, ev.z);
+        break;
+      case 'zip':
+        this.player.startZip(ev.at, ev.to, ev.from, ev.end);
+        showNotice(`Loslassen mit ${byInput('der Leertaste', 'Springen')}. Auf ebener Strecke ziehst du dich mit ${byInput('W', 'dem Steuerknüppel')} vorwärts.`, 4500);
+        break;
+      case 'ropeFrom':
+        this.ropeFrom = ev.at;
+        break;
+      case 'links':
+        if (this.remote) this.setLinks(ev.x, ev.y, ev.z, ev.links);
         break;
       case 'pot':
         if (this.remote) this.setPot(ev);
@@ -784,6 +798,18 @@ export class Game {
     const left = Math.ceil((COOK_TICKS - (be?.cook ?? 0)) / TICKS_PER_SECOND);
     const next = { items, burning: (be?.burn ?? 0) > 0, ready: be?.ready ?? false, served: be?.served ?? 0, left };
     if (JSON.stringify(next) !== JSON.stringify(potInfo.value)) potInfo.value = next;
+  }
+
+  /** Rolle, an der das angefangene Seil in der eigenen Hand hängt. */
+  private ropeFrom: [number, number, number] | null = null;
+
+  /** Mehrspieler: Verbindungen einer Seilrolle nachführen. */
+  private setLinks(x: number, y: number, z: number, links: [number, number, number][]): void {
+    const col = this.world.getColumn(x >> 4, z >> 4);
+    if (!col) return;
+    const be = createBlockEntity('seilrolle');
+    if (be.type === 'seilrolle') be.links = cleanLinks(links);
+    col.blockEntities.set(columnIndex(x & 15, y, z & 15), be);
   }
 
   /** Mehrspieler: Text einer Tafel in der eigenen Kopie der Welt nachführen. */
@@ -907,9 +933,9 @@ export class Game {
     }
     const def = getItem(this.player.held()?.id ?? 0);
     // Was in Blickrichtung fliegt oder gebaut wird, braucht die Bildmitte
-    const centred = !!(def?.bow || def?.throwable || def?.rod || def?.plan);
+    const centred = !!(def?.bow || def?.throwable || def?.rod || def?.plan || def?.id === ROPE[0]);
     this.player.fingerOnly = settings.value.touchAim === 'finger' && this.view === 0 && !centred;
-    const now = { flying: this.player.body.flying, riding: !!this.player.ride, plan: !!def?.plan, cross: !this.player.fingerOnly };
+    const now = { flying: this.player.body.flying, riding: !!this.player.ride || !!this.player.zip, plan: !!def?.plan, cross: !this.player.fingerOnly };
     const was = touchInfo.value;
     if (now.flying !== was.flying || now.riding !== was.riding || now.plan !== was.plan || now.cross !== was.cross) touchInfo.value = now;
   }
@@ -1169,7 +1195,7 @@ export class Game {
     const cave = this.caveDepth();
     this.renderer.cave += (cave - this.renderer.cave) * Math.min(1, dt * 1.5);
     this.updateSky(paused ? 0 : dt, inRim(body.x), cave);
-    this.sound.update(dt, this.renderer.sky.state.daylight, this.renderer.weather.strength, cave, this.windNoise);
+    this.sound.update(dt, this.renderer.sky.state.daylight, this.renderer.weather.strength, cave, this.windNoise, this.player.zipSpeed);
     this.renderer.render(this.dayFraction(alpha), this.seconds, Math.floor(this.time / this.dayLengthTicks));
 
     if (this.options.bench) this.benchFrame(dt);
@@ -1236,6 +1262,15 @@ export class Game {
     this.players.update(dt, this.seconds, this.world, env);
     this.thirdPerson(dt, env);
     r.objects.drawBobbers(r.figures, dt, this.seconds, this.world, env);
+    const tip = this.ropeFrom ? (this.renderer.objects.rodTip?.(this.remote?.joined.playerId ?? 1) ?? null) : null;
+    if (tip) tip.y -= 0.75;
+    r.ropes.draw(r.figures, dt, b.x, b.z, this.world, env, this.ropeFrom, tip);
+    if (this.player.zip) {
+      const [zx, zz] = this.player.zip.body.dir();
+      const e = this.player.eyeAt;
+      r.ropes.trolley(r.figures, e.x, e.y - b.eyeHeight, e.z, Math.atan2(-zx, -zz), this.world, env);
+    }
+    for (const p of this.players.hanging) r.ropes.trolley(r.figures, p.x, p.y, p.z, p.yaw, this.world, env);
     r.figures.end();
     r.lids.update(dt, this.world, env);
     r.kitchens.update(dt, this.seconds, b.x, b.z, this.world, env);
@@ -1295,7 +1330,7 @@ export class Game {
     const eye = p.eyeAt.clone();
     const ps = playerState.value;
     this.players.drawSelf(
-      { id: -1, name: '', color: 0xf2b544, x: eye.x, y: eye.y - b.eyeHeight, z: eye.z, yaw: p.yaw, pitch: p.pitch, held: p.held()?.id ?? 0, armor: ps?.armor.map((s) => s?.id ?? 0), sneak: b.sneaking, sleeping: p.sleeping, bow: p.drawProgress > 0, hurt: performance.now() - hurtAt.value < 500, act: this.swings, ride: p.ride?.id, seat: p.ride?.seat, off: ps?.offhand?.id, guard: p.blocking },
+      { id: -1, name: '', color: 0xf2b544, x: eye.x, y: eye.y - b.eyeHeight, z: eye.z, yaw: p.yaw, pitch: p.pitch, held: p.held()?.id ?? 0, armor: ps?.armor.map((s) => s?.id ?? 0), sneak: b.sneaking, sleeping: p.sleeping, bow: p.drawProgress > 0, hurt: performance.now() - hurtAt.value < 500, act: this.swings, ride: p.ride?.id, seat: p.ride?.seat, off: ps?.offhand?.id, guard: p.blocking, zip: !!p.zip },
       dt,
       this.seconds,
       this.world,

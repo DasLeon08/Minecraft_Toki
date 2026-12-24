@@ -16,6 +16,7 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 - *Kochstelle*: Zutaten direkt in den Topf werfen, Feuer machen, mit der Schale schöpfen. Die Mischung bestimmt eines von 13 Gerichten, Abwechslung macht satter, Blüten geben eine Wirkung
 - *13 Fischarten* je nach Biom, Tageszeit, Wetter und Höhle, mit Grösse und eigenem Rekord im Naturkundebuch; schnelles Anhauen bringt grössere Fische
 - *Himmelsereignisse*: Sternschnuppennacht mit einschlagenden Brocken (Sternsplitter), Nebelmorgen mit Irrlicht, das zu Verstecken führt, Sandsturm mit Wind und freigewehten Funden, dazu Regenbogen und Polarlicht
+- *Kletterseil und Seilrutsche*: Seil an die Kante hängen (rollt sich selbst ab) oder den Haken werfen, daran klettern; zwei Seilrollen verbinden und hinunterrutschen, auch über mehrere Rollen hinweg
 
 **Neu in 0.6.1: Bewegungen**
 - Schlagen, Abbauen, Essen, Bogenspannen, Laufen, Schleichen, Treffer und Umfallen neu animiert, für Hand, Figuren und Kreaturen

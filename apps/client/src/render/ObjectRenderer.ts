@@ -50,16 +50,25 @@ export class ObjectRenderer {
     };
     for (const v of this.views.values()) {
       const [, kind, x, y, z, vx, vy, vz, owner] = v.snap;
-      if (kind !== ObjKind.Bobber) continue;
+      if (kind !== ObjKind.Bobber && kind !== ObjKind.Hook) continue;
       const ahead = Math.min(3, (now - v.at) / 50);
       this.dir.set(x + vx * ahead, y + vy * ahead, z + vz * ahead);
       v.pos.lerp(this.dir, Math.min(1, dt * 18));
       entityLight(world, v.pos.x, v.pos.y + 0.3, v.pos.z, env, this.light);
       const [r, g, b] = this.light;
+      if (kind === ObjKind.Hook) {
+        // Dreiarmiger Haken, der sich im Flug überschlägt
+        for (let i = 0; i < 3; i++) {
+          this.m.makeRotationFromEuler(new THREE.Euler(seconds * 9, (i * Math.PI * 2) / 3, 0, 'YXZ')).setPosition(v.pos);
+          batch.add(this.m, { size: [1.2, 1.2, 4], pivot: [0, 0, 0], at: [0, 0, 1.6], side: mobSkin('metall') }, r, g, b, 0);
+          batch.add(this.m, { size: [1.2, 2.6, 1.2], pivot: [0, 0, 0], at: [0, 1.4, 3.4], side: mobSkin('metall') }, r, g, b, 0);
+        }
+      } else {
       this.m.makeRotationFromEuler(new THREE.Euler(Math.sin(seconds * 2.3) * 0.12, 0, Math.cos(seconds * 1.9) * 0.12)).setPosition(v.pos);
       batch.add(this.m, { size: [3, 2, 3], pivot: [0, 0, 0], at: [0, 1, 0], side: mobSkin('schwimmer_weiss') }, r, g, b, 0);
       batch.add(this.m, { size: [3.2, 2, 3.2], pivot: [0, 0, 0], at: [0, 3, 0], side: mobSkin('schwimmer_rot') }, r, g, b, 0);
       batch.add(this.m, { size: [0.8, 2, 0.8], pivot: [0, 0, 0], at: [0, 5, 0], side: mobSkin('schwimmer_weiss') }, r, g, b, 0);
+      }
       const tip = this.rodTip?.(owner);
       if (!tip || n >= this.linePos.length) continue;
       const end = v.pos.clone().add(new THREE.Vector3(0, 0.36, 0));
@@ -84,7 +93,7 @@ export class ObjectRenderer {
       let v = this.views.get(s[0]);
       if (!v) {
         const kind = s[1] as ObjKind;
-        const model = kind === ObjKind.Falling ? this.models.block(s[8]) : kind === ObjKind.Barrel ? this.models.block(BLAST_BARREL) : kind === ObjKind.Cloud || kind === ObjKind.Bobber ? null : this.models.get(objectItem(kind));
+        const model = kind === ObjKind.Falling ? this.models.block(s[8]) : kind === ObjKind.Barrel ? this.models.block(BLAST_BARREL) : kind === ObjKind.Cloud || kind === ObjKind.Bobber || kind === ObjKind.Hook ? null : this.models.get(objectItem(kind));
         const mesh = model ? this.models.mesh(model) : null;
         if (mesh) {
           mesh.scale.setScalar(kind === ObjKind.Falling || kind === ObjKind.Barrel ? 0.98 : kind === ObjKind.Egg ? 0.35 : 0.62);

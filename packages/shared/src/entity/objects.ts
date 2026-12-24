@@ -9,6 +9,8 @@ export enum ObjKind {
   Barrel = 5,
   /** Schwimmer einer Angel. */
   Bobber = 6,
+  /** Geworfener Haken eines Kletterseils. */
+  Hook = 7,
 }
 
 /** [id, art, x, y, z, vx, vy, vz, daten] – `daten` = Block-ID, Restzeit bzw. Spieler-ID (Schwimmer). */
@@ -42,6 +44,6 @@ export class ObjectEntity {
 
   snapshot(): ObjectSnapshot {
     const r = (v: number): number => Math.round(v * 100) / 100;
-    return [this.id, this.kind, r(this.x), r(this.y), r(this.z), r(this.vx), r(this.vy), r(this.vz), this.kind === ObjKind.Bobber ? this.owner : this.data];
+    return [this.id, this.kind, r(this.x), r(this.y), r(this.z), r(this.vx), r(this.vy), r(this.vz), this.kind === ObjKind.Bobber || this.kind === ObjKind.Hook ? this.owner : this.data];
   }
 }

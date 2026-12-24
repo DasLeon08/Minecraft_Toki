@@ -41,6 +41,8 @@ export interface Pose {
   color?: number;
   /** Sitzt im Kahn; `rowing` = Phase des Ruderschlags (nur am Ruderplatz). */
   sitting?: boolean;
+  /** Hängt mit beiden Händen an einem Seil. */
+  hang?: boolean;
   /** Schild oben: `RIGHT` = Haupthand, `-RIGHT` = Nebenhand. */
   guard?: number;
   rowing?: number;
@@ -525,6 +527,7 @@ function armPose(p: Pose, side: 1 | -1): { rot: V3; at: V3 } {
   const hit = figureSwing(p.strike ?? 1, p.headPitch);
   const twist = -RIGHT * hit.twist;
   const at: V3 = [5.6 * side * Math.cos(twist), 22 - 3.2 * crouch, -5.6 * side * Math.sin(twist)];
+  if (p.hang) return { rot: [Math.PI - 0.12, 0, 0.16 * side], at };
   if (p.guard === side) return { rot: [1.25 - 0.3 * crouch, 0, -0.25 * side], at };
   if (p.bow) return { rot: [Math.PI / 2 + p.headPitch, p.headYaw + (main ? 0.1 : -0.5) * RIGHT, 0], at };
   let x: number;
@@ -562,7 +565,12 @@ const onBody = (size: V3, down: number, skin: string, extra: Partial<Limb> = {})
   ...extra,
 });
 const onHead = (at: V3, size: V3, skin: string, front?: string, extra: Partial<Limb> = {}): Limb => head(WANDERER_HEAD, at, size, skin, front, { shift: (p) => [0, -4.2 * (p.crouch ?? 0), 0], ...extra });
-const onLeg = (side: 1 | -1, size: V3, skin: string, extra: Partial<Limb> = {}): Limb => ({ ...leg(2.1 * side, 0, 11, size, skin, side), shift: (p) => [0, 0, 4 * (p.crouch ?? 0)], ...extra });
+const onLeg = (side: 1 | -1, size: V3, skin: string, extra: Partial<Limb> = {}): Limb => {
+  const l = leg(2.1 * side, 0, 11, size, skin, side);
+  // Am Seil baumeln die Beine leicht nach hinten
+  const rot = (p: Pose): V3 => (p.hang ? [-0.35 + Math.sin(p.time * 3.1 + side) * 0.14, 0, 0] : (l.rot?.(p) ?? [0, 0, 0]));
+  return { ...l, rot, shift: (p) => [0, 0, 4 * (p.crouch ?? 0)], ...extra };
+};
 const cloth = (p: Pose): number => p.color ?? 0xffffff;
 const BOTH = [1, -1] as const;
 

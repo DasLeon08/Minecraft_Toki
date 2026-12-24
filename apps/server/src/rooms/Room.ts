@@ -351,6 +351,7 @@ export class Room {
         hurt: (p.hurtCooldown > 0 && p.hurtCooldown <= 10 && p.health < 20) || undefined,
         sneak: p.sneaking || undefined,
         sleeping: p.sleeping ? true : undefined,
+        zip: p.zip || undefined,
         act: Math.max(0, p.lastAttack) + p.swings,
         ride: p.vehicle || undefined,
         seat: p.vehicle ? p.seat : undefined,

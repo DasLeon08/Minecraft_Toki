@@ -12,6 +12,7 @@ import { KitchenRenderer } from './KitchenRenderer';
 import { ObjectRenderer } from './ObjectRenderer';
 import { SignRenderer } from './SignRenderer';
 import { Particles } from './Particles';
+import { RopeRenderer } from './RopeRenderer';
 import { SkyShow } from './SkyShow';
 import { Weather } from './Weather';
 import type { LightEnv } from './entityLight';
@@ -42,6 +43,7 @@ export class Renderer {
   readonly particles = new Particles();
   readonly weather = new Weather();
   readonly show = new SkyShow();
+  readonly ropes = new RopeRenderer();
   /** Sichtweite im dichtesten Dunst (Nebel bzw. Sandsturm). */
   hazeRange = 34;
   readonly signs = new SignRenderer();

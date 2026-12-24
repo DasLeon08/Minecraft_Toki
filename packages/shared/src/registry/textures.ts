@@ -426,6 +426,9 @@ export const TEXTURE_NAMES = [
   'sternenbrocken_kalt',
   'fundstelle',
   'verwehung',
+  'seil',
+  'seil_rolle',
+  'seilrolle',
 ] as const;
 
 export type TextureName = (typeof TEXTURE_NAMES)[number];

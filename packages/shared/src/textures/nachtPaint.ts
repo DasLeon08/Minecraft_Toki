@@ -61,6 +61,16 @@ export const NACHT_BLOCK_PAINTERS: Partial<Record<TextureName, Painter>> = {
       c.set(x + 1, y, 0xd8fff8);
     }
   },
+  // Gedrehte Stränge: schräge Streifen
+  seil: (c) => c.fill((x, y) => [0xc8a468, 0xb08c50, 0x8a6a38, 0xdcbc84][(x + y) & 3]),
+  seil_rolle: sprite(
+    ['', '....kkkkkkkk....', '...kLllllllLk...', '..kLdkkkkkkdLk..', '..klkLllllLklk..', '..kldkkkkkkdlk..', '..klkLllllLklk..', '..kldkkkkkkdlk..', '..klkLllllLklk..', '..kLdkkkkkkdLk..', '...kLllllllLk...', '....kkkkkkklk...', '..........klk...', '...hhhh...klk...', '...h..hhhhhk....', '...h............'],
+    { k: 0x4a3418, l: 0xc8a468, L: 0xe4c890, d: 0x8a6a38, h: 0xb4bac4 },
+  ),
+  seilrolle: sprite(
+    ['', '......kkkk......', '.....kmmmmk.....', '...kkmwwwwmkk...', '..kmmwkkkkwmmk..', '..kmwkmmmmkwmk..', '..kmwkmkkmkwmk..', '..kmwkmkkmkwmk..', '..kmwkmmmmkwmk..', '..kmmwkkkkwmmk..', '...kkmwwwwmkk...', '.....kmmmmk.....', '......khhk......', '......khhk......', '.....khhhhk.....', '.....kkkkkk.....'],
+    { k: 0x26282e, m: 0xa8aeb8, w: 0xd8a860, h: 0x8a6438 },
+  ),
   verwehung: (c, rng) => {
     patches(c, rng, [0xdcc486, 0xe8d49a, 0xd0b674], 4, 0.4);
     for (let y = 2; y < S; y += 4) for (let x = 0; x < S; x++) c.set(x, (y + Math.round(Math.sin(x * 0.8) * 1.2) + S) % S, 0xc4a864);

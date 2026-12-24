@@ -54,6 +54,8 @@ import {
   JUNGLE_PLANKS,
   KETTLE,
   KITCHEN,
+  PULLEY,
+  ROPE,
   LADDER,
   LANTERN,
   LAVENDER,
@@ -407,6 +409,8 @@ shaped([' gl', 'kgk', 'ppp'], { g: GOLD_INGOT, l: LUMIT, k: COPPER_INGOT, p: POL
 // Version 0.7
 shaped(['G', 'C', 'G'], { G: GLASS, C: COPPER_INGOT }, SPYGLASS);
 shaped(['C C', 'CCC', 'SHS'], { C: COPPER_INGOT, S: STONES, H: LOGS }, KITCHEN[0]);
+shaped([' t ', 'tIt', ' t '], { t: THREAD, I: IRON_INGOT }, ROPE[0], 12);
+shaped([' I ', 'IHI', ' P '], { I: IRON_INGOT, H: LOGS, P: PLANKS }, PULLEY[0], 2);
 shaped(['LLL', 'FIF'], { L: LEATHER, F: THREAD, I: IRON_INGOT }, SADDLE);
 
 /** Sucht ein passendes Rezept für ein w×h-Raster (Zeilen nacheinander). */

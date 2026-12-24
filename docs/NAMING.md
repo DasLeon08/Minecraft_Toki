@@ -157,6 +157,8 @@ der Kampf dreht sich um Licht, das die Spieler entzünden und die Motte wieder f
 | Sternenbrocken | Dunkler Fels mit glühenden Rinnen und Splittern; fällt vom Himmel, erkaltet am Morgen |
 | Irrlicht | Heller Kern mit gebrochenen Ringen und kreisenden Funken; führt zu einer Fundstelle |
 | Fundstelle | Aufgewühlte Erde bzw. Sandverwehung mit Beute (`registry/finds.ts`) |
+| Kletterseil | Hanfseil mit eisernem Haken; hängen, werfen, spannen (`sim/ropes.ts`) |
+| Seilrolle | Holzrolle auf Pfosten, an Wand oder Decke; Ende einer Seilrutsche (`physics/zip.ts`) |
 | Gerichte | Gemüsesuppe, Bauerntopf, Jägertopf, Grillplatte, Fischsuppe, Meeresallerlei, Pilzpfanne, Kornbrei, Süsser Brei, Beerengrütze, Kräutertee, Festmahl, Zweifelhafte Brühe |
 
 Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –

@@ -71,3 +71,5 @@ export * from './mobs/hopper';
 export * from './sim/cooking';
 export * from './sim/fish';
 export * from './sim/skyEvents';
+export * from './sim/ropes';
+export * from './physics/zip';

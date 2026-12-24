@@ -36,8 +36,7 @@ import {
   TORCH,
   WALL_TORCH,
   WATER_LEVEL,
-  type Facing,
-} from '../registry/blocks';
+  type Facing, FLUID_KIND } from '../registry/blocks';
 import { WORLD_HEIGHT } from '../constants';
 import { placedShape } from '../world/rails';
 
@@ -71,11 +70,11 @@ export function facingFromYaw(yaw: number): Facing {
   return dz > 0 ? 2 : 0;
 }
 
-const FDX = [0, 1, 0, -1];
-const FDZ = [-1, 0, 1, 0];
+export const FDX = [0, 1, 0, -1];
+export const FDZ = [-1, 0, 1, 0];
 
 /** Richtung (0–3) einer seitlichen Flächennormale. */
-function facingOf(nx: number, nz: number): Facing {
+export function facingOf(nx: number, nz: number): Facing {
   return nx > 0 ? 1 : nx < 0 ? 3 : nz > 0 ? 2 : 0;
 }
 
@@ -158,6 +157,23 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
       const up = y + 1 < WORLD_HEIGHT ? get(x, y + 1, z) : 0;
       return up < 0 || holdsBelow(up) || (defs[up]?.kind === 'zapfen' && defs[up].state < 3);
     }
+    case 'seil': {
+      if (d.state < 4) {
+        const w = get(x - FDX[d.state], y, z - FDZ[d.state]);
+        return w < 0 || defs[w].solid;
+      }
+      const up = y + 1 < WORLD_HEIGHT ? get(x, y + 1, z) : 0;
+      return up < 0 || (d.state === 4 ? holdsBelow(up) : defs[up]?.kind === 'seil');
+    }
+    case 'seilrolle': {
+      if (d.state === 0) return supportsTop(below);
+      if (d.state < 5) {
+        const w = get(x - FDX[d.state - 1], y, z - FDZ[d.state - 1]);
+        return w < 0 || defs[w].solid;
+      }
+      const up = y + 1 < WORLD_HEIGHT ? get(x, y + 1, z) : 0;
+      return up < 0 || holdsBelow(up);
+    }
     case 'teppich':
       return below !== 0;
     case 'topf':
@@ -202,7 +218,7 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
   return true;
 }
 
-const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf', 'teppich', 'topf', 'tafel', 'schiene', 'triebschiene', 'meldeschiene', 'ranke', 'druse', 'zapfen']);
+const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf', 'teppich', 'topf', 'tafel', 'schiene', 'triebschiene', 'meldeschiene', 'ranke', 'druse', 'zapfen', 'seil', 'seilrolle']);
 
 /** Blöcke mit eigenen Regeln für `canStay` (sonst muss nichts geprüft werden). */
 export function needsSupport(id: number): boolean {
@@ -237,6 +253,14 @@ export function resolvePlacement(get: GetBlock, base: number, hit: PlaceHit, yaw
   if (def.kind === 'slab') {
     const m = SLABS.findIndex((s) => s[0] === def.base);
     if ((clicked === SLABS[m][0] && hit.ny === 1) || (clicked === SLABS[m][1] && hit.ny === -1)) return [{ x: hit.x, y: hit.y, z: hit.z, id: PART_MATERIALS[m].source }];
+  }
+  // Seil an Seil: unten verlängern
+  if (def.kind === 'seil' && defs[clicked]?.kind === 'seil') {
+    let y = hit.y;
+    while (y > 0 && defs[get(hit.x, y - 1, hit.z)]?.kind === 'seil') y--;
+    const below = y > 0 ? get(hit.x, y - 1, hit.z) : -1;
+    if (below < 0 || !defs[below].replaceable || FLUID_KIND[below]) return 'Hier geht es nicht tiefer';
+    return [{ x: hit.x, y: y - 1, z: hit.z, id: stateOf(def.base, 6) }];
   }
   const inPlace = defs[clicked]?.replaceable === true;
   const x = hit.x + (inPlace ? 0 : hit.nx);
@@ -338,6 +362,13 @@ export function resolvePlacement(get: GetBlock, base: number, hit: PlaceHit, yaw
       const up = get(x, y + 1, z);
       return defs[up]?.kind === 'ranke' && defs[up].state & 1 ? [{ x, y, z, id }, { x, y: y + 1, z, id: VINE[defs[up].state - 1] }] : [{ x, y, z, id }];
     }
+    case 'seil':
+      if (hit.ny === 1) return 'Häng das Seil an eine Wand, eine Decke oder wirf es an eine Kante';
+      id = hit.ny === -1 ? stateOf(def.base, 4) : inPlace ? id : stateOf(def.base, facingOf(hit.nx, hit.nz));
+      break;
+    case 'seilrolle':
+      id = hit.ny === -1 ? stateOf(def.base, 5) : hit.ny === 1 || inPlace ? stateOf(def.base, 0) : stateOf(def.base, 1 + facingOf(hit.nx, hit.nz));
+      break;
     case 'zapfen': {
       const above = y + 1 < WORLD_HEIGHT ? get(x, y + 1, z) : 0;
       const hanging = hit.ny === -1 || (hit.ny === 0 && !supportsTop(get(x, y - 1, z))) || (defs[above]?.kind === 'zapfen' && defs[above].state < 3 && hit.ny !== 1);

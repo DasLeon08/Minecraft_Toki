@@ -1,5 +1,5 @@
 /** Was Spieler mit Blöcken tun: abbauen, platzieren, benutzen, Items auf Blöcke anwenden. */
-import { STAR_ROCK } from '../registry/blocksNacht';
+import { ROPE, STAR_ROCK } from '../registry/blocksNacht';
 import { useKitchen } from './cooking';
 import { REACH_CREATIVE, REACH_SURVIVAL, WORLD_HEIGHT } from '../constants';
 import {
@@ -140,6 +140,7 @@ export class BlockActions {
       if (be.type === 'furnace' && be.xp >= 1 && !creative) sim.dropXp(Math.floor(be.xp), x + 0.5, y + 0.5, z + 0.5);
     }
     sim.withoutDrops(creative, () => sim.setBlock(x, y, z, AIR));
+    if (def.kind === 'seil') sim.ropes.cut(x, y, z);
     sim.sound('break', x + 0.5, y + 0.5, z + 0.5, id);
     sim.particles('break', x + 0.5, y + 0.5, z + 0.5, 24, id);
     sim.codex.block(p, id);
@@ -178,6 +179,11 @@ export class BlockActions {
     sim.placing = false;
     for (const c of cells) sim.afterChange(c.x, c.y, c.z);
     p.consumeHeld(1, off);
+    if (cells[0].id >= 0 && getBlock(cells[0].id).kind === 'seil') {
+      // Das bisherige Ende geht ins neue Stück über
+      if (sim.world.getBlock(cells[0].x, cells[0].y + 1, cells[0].z) === ROPE[6]) sim.swapState(cells[0].x, cells[0].y + 1, cells[0].z, ROPE[5]);
+      sim.ropes.unroll(p, cells[0].x, cells[0].y, cells[0].z);
+    }
     if (SIGN.includes(cells[0].id)) sim.windows.openBlock(p, cells[0].x, cells[0].y, cells[0].z);
     sim.sound('place', cells[0].x + 0.5, cells[0].y + 0.5, cells[0].z + 0.5, cells[0].id);
   }
@@ -235,6 +241,10 @@ export class BlockActions {
       sim.setBlock(x, y, z, VINE[d.state - 2]);
       sim.spawnItem({ id: GLOW_BERRY, count: 1 + sim.rand(2) }, x + 0.5, y + 0.2, z + 0.5);
       sim.sound('pickup', x + 0.5, y + 0.4, z + 0.5);
+      return;
+    }
+    if (d.kind === 'seilrolle') {
+      sim.ropes.use(p, x, y, z);
       return;
     }
     if (d.kind === 'glocke') {

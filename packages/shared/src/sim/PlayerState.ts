@@ -195,6 +195,11 @@ export class PlayerState {
   sprinting = false;
   inLava = false;
   onLadder = false;
+  /** Hängt an einer Seilrutsche; seither zurückgelegte Blöcke. */
+  zip = false;
+  zipped = 0;
+  /** Seilrolle, an der ein angefangenes Seil festgemacht ist. */
+  ropeFrom: [number, number, number] | null = null;
   /** Senkrechte Bewegung im letzten Tick (für kritische Treffer). */
   fallSpeed = 0;
   /** Letzte Schadensquelle für die Todesmeldung. */

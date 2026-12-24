@@ -157,6 +157,7 @@ const PAINTERS: Record<string, Painter> = {
   stiefel: plain(0x4f351f),
   schwimmer_rot: plain(0xd8452e),
   schwimmer_weiss: plain(0xf4f0e6),
+  seil: (c) => c.fill((x, y) => [0xc8a468, 0xb08c50, 0x8a6a38, 0xdcbc84][(x + y) & 3]),
   // Kahn
   kahn_aussen: (c) => c.fill((x, y) => (y % 3 === 2 ? 0x5a3a1e : (x + (y > 2 ? 7 : 0)) % 13 === 0 ? 0x6e4a28 : y % 3 === 0 ? 0xb5834c : 0x9b6e3f)),
   kahn_innen: (c) => c.fill((x, y) => (x % 4 === 3 ? 0x6e4a28 : (y * 3 + x) % 17 === 0 ? 0x8a6034 : 0xa87846)),
