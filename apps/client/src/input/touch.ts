@@ -79,11 +79,16 @@ export class TouchGestures {
     this.target.hold(true, v.x, v.y);
   }
 
-  end(id: number, cancelled = false): void {
+  /** `now` = Zeitpunkt des Loslassens (aus dem Ereignis, nicht vom nächsten Bild). */
+  end(id: number, cancelled = false, now = Infinity): void {
     if (id !== this.id) return;
     this.id = null;
     const v = this.toView(this.x, this.y);
-    if (this.phase === 'halten') this.target.hold(false, v.x, v.y);
+    if (this.phase === 'halten') {
+      this.target.hold(false, v.x, v.y);
+      // Stockt das Bild, sah ein kurzes Tippen nur wie «Halten» aus: Es zählt die echte Dauer der Berührung
+      if (!cancelled && now - this.since < HOLD_MS) this.target.tap(v.x, v.y);
+    }
     else if (this.phase === 'neu' && !cancelled) this.target.tap(v.x, v.y);
     this.phase = 'neu';
   }

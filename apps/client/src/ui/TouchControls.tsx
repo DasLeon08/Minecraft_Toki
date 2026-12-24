@@ -82,14 +82,14 @@ function LookPad({ g }: { g: Game }) {
       pad.reset();
     };
   }, [g]);
-  const up = (e: PointerEvent, cancelled: boolean): void => gestures.current?.end(e.pointerId, cancelled);
+  const up = (e: PointerEvent, cancelled: boolean): void => gestures.current?.end(e.pointerId, cancelled, e.timeStamp);
   return (
     <div
       ref={ref}
       class="touch-look"
       onPointerDown={(e) => {
         capture(e);
-        gestures.current?.start(e.pointerId, e.clientX, e.clientY, performance.now());
+        gestures.current?.start(e.pointerId, e.clientX, e.clientY, e.timeStamp);
       }}
       onPointerMove={(e) => gestures.current?.move(e.pointerId, e.clientX, e.clientY)}
       onPointerUp={(e) => up(e, false)}
