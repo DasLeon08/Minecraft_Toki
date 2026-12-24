@@ -471,7 +471,7 @@ export function InventoryScreen() {
           </>
         ) : (
           <div class={`win-cols ${recipesOpen.value ? 'recipes-open' : ''}`}>
-            <div class="win-body">
+            <div class={`win-body k-${w.kind}`}>
               <WindowBody w={w} onHover={(index, stack) => setHover({ index, stack })} />
             </div>
             {(w.kind === 'inventory' || w.kind === 'crafting') && <RecipeBook size={w.kind === 'crafting' ? 3 : 2} onHover={(stack) => setHover({ index: null, stack })} />}

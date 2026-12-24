@@ -1928,7 +1928,7 @@ body,
   box-shadow: inset 0 0 0 4px #6e4a28;
 }
 
-.sign-board input {
+.panel .sign-board input {
   padding: 8px;
   border: 0;
   background: rgba(255, 240, 210, 0.28);
@@ -1939,7 +1939,8 @@ body,
   box-shadow: none;
 }
 
-.sign-board input:focus-visible {
+.panel .sign-board input:focus,
+.panel .sign-board input:focus-visible {
   outline: 3px solid #ffd35a;
   background: rgba(255, 246, 226, 0.6);
 }
@@ -3047,5 +3048,137 @@ button.plan-card:focus-visible {
 
   .codex-grid {
     max-height: 27vh;
+  }
+}
+
+/* ---------------- Fenster am Handy ---------------- */
+.touch-ui .rune-offers {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  margin-left: 10px;
+}
+
+.touch-ui .win-top {
+  min-width: 0;
+}
+
+@media (max-width: 620px) and (min-height: 481px) {
+  .touch-ui .k-runes > .win-top {
+    align-items: flex-start;
+  }
+
+  .touch-ui .trades {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-height: 480px) {
+  /* Zwei Fächer nebeneinander: 18 Spalten müssen in die Breite passen */
+  .touch-ui .k-chest,
+  .touch-ui .k-runes,
+  .touch-ui .k-anvil,
+  .touch-ui .k-kessel,
+  .touch-ui .k-trade {
+    --slot: clamp(24px, calc((100vw - 124px) / 18.6), 36px);
+  }
+
+  /* Links Eingabe und Hinweise untereinander, rechts das Inventar */
+  .touch-ui .k-anvil,
+  .touch-ui .k-kessel,
+  .touch-ui .k-trade {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px 14px;
+  }
+
+  .touch-ui .k-anvil .player-grid,
+  .touch-ui .k-kessel .player-grid,
+  .touch-ui .k-trade .player-grid {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .touch-ui .k-anvil > .win-top,
+  .touch-ui .k-kessel > .win-top {
+    justify-content: flex-start;
+  }
+
+  .touch-ui .k-kessel .kettle {
+    gap: 4px 8px;
+  }
+
+  .touch-ui .k-kessel .kettle-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: auto;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .touch-ui .k-trade .order-card,
+  .touch-ui .k-trade .trades {
+    margin: 0;
+  }
+
+  .touch-ui .k-trade .trades {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: 46vh;
+    overflow-y: auto;
+  }
+
+  .touch-ui .k-trade .order-text {
+    flex: 1 1 130px;
+  }
+
+  .touch-ui .k-trade .order {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+
+  .touch-ui .k-trade .order .slot,
+  .touch-ui .k-trade .trade .slot {
+    width: 30px;
+    height: 30px;
+  }
+
+  .touch-ui .win-body .slot img {
+    width: 80%;
+    height: 80%;
+  }
+
+  .touch-ui .win-body .player-grid {
+    flex: none;
+  }
+
+  .touch-ui .k-runes > .win-top {
+    flex: 1 1 0;
+    align-items: flex-start;
+  }
+
+  .touch-ui .rune-offer {
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+
+  .touch-ui .sign-panel {
+    padding: 10px 14px;
+  }
+
+  .touch-ui .sign-panel .title {
+    margin-bottom: 6px;
+  }
+
+  .touch-ui .sign-board {
+    gap: 4px;
+    padding: 8px;
+    margin-bottom: 8px;
+  }
+
+  .touch-ui .panel .sign-board input {
+    padding: 4px;
+    font-size: 16px;
   }
 }

@@ -40,6 +40,13 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
    Rekord, Kapitel im Naturkundebuch. Wer schnell anhaut, fängt grössere. Fischer kaufen je eine seltene Art.
    *Testen:* nachts im Sumpf angeln (Schlammwels). Der seltenste, der Bartkönig, beisst nur bei Sonnenaufgang.
 
+### Prüfrunde nach 5 Features
+
+- Mehrspieler: Gäste erschienen in 15 % der Welten in einem Baum oder im Hang. Behoben.
+- Handy: Runentisch, Truhe, Amboss, Kessel und Handel waren im Querformat teilweise abgeschnitten. Behoben.
+- Schrifttafel: nicht angewählte Zeilen waren schwarz mit dunkler Schrift (auch am Computer). Behoben.
+- 444 000 zufällige und kaputte Meldungen: kein Fehler. Alte Welten: 0 Unterschiede. Tick mit 31 Kreaturen: 0,9 ms.
+
 ## Fragen an Leon
 
 Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
