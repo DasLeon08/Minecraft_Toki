@@ -23,8 +23,10 @@ class Fingers {
     await this.send(this.down.size ? 'touchMove' : 'touchEnd');
   }
   async tap(x: number, y: number): Promise<void> {
-    await this.press(x, y);
+    // Ein echter Finger wartet nicht, bis die Seite das Drücken verarbeitet hat
+    const pressed = this.press(x, y);
     await this.release();
+    await pressed;
     await frames(this.page);
   }
 }

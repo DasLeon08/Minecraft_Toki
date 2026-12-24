@@ -111,5 +111,7 @@ Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
 - Der Zeit-Test «Spalte generieren unter 40 ms» liegt auf dieser Maschine heute genau an der Grenze (40,05 ms). Die
   Live-Version misst dasselbe, die neuen Funktionen bremsen also nicht. Am Test habe ich nichts geändert.
 - Eine Textur aus Feature 6 (die Fundstelle im Sand) war fast ganz schwarz. Behoben, und ein Test prüft jetzt alle Bilder.
+- Handy: Bei einem Ruckler konnte ein kurzes Tippen als Halten zählen und dann beides auslösen, also zum Beispiel ein
+  Tier schlagen und füttern zugleich. Behoben. Halten beginnt jetzt ein Bild später, das merkt man nicht.
 - Seit einem Neustart der Testmaschine war ihr Software-Grafiktreiber ein anderer. Damit liefen die Browser-Tests mit 1–2
   Bildern pro Sekunde, auch mit dem alten Stand. Mit dem normalen Treiber ist alles wie vorher. Das Spiel betrifft es nicht.

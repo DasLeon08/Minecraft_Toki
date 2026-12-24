@@ -32,6 +32,8 @@ export class TouchGestures {
   private x = 0;
   private y = 0;
   private since = 0;
+  /** Die Zeit fürs Halten war beim letzten Bild schon um. */
+  private ripe = false;
 
   constructor(
     private readonly target: TouchTarget,
@@ -50,6 +52,7 @@ export class TouchGestures {
     this.startX = this.x = x;
     this.startY = this.y = y;
     this.since = now;
+    this.ripe = false;
   }
 
   move(id: number, x: number, y: number): void {
@@ -71,24 +74,28 @@ export class TouchGestures {
     }
   }
 
-  /** Pro Bild: Aus Stillhalten wird nach kurzer Zeit «Halten». */
+  /**
+   * Pro Bild: Aus Stillhalten wird nach kurzer Zeit «Halten». Erst das zweite Bild nach Ablauf der Zeit zählt:
+   * Nach einem Ruckler wartet das Loslassen oft schon in der Schlange, und dazwischen kommt es an.
+   * Sonst schlüge ein kurzes Tippen zu und benutzte zugleich.
+   */
   update(now: number): void {
     if (this.id === null || this.phase !== 'neu' || now - this.since < HOLD_MS) return;
+    if (!this.ripe) {
+      this.ripe = true;
+      return;
+    }
     this.phase = 'halten';
     const v = this.toView(this.x, this.y);
     this.target.hold(true, v.x, v.y);
   }
 
-  /** `now` = Zeitpunkt des Loslassens (aus dem Ereignis, nicht vom nächsten Bild). */
-  end(id: number, cancelled = false, now = Infinity): void {
+  /** Finger weg: Entweder endet das Halten, oder es war ein Tippen, nie beides. */
+  end(id: number, cancelled = false): void {
     if (id !== this.id) return;
     this.id = null;
     const v = this.toView(this.x, this.y);
-    if (this.phase === 'halten') {
-      this.target.hold(false, v.x, v.y);
-      // Stockt das Bild, sah ein kurzes Tippen nur wie «Halten» aus: Es zählt die echte Dauer der Berührung
-      if (!cancelled && now - this.since < HOLD_MS) this.target.tap(v.x, v.y);
-    }
+    if (this.phase === 'halten') this.target.hold(false, v.x, v.y);
     else if (this.phase === 'neu' && !cancelled) this.target.tap(v.x, v.y);
     this.phase = 'neu';
   }

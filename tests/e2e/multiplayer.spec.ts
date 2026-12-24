@@ -55,6 +55,8 @@ test('Zwei Spieler: Raum per Code, gemeinsam bauen, Chat, Host speichert', async
   await host.waitForFunction(() => window.__bc.screen === 'worlds');
   const worldId = await host.evaluate(() => window.__bc.worlds().find((w: any) => w.name === 'Gemeinsame Welt').id);
   await host.evaluate(({ id }) => window.__bc.host(id, 'Anna'), { id: worldId });
+  // Lehnt der Server ab, steht hier der Grund (z. B. eine andere Spielversion)
+  expect(await host.evaluate(() => window.__bc.mpStatus)).toBe('');
   await ready(host);
   const room = await host.evaluate(() => window.__bc.room());
   expect(room.code).toMatch(/^[A-Z2-9]{6}$/);

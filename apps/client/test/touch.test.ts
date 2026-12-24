@@ -29,24 +29,26 @@ describe('Finger-Gesten', () => {
     g.update(HOLD_MS - 1);
     expect(log).toEqual([]);
     g.update(HOLD_MS);
+    expect(log).toEqual([]);
+    g.update(HOLD_MS + 16);
     g.move(1, 130, 100);
     g.end(1);
     expect(log).toEqual(['halten', 'ziel 130', 'los']);
     expect(turned()).toBeGreaterThan(0); // dabei dreht sich die Kamera mit
   });
 
-  it('stockt das Bild, geht ein kurzes Tippen nicht verloren', () => {
+  it('stockt das Bild, bleibt ein kurzes Tippen ein Tippen (und schlägt nicht zusätzlich zu)', () => {
     const { g, log } = setup();
     g.start(1, 100, 100, 0);
     g.update(HOLD_MS + 200); // das nächste Bild kommt viel zu spät …
-    g.end(1, false, 60); // … der Finger war aber nur 60 ms unten
-    expect(log.slice(0, 2)).toEqual(['halten', 'los']);
-    expect(log[2]).toBe('tipp 100 100');
-    // Echtes Halten bleibt Halten
+    g.end(1); // … das Loslassen wartete schon in der Schlange
+    expect(log).toEqual(['tipp 100 100']);
+    // Echtes Halten bleibt Halten, auch bei wenigen Bildern
     log.length = 0;
     g.start(1, 100, 100, 1000);
     g.update(1000 + HOLD_MS);
-    g.end(1, false, 1900);
+    g.update(1400);
+    g.end(1);
     expect(log).toEqual(['halten', 'los']);
   });
 
@@ -72,6 +74,7 @@ describe('Finger-Gesten', () => {
     expect(log).toEqual([]);
     g.start(3, 1, 2, 10);
     g.update(10 + HOLD_MS);
+    g.update(26 + HOLD_MS);
     g.reset();
     expect(log).toEqual(['halten', 'los']);
     expect(g.active).toBe(false);

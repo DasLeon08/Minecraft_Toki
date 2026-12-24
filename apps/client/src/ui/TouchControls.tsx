@@ -82,7 +82,7 @@ function LookPad({ g }: { g: Game }) {
       pad.reset();
     };
   }, [g]);
-  const up = (e: PointerEvent, cancelled: boolean): void => gestures.current?.end(e.pointerId, cancelled, e.timeStamp);
+  const up = (e: PointerEvent, cancelled: boolean): void => gestures.current?.end(e.pointerId, cancelled);
   return (
     <div
       ref={ref}
