@@ -1,6 +1,8 @@
 /** Fenster: Inventar, Werktisch, Schmelze, Truhe, Runentisch, Amboss und Handel. */
 import { ANVIL, BOOKSHELF, CRAFTING_TABLE, LOOT_CHEST, RUNE_TABLE, SIGN } from '../registry/blocks';
 import { getItem, IRON_INGOT, maxDurability, maxStack, repairMaterial, TOOLS } from '../registry/items';
+import { peddlerName, peddlerTrades } from '../mobs/peddler';
+import { PEDDLER_KEY } from './caravan';
 import { settlerName, PROFESSIONS, tradesFor, type TradeOffer, type TradeView } from '../mobs/trades';
 import type { Mob } from '../mobs/Mob';
 import { blockEntityTypeFor } from './blockEntities';
@@ -219,7 +221,7 @@ export class WindowManager {
         snap.trades = this.trades(p, m);
         snap.order = this.sim.orders.offerView(p, m);
         snap.village = this.sim.orders.villageView(p, m);
-        snap.title = `${settlerName(m.seed)}, ${PROFESSIONS[m.profession % PROFESSIONS.length]}`;
+        snap.title = m.def.brain === 'kraemer' ? peddlerName(m.seed) : `${settlerName(m.seed)}, ${PROFESSIONS[m.profession % PROFESSIONS.length]}`;
       }
     }
     this.sim.emit({ t: 'window', window: snap }, p.id);
@@ -377,7 +379,8 @@ export class WindowManager {
       m.tradeDay = day;
       m.tradesUsed = [];
     }
-    return tradesFor(m.profession, m.seed, this.sim.orders.standing(p, m));
+    const standing = this.sim.orders.standing(p, m);
+    return m.def.brain === 'kraemer' ? peddlerTrades(m.seed, day, standing) : tradesFor(m.profession, m.seed, standing);
   }
 
   private trades(p: PlayerState, m: Mob): TradeView[] {
@@ -405,6 +408,10 @@ export class WindowManager {
     if (rest) this.sim.throwItem(p, rest);
     m.tradesUsed[index] = (m.tradesUsed[index] ?? 0) + 1;
     this.sim.goal(p, 'handel');
+    if (m.def.brain === 'kraemer') {
+      this.sim.goal(p, 'kraemer');
+      this.sim.orders.praise(p, PEDDLER_KEY, 1);
+    }
     this.sim.sound('trade', m.x, m.y + 1, m.z);
     if (this.sim.rand(3) === 0) this.sim.dropXp(1 + this.sim.rand(3), m.x, m.y + 0.5, m.z);
     this.changed(p);

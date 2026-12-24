@@ -5,7 +5,6 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 
 ## Ideenliste (nach Nutzen sortiert)
 
-9. **Wanderkrämer** – reisender Händler mit Lasttier und wechselnder Ware
 10. **Generator 6** – Geysirfeld, Aschenland, Herbstwald (nur neue Welten)
 11. **Unterwasserwelt** – Riffe, Perlmuscheln, versunkene Halle, Tauchausrüstung (nur neue Welten)
 12. **Zweiter Endgegner** im Aschenland (nur neue Welten)
@@ -62,6 +61,11 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
    Lohn: Münzen, Runenkristalle, viel Ansehen. Siedler können dabei nicht sterben. Der Nachtvogt lässt sein *Horn*
    fallen: Es vertreibt Gegner, und nachts im Dorf geblasen ruft es selbst einen Ansturm herbei.
    *Testen:* im Kreativmodus das Horn holen, in den Überlebensmodus wechseln, nachts im Dorf blasen.
+
+9. **Wanderkrämer** – an rund jedem dritten Tag bimmelt am Morgen ein Glöckchen. Wer ihm folgt, findet den Krämer und
+   seine Marktkröte, die den ganzen Laden auf dem Rücken trägt. Er verkauft, was es im Dorf nicht gibt, tauscht auch
+   ohne Münzen und zahlt gut für Festmahl und seltene Fische. Stammkunden bekommen mehr Auswahl und Rabatt.
+   *Testen:* am zweiten Morgen jeder neuen Welt kommt er sicher. Eine *Wundertüte* kaufen und öffnen.
 
 ## Fragen an Leon
 

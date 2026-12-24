@@ -134,6 +134,8 @@ export interface ItemDef {
   shield?: boolean;
   /** Selbst gekochtes Gericht (Werte stehen am Stapel). */
   dish?: boolean;
+  /** Wundertüte: Rechtsklick öffnet sie. */
+  bag?: boolean;
   /** Horn: Rechtsklick bläst es. */
   horn?: boolean;
   /** Rechtsklick halten: vergrössert die Sicht. */
@@ -409,6 +411,8 @@ for (const key of Object.keys(FISH_KINDS) as FishKey[]) FISH_ITEMS[key] = food(k
 export const COOKED_FISH = food('fisch_gebraten', 'Gebratener Fisch', 6, 8);
 /** Beute des Nachtvogts: vertreibt Gegner, nachts im Dorf fordert es einen Ansturm heraus. */
 export const VOGT_HORN = mat('vogthorn', 'Horn des Nachtvogts', { maxStack: 1, horn: true });
+/** Vom Wanderkrämer: Was drin ist, weiss er angeblich selbst nicht. */
+export const SURPRISE_BAG = mat('wundertuete', 'Wundertüte', { maxStack: 16, bag: true });
 
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [

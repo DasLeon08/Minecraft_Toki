@@ -18,6 +18,7 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 - *Himmelsereignisse*: Sternschnuppennacht mit einschlagenden Brocken (Sternsplitter), Nebelmorgen mit Irrlicht, das zu Verstecken führt, Sandsturm mit Wind und freigewehten Funden, dazu Regenbogen und Polarlicht
 - *Kletterseil und Seilrutsche*: Seil an die Kante hängen (rollt sich selbst ab) oder den Haken werfen, daran klettern; zwei Seilrollen verbinden und hinunterrutschen, auch über mehrere Rollen hinweg
 - *Nachtansturm*: Dörfer, in denen man bekannt ist, werden in manchen Nächten angegriffen. Drei Wellen lang den Dorfstein schützen; neu sind die Schattlinge und der Nachtvogt, dessen Horn man erbeuten kann
+- *Wanderkrämer*: zieht an manchen Tagen mit seiner Marktkröte vorbei (dem Glöckchen folgen), verkauft Seltenes und Wundertüten, tauscht Ware gegen Ware und zahlt gut für Gerichte und Fische
 
 **Neu in 0.6.1: Bewegungen**
 - Schlagen, Abbauen, Essen, Bogenspannen, Laufen, Schleichen, Treffer und Umfallen neu animiert, für Hand, Figuren und Kreaturen

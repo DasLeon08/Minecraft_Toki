@@ -163,6 +163,9 @@ der Kampf dreht sich um Licht, das die Spieler entzünden und die Motte wieder f
 | Schattling | Kleine Kapuzengestalt ohne Beine mit blassen Augen; weicht Schlägen aus |
 | Nachtvogt | Gerüsteter Anführer mit Geweihhelm, Umhang, Streitkolben und Horn |
 | Horn des Nachtvogts | Vertreibt Gegner; nachts im Dorf ruft es den Ansturm herbei |
+| Wanderkrämer | Bärtiger Händler im Flickenmantel mit breitem Hut und Rucksack (`sim/caravan.ts`, `mobs/peddler.ts`) |
+| Marktkröte | Riesige Kröte, die den Laden samt gestreifter Markise, Laterne und Glöckchen trägt |
+| Wundertüte | Violettes Säckchen mit Überraschung |
 | Gerichte | Gemüsesuppe, Bauerntopf, Jägertopf, Grillplatte, Fischsuppe, Meeresallerlei, Pilzpfanne, Kornbrei, Süsser Brei, Beerengrütze, Kräutertee, Festmahl, Zweifelhafte Brühe |
 
 Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –

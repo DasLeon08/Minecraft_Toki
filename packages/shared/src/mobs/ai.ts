@@ -10,6 +10,7 @@ import type { Mob } from './Mob';
 import { thinkMoth, thinkPale } from './air';
 import { thinkFox } from './fox';
 import { thinkHopper } from './hopper';
+import { thinkPeddler, thinkToad } from './peddler';
 import { march, thinkShade, thinkWarden } from './raider';
 import { isSwimmer, thinkWater } from './water';
 import { thinkWisp } from './wisp';
@@ -514,6 +515,8 @@ export function think(sim: Sim, m: Mob): void {
   else if (m.def.brain === 'huepfer') thinkHopper(sim, m);
   else if (m.def.brain === 'tier') thinkAnimal(sim, m);
   else if (m.def.brain === 'siedler') thinkSettler(sim, m);
+  else if (m.def.brain === 'kraemer') thinkPeddler(sim, m);
+  else if (m.def.brain === 'lasttier') thinkToad(sim, m);
   else if (m.def.brain === 'lauscher') thinkListener(sim, m);
   else thinkHostile(sim, m);
 }

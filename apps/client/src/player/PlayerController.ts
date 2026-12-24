@@ -694,7 +694,7 @@ export class PlayerController {
       }
       return true;
     }
-    if (def.horn) {
+    if (def.horn || def.bag) {
       if (click) {
         this.send({ t: 'throwItem' });
         this.onSwing?.();

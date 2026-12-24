@@ -68,9 +68,11 @@ export enum MobType {
   Irrlicht = 24,
   Schattling = 25,
   Nachtvogt = 26,
+  Kraemer = 27,
+  Marktkroete = 28,
 }
 
-export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter' | 'fahlfalter' | 'motte' | 'lauscher' | 'huepfer' | 'irrlicht' | 'schattling' | 'vogt';
+export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter' | 'fahlfalter' | 'motte' | 'lauscher' | 'huepfer' | 'irrlicht' | 'schattling' | 'vogt' | 'kraemer' | 'lasttier';
 
 export interface MobDef {
   type: MobType;
@@ -631,6 +633,45 @@ export const MOBS: readonly MobDef[] = [
     pitch: 0.45,
     loot: (r) => [{ id: VOGT_HORN, count: 1 }, ...stack(GOLD_COIN, n(r, 4, 9)), ...stack(IRON_INGOT, n(r, 2, 5))],
   },
+  // Fahrender Handel (siehe sim/caravan.ts und mobs/peddler.ts)
+  {
+    type: MobType.Kraemer,
+    key: 'kraemer',
+    name: 'Wanderkrämer',
+    killer: 'einem Wanderkrämer',
+    hostile: false,
+    brain: 'kraemer',
+    health: 20,
+    width: 0.6,
+    height: 1.85,
+    speed: 0.06,
+    attack: 0,
+    heavy: 0.9,
+    xp: [0, 0],
+    food: [],
+    sunWeak: false,
+    pitch: 0.95,
+    loot: () => [],
+  },
+  {
+    type: MobType.Marktkroete,
+    key: 'marktkroete',
+    name: 'Marktkröte',
+    killer: 'einer Marktkröte',
+    hostile: false,
+    brain: 'lasttier',
+    health: 40,
+    width: 1.5,
+    height: 1.7,
+    speed: 0.062,
+    attack: 0,
+    heavy: 0.9,
+    xp: [0, 0],
+    food: [],
+    sunWeak: false,
+    pitch: 0.6,
+    loot: () => [],
+  },
 ];
 
 export const HOSTILE_TYPES = [MobType.Moderling, MobType.Dornling, MobType.Krabbler, MobType.Sporling];
@@ -640,7 +681,7 @@ export const ANIMAL_TYPES = [MobType.Wollbock, MobType.Grunzel, MobType.Hornrind
 export function reactsTo(type: number, held: number): boolean {
   const def = MOBS[type];
   if (!def) return false;
-  if (def.brain === 'gefaehrt' || def.brain === 'siedler' || def.brain === 'begleiter' || def.brain === 'huepfer' || def.food.includes(held)) return true;
+  if (def.brain === 'gefaehrt' || def.brain === 'siedler' || def.brain === 'kraemer' || def.brain === 'lasttier' || def.brain === 'begleiter' || def.brain === 'huepfer' || def.food.includes(held)) return true;
   if (type === MobType.Wollbock) return held === SHEARS;
   if (type === MobType.Hornrind) return getItem(held)?.bucket === 'leer';
   if (type === MobType.Grottling) return held === GLOW_BERRY;

@@ -11,6 +11,7 @@ import type { ItemEntity, ItemEntitySnapshot } from '../entity/ItemEntity';
 import type { Biome } from '../gen/biomes';
 import type { WorldGenerator } from '../gen/generator';
 import { ROPE } from '../registry/blocksNacht';
+import { Caravan } from './caravan';
 import { Raids } from './raids';
 import { Ropes } from './ropes';
 import { SkyEvents } from './skyEvents';
@@ -189,6 +190,7 @@ export class Sim {
   readonly sky = new SkyEvents(this);
   readonly ropes = new Ropes(this);
   readonly raids = new Raids(this);
+  readonly caravan = new Caravan(this);
   /** Geräusche der letzten Sekunden (Lauscher, Horchsteine). */
   readonly noises: Noise[] = [];
   readonly itemManager: ItemManager;
@@ -543,6 +545,12 @@ export class Sim {
         this.releaseBow(p, !!msg.cancel);
         break;
       case 'throwItem':
+        if (getItem(p.heldId() ?? 0)?.bag) {
+          if (this.tickCount - p.lastThrow < 8) break;
+          p.lastThrow = this.tickCount;
+          this.caravan.openBag(p);
+          break;
+        }
         if (getItem(p.heldId() ?? 0)?.horn) {
           this.raids.blow(p);
           break;
@@ -753,6 +761,12 @@ export class Sim {
     }
     if (m.def.type === MobType.Siedler) {
       if (!m.baby) this.windows.openTrade(p, m);
+      return;
+    }
+    if (m.def.type === MobType.Kraemer || m.def.type === MobType.Marktkroete) {
+      // Auch die Kröte anklicken geht: Der Laden steht ja auf ihrem Rücken
+      const boss = this.caravan.peddler();
+      if (boss) this.windows.openTrade(p, boss);
       return;
     }
     if (held === SHEARS && m.def.type === MobType.Wollbock && !m.sheared && !m.baby) {
@@ -1406,6 +1420,7 @@ export class Sim {
     this.sky.tick();
     this.ropes.tick();
     this.raids.tick();
+    this.caravan.tick();
     while (this.noises.length && this.tickCount - this.noises[0].tick > 40) this.noises.shift();
     this.tickStructures();
     this.tickSleep();

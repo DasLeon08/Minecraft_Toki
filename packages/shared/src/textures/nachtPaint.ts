@@ -135,6 +135,10 @@ export const NACHT_ITEM_PAINTERS: Partial<Record<TextureName, Painter>> = {
     ['', '...........kkk..', '..........kLllk.', '..........klmmk.', '.........kLlmk..', '........kLlmk...', '.......kGGgk....', '......kLlmk.....', '.....kLlmk......', '...kkLlmk.......', '..kLLlmk........', '.kLllmk.........', '.kGgmkk.........', '.kggk...........', '..kk............'],
     { k: 0x2a2018, l: 0xcfc0a0, L: 0xeee4cc, m: 0x9a8a6a, g: 0x4a3a7a, G: 0x7a68b8 },
   ),
+  wundertuete: sprite(
+    ['', '......r..r......', '.....rRrrRr.....', '......kRRk......', '.....kkkkkk.....', '....kabababk....', '...kabababbak...', '..kababyyababk..', '..kbabyabyabak..', '..kababayababk..', '..kbababyabbak..', '..kababababbak..', '..kbababyabbak..', '...kabababbak...', '....kkkkkkkk....'],
+    { k: 0x2e2348, a: 0x7a58c0, b: 0x9478d8, y: 0xffd860, r: 0xd8443c, R: 0xf07a68 },
+  ),
   bruehe: bowl(0x6a7a3a, 0x86964a, [[5, 6, 0x9a4a8a], [9, 7, 0x3a4a20], [7, 8, 0xb0c060], [10, 6, 0x3a4a20], [4, 8, 0x9a4a8a]]),
   // Messingrohr in zwei Auszügen, vorn die Linse
   fernglas: sprite(

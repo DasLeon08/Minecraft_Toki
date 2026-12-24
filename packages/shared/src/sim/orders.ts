@@ -3,6 +3,7 @@
  * Jeder Siedler hat pro Tag höchstens einen Auftrag; er ergibt sich aus seinem Seed und dem Tag.
  * Fortschritt und Ansehen gehören dem Spieler (`PlayerState`), geprüft wird nur hier in der Simulation.
  */
+import { PEDDLER_KEY } from './caravan';
 import { LANDMARK_KINDS, LANDMARK_NAMES, type LandmarkKind, type LandmarkPlanner } from '../gen/landmarks';
 import type { Mob } from '../mobs/Mob';
 import { MOBS, MobType } from '../mobs/registry';
@@ -231,6 +232,7 @@ export class Orders {
   }
 
   private key(m: Mob): string {
+    if (m.def.brain === 'kraemer') return PEDDLER_KEY;
     const v = this.village(m);
     return v ? `${v[0]},${v[1]}` : `s${m.seed}`;
   }
@@ -240,11 +242,12 @@ export class Orders {
   }
 
   villageView(p: PlayerState, m: Mob): VillageView | undefined {
-    const v = this.village(m);
-    if (!v) return undefined;
+    const peddler = m.def.brain === 'kraemer';
+    const v = peddler ? null : this.village(m);
+    if (!v && !peddler) return undefined;
     const fame = p.fame.get(this.key(m)) ?? 0;
     const level = standingOf(fame);
-    return { name: villageName(this.sim.seed, v[0], v[1]), level, fame, next: STANDING_FROM[level + 1] ?? 0 };
+    return { name: v ? villageName(this.sim.seed, v[0], v[1]) : 'Stammkundschaft', level, fame, next: STANDING_FROM[level + 1] ?? 0 };
   }
 
   private offer(m: Mob): Order {
@@ -255,6 +258,7 @@ export class Orders {
 
   /** Was ein Siedler diesem Spieler gerade anbietet. */
   offerView(p: PlayerState, m: Mob): OrderView | undefined {
+    if (m.def.brain === 'kraemer') return undefined;
     const running = p.orders.find((o) => o.settler === m.seed);
     if (running) return orderView(p, running);
     if (p.ordersDone.get(m.seed) === this.day()) return undefined;
@@ -267,7 +271,7 @@ export class Orders {
   }
 
   accept(p: PlayerState, m: Mob): void {
-    if (p.orders.length >= MAX_ORDERS || p.orders.some((o) => o.settler === m.seed) || p.ordersDone.get(m.seed) === this.day()) return;
+    if (m.def.brain === 'kraemer' || p.orders.length >= MAX_ORDERS || p.orders.some((o) => o.settler === m.seed) || p.ordersDone.get(m.seed) === this.day()) return;
     const o = this.offer(m);
     const v = this.villageView(p, m);
     p.orders.push({ ...o, settler: m.seed, who: v ? `${this.name(m)} aus ${v.name}` : this.name(m), village: this.key(m), progress: 0 });
@@ -305,7 +309,7 @@ export class Orders {
     const after = standingOf(p.fame.get(key)!);
     if (after <= standingOf(old)) return;
     const [x, z] = key.split(',').map(Number);
-    this.sim.notice(p, `Dein Ansehen${Number.isFinite(z) ? ` in ${villageName(this.sim.seed, x, z)}` : ''} steigt: ${STANDING_NAMES[after]}. Die Siedler machen dir bessere Angebote.`);
+    this.sim.notice(p, `Dein Ansehen${Number.isFinite(z) ? ` in ${villageName(this.sim.seed, x, z)}` : ' beim Wanderkrämer'} steigt: ${STANDING_NAMES[after]}. ${Number.isFinite(z) ? 'Die Siedler machen' : 'Er macht'} dir bessere Angebote.`);
     if (after === 3) this.sim.goal(p, 'ehrengast');
   }
 

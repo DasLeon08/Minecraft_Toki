@@ -83,7 +83,7 @@ export function OrderCard({ w }: { w: WindowSnapshot }) {
           </button>
         </div>
       ) : (
-        <p class="hint order-none">Heute habe ich keinen Auftrag mehr für dich. Schau morgen wieder vorbei!</p>
+        <p class="hint order-none">{v?.name === 'Stammkundschaft' ? '«Nur heute, nur hier! Morgen bin ich längst über alle Berge.»' : 'Heute habe ich keinen Auftrag mehr für dich. Schau morgen wieder vorbei!'}</p>
       )}
     </div>
   );
@@ -93,7 +93,7 @@ export function TradeList({ w }: { w: WindowSnapshot }) {
   const ps = playerState.value;
   const have = (id: number): number => (ps?.main ?? []).reduce((n, s) => n + (s?.id === id ? s.count : 0), 0);
   return (
-    <div class="trades">
+    <div class={`trades ${(w.trades?.length ?? 0) > 6 ? 'many' : ''}`}>
       {(w.trades ?? []).map((t, i) => {
         const ok = t.left > 0 && have(t.cost.id) >= t.cost.count;
         const cell = (s: { id: number; count: number }) => (

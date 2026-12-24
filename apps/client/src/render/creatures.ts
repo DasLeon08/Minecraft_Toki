@@ -471,6 +471,54 @@ MODELS[MobType.Glutfalter] = [
   ]),
 ];
 
+/** Wanderkrämer: Flickenmantel, breiter Hut mit Feder, hoher Rucksack mit Schlafrolle. */
+MODELS[MobType.Kraemer] = [
+  { size: [8, 12, 5.4], pivot: [0, 17, 0], at: [0, 0, 0], side: s('kraemer_mantel') },
+  { size: [9.6, 8, 7], pivot: [0, 8, 0], at: [0, 0, 0], side: s('kraemer_mantel'), rot: (p) => [Math.sin(p.stride) * 0.04 * p.gait, 0, 0] },
+  { size: [3, 10, 4], pivot: [5.6, 22, 0], at: [0, -4, 0], side: s('kraemer_mantel'), rot: (p) => [0.35 + armSway(p, 1, 0.6), 0, 0] },
+  { size: [3, 10, 4], pivot: [-5.6, 22, 0], at: [0, -4, 0], side: s('kraemer_mantel'), rot: (p) => [0.35 + armSway(p, -1, 0.6), 0, 0] },
+  head([0, 23, 0], [0, 4, 0], [8, 8, 8], 'haut', 'kraemer_gesicht'),
+  head([0, 23, 0], [0, 7.4, 0], [15, 1.2, 15], 'kraemer_hut'),
+  head([0, 23, 0], [0, 9.6, 0.6], [8.4, 4, 8.4], 'kraemer_hut'),
+  head([0, 23, 0], [4.8, 12, 1], [0.8, 7, 2], 'markise', undefined, { rot: (p) => [headRot(p)[0] - 0.4, headRot(p)[1], -0.3 + Math.sin(p.time * 2) * 0.05] }),
+  { size: [9, 13, 6], pivot: [0, 17, 5.6], at: [0, 0, 0], side: s('ladenkiste') },
+  { size: [12, 4, 4], pivot: [0, 25.6, 5.6], at: [0, 0, 0], side: s('kraemer_mantel') },
+  { size: [2.6, 3.4, 2.6], pivot: [6.4, 13, 6], at: [0, -2, 0], side: s('ladenlicht'), rot: (p) => [Math.sin(p.time * 2.3) * 0.1, 0, Math.cos(p.stride) * 0.15 * p.gait] },
+  leg(2, 0, 4, [3, 4, 4], 'stiefel', 1),
+  leg(-2, 0, 4, [3, 4, 4], 'stiefel', -1),
+];
+
+/** Marktkröte: breiter, warziger Leib; auf dem Rücken Regale unter einer gestreiften Markise mit Laterne und Glöckchen. */
+const breathe = (p: Pose): number => Math.sin(p.time * 1.6) * 0.35;
+const load = (p: Pose): V3 => [Math.sin(p.stride) * 0.025 * p.gait, 0, Math.cos(p.stride) * 0.03 * p.gait];
+MODELS[MobType.Marktkroete] = [
+  { size: [20, 9, 22], pivot: [0, 8, 1], at: [0, 0, 0], side: s('kroete'), grow: breathe },
+  { size: [17, 3, 19], pivot: [0, 3.4, 1], at: [0, 0, 0], side: s('kroete_bauch'), grow: breathe },
+  head([0, 9, -9], [0, 0, -4], [18, 8, 9], 'kroete', 'kroete_maul', { rot: (p) => [headRot(p)[0] * 0.3, headRot(p)[1] * 0.4, 0] }),
+  ...([1, -1] as const).flatMap((d): Limb[] => [
+    head([0, 9, -9], [5.6 * d, 5.4, -3.4], [5, 4.4, 5], 'kroete', 'kroete_auge', { rot: (p) => [headRot(p)[0] * 0.3, headRot(p)[1] * 0.4, 0] }),
+    // Vorn kurze Beine mit breiten Füssen, hinten gewinkelte Sprungbeine
+    { size: [5, 8, 5], pivot: [9.4 * d, 7, -6], at: [0, -3.4, 0], side: s('kroete'), rot: (p) => [Math.cos(p.stride) * 0.6 * p.gait * d, 0, 0.12 * d] },
+    { size: [7, 1.6, 6.4], pivot: [9.4 * d, 7, -6], at: [0.6 * d, -6.4, -1], side: s('kroete_bauch'), rot: (p) => [Math.cos(p.stride) * 0.6 * p.gait * d, 0, 0] },
+    { size: [6, 7, 12], pivot: [10.4 * d, 6.4, 7], at: [0, 0, 0], side: s('kroete'), rot: (p) => [-Math.cos(p.stride) * 0.35 * p.gait * d, 0.15 * d, 0] },
+    { size: [7, 1.8, 11], pivot: [11 * d, 1, 5], at: [0, 0, 0], side: s('kroete_bauch'), rot: (p) => [-Math.cos(p.stride) * 0.25 * p.gait * d, 0.25 * d, 0] },
+  ]),
+  // Laden
+  { size: [16, 2, 17], pivot: [0, 13.4, 2], at: [0, 0, 0], side: s('ladenkiste'), rot: load },
+  { size: [6, 6, 7], pivot: [0, 13.4, 2], at: [-4.6, 4, -4], side: s('ladenkiste'), rot: load },
+  { size: [7, 5, 6], pivot: [0, 13.4, 2], at: [4, 3.4, -4.4], side: s('kraemer_mantel'), rot: load },
+  { size: [14, 9, 6], pivot: [0, 13.4, 2], at: [0, 5.4, 5], side: s('ladenkiste'), rot: load },
+  { size: [4, 4, 4], pivot: [0, 13.4, 2], at: [-4, 12, 5], side: s('kraemer_hut'), rot: load },
+  ...([1, -1] as const).flatMap((d): Limb[] => [
+    { size: [1.2, 17, 1.2], pivot: [0, 13.4, 2], at: [7.4 * d, 9, -7.6], side: s('ladenkiste'), rot: load },
+    { size: [1.2, 19, 1.2], pivot: [0, 13.4, 2], at: [7.4 * d, 10, 7.6], side: s('ladenkiste'), rot: load },
+  ]),
+  { size: [20, 1.4, 21], pivot: [0, 13.4, 2], at: [0, 18.4, -0.6], side: s('markise'), rot: (p) => [load(p)[0] + 0.1, 0, load(p)[2]] },
+  { size: [20, 3, 0.8], pivot: [0, 13.4, 2], at: [0, 15.8, -11.2], side: s('markise'), rot: (p) => [load(p)[0] + 0.1 + Math.sin(p.time * 2.1) * 0.03, 0, load(p)[2]] },
+  { size: [3, 4, 3], pivot: [7.4, 29.4, -8.4], at: [0, -3.4, 0], side: s('ladenlicht'), rot: (p) => [Math.sin(p.time * 2) * 0.12, 0, Math.cos(p.stride) * 0.2 * p.gait] },
+  { size: [2.2, 2.4, 2.2], pivot: [-7.4, 29.4, -8.4], at: [0, -2.4, 0], side: s('brille'), rot: (p) => [0, 0, Math.sin(p.time * 3.2) * 0.2 + Math.cos(p.stride) * 0.35 * p.gait] },
+];
+
 /** Schattling: Kapuze mit zwei blassen Augen, lange dünne Arme, unten nur wehender Saum. */
 const drift = (p: Pose): number => Math.sin(p.time * 4.2) * 0.07;
 MODELS[MobType.Schattling] = [

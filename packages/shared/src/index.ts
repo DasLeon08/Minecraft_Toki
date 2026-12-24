@@ -74,3 +74,5 @@ export * from './sim/skyEvents';
 export * from './sim/ropes';
 export * from './physics/zip';
 export * from './sim/raids';
+export * from './sim/caravan';
+export * from './mobs/peddler';

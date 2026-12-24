@@ -244,6 +244,12 @@ export class Sound {
         return v(95, 'sine', [260, 180], { wobble: 9, noise: 0.3, vol: 0.6 });
       case MobType.Irrlicht:
         return;
+      case MobType.Kraemer:
+        return v(150, 'triangle', [620, 1080], { wobble: 6, vol: 0.4 });
+      case MobType.Marktkroete:
+        // Tiefes, zweiteiliges Quaken
+        for (let i = 0; i < 2; i++) setTimeout(() => this.voice({ freq: (74 + i * 12) * k, len: 0.24, glide: [1.2, 0.85], type: 'square', form: [300, 560], wobble: 34, vol: 0.55 }, x, y, z), i * 260);
+        return;
       case MobType.Schattling:
         // Heiseres Kichern
         for (let i = 0; i < (kind === 'idle' ? 4 : 2); i++) setTimeout(() => this.voice({ freq: (460 - i * 40) * k, len: 0.07, glide: [1.4, 0.8], type: 'sawtooth', form: [1300, 2300], noise: 0.6, vol: 0.24 }, x, y, z), i * 80);
@@ -452,6 +458,10 @@ export class Sound {
         break;
       case 'splash':
         this.burst('water', 0.5, x, y, z);
+        break;
+      case 'chime':
+        // Kleines Glöckchen, dreimal kurz
+        [0, 130, 310].forEach((at, i) => setTimeout(() => [2350, 3530].forEach((f, k) => this.tone(f * (1 + i * 0.012), f, 0.5, k ? 0.04 : 0.1, 'sine', ...this.near(x, y, z, 16))), at));
         break;
       case 'horn':
         // Zwei tiefe, blecherne Stösse; weithin zu hören

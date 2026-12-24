@@ -3219,3 +3219,10 @@ button.plan-card:focus-visible {
     top: 186px;
   }
 }
+
+/* Viele Angebote: am Computer zweispaltig, sonst wird das Fenster höher als der Bildschirm */
+@media (min-width: 861px) and (min-height: 481px) {
+  .trades.many {
+    grid-template-columns: repeat(2, minmax(232px, 1fr));
+  }
+}

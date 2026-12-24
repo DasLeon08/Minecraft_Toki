@@ -242,6 +242,11 @@ export class MobManager {
       m.hurtTime = 10;
       return false;
     }
+    if (m.def.brain === 'kraemer' || m.def.brain === 'lasttier') {
+      // Unverwundbar: Bei einem Angriff durch Spieler packen beide ihre Sachen
+      if (by) sim.caravan.insulted(m, by);
+      return false;
+    }
     if (m.def.brain === 'irrlicht') {
       this.list.delete(m.id);
       sim.particles('smoke', m.x, m.y + 0.3, m.z, 6);

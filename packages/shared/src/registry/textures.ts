@@ -430,6 +430,7 @@ export const TEXTURE_NAMES = [
   'seil_rolle',
   'seilrolle',
   'vogthorn',
+  'wundertuete',
 ] as const;
 
 export type TextureName = (typeof TEXTURE_NAMES)[number];

@@ -267,7 +267,7 @@ export class Game {
     chapterToast.value = null;
     catchToast.value = null;
     fishRecords.value = {};
-    if (options.bench || options.daily !== undefined) this.sim.codex.enabled = this.sim.sky.enabled = false;
+    if (options.bench || options.daily !== undefined) this.sim.codex.enabled = this.sim.sky.enabled = this.sim.raids.enabled = this.sim.caravan.enabled = false;
     this.player.onHint = (text) => showNotice(`${text}.`);
     this.player.onSwing = () => {
       this.swings++;

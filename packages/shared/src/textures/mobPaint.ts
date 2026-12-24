@@ -233,6 +233,34 @@ const PAINTERS: Record<string, Painter> = {
   },
   schlick_gesicht: face((c, rng) => patches(c, rng, [0x4a4030, 0x5c503a, 0x6e6046], 4, 0.5), ['...........', '.gG.....Gg.', '.gg.....gg.', '...........', '..k.k.k.k..'], { g: 0xc8d85a, G: 0xf8ffc0, k: 0x1c160e }),
   schilfhalm: (c) => c.fill((_x, y) => (y < 3 ? 0x6e4a28 : y % 4 === 0 ? 0x9cb04c : 0x7a943c)),
+  // Wanderkrämer und Marktkröte
+  kraemer_mantel: (c, rng) => {
+    // Flickenmantel: jedes Stück eine andere Farbe, mit Nähten
+    const pal = [0x3a7a78, 0xb0583a, 0xd0a040, 0x5a4a88, 0x4a7a44, 0x8a3a4a];
+    c.fill((x, y) => {
+      const [u, v] = [x >> 2, y >> 2];
+      if (x % 4 === 3 || y % 4 === 3) return 0x2a2430;
+      return shade(pal[(u * 5 + v * 3 + ((u * v) % 2)) % pal.length], (x + y) % 3 === 0 ? 0.92 : 1);
+    });
+    for (let i = 0; i < 5; i++) c.set(rng.int(0, 15), rng.int(0, 15), 0xf0e0b0);
+  },
+  kraemer_gesicht: face(skin, ['........', '........', '.w....w.', '.k....k.', '...nn...', '..gggg..', '.gg..gg.', '.gggggg.', '..gggg..'], { w: 0xffffff, k: 0x3a2a1c, n: 0xc48a64, g: 0xb8b0a4 }),
+  kraemer_hut: cloth(0x2f4a5c, 0xd8b050),
+  kroete: (c, rng) => {
+    patches(c, rng, [0x5a7a3a, 0x6a8c44, 0x4c6a32], 4, 0.4);
+    for (let i = 0; i < 9; i++) {
+      const [x, y] = [rng.int(0, 14), rng.int(0, 14)];
+      c.set(x, y, 0x88a85a);
+      c.set(x + 1, y, 0x9abc6a);
+      c.set(x, y + 1, 0x3e582a);
+    }
+  },
+  kroete_bauch: hide([0xc8c088, 0xd8d09c, 0xb4ac78]),
+  kroete_maul: face((c, rng) => patches(c, rng, [0x5a7a3a, 0x6a8c44], 4, 0.4), ['................', '..kk........kk..', '................', 'dddddddddddddddd', 'bbbbbbbbbbbbbbbb', 'bbbbbbbbbbbbbbbb', 'bbbbbbbbbbbbbbbb'], { k: 0x2c3a1c, d: 0x34481e, b: 0xc8c088 }),
+  kroete_auge: face(plain(0xe8b830), ['....', '.kk.', '.kk.', '....'], { k: 0x181410 }),
+  markise: (c) => c.fill((x, y) => (y % 8 === 7 ? 0x9a2c28 : (x >> 1) % 2 ? 0xf0e6d4 : 0xc8403a)),
+  ladenkiste: (c) => c.fill((x, y) => (y % 5 === 4 || x % 8 === 7 ? 0x4a3018 : (x * 3 + y) % 7 === 0 ? 0x9a6e40 : 0x86602f)),
+  ladenlicht: plain(0xffe08a),
   // Schattling und Nachtvogt
   schattling: hide([0x241c34, 0x322748, 0x1a1428]),
   schattling_saum: (c, rng) => {

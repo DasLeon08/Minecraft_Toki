@@ -156,7 +156,8 @@ export type SoundName =
   | 'drink'
   | 'simmer'
   | 'wisp'
-  | 'horn';
+  | 'horn'
+  | 'chime';
 
 export type ParticleKind = 'break' | 'hit' | 'crit' | 'smoke' | 'spores' | 'heart' | 'splash' | 'flame' | 'crumble' | 'rune' | 'land' | 'growth' | 'explosion' | 'note';
 

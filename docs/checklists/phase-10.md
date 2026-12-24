@@ -10,6 +10,7 @@
 - [x] Himmelsereignisse: Fahrplan fest je Welt, Einschläge verschonen Gebautes, Irrlicht wartet und führt, Verwehungen verschwinden, beide Spieler sehen dasselbe
 - [x] Kletterseil: abrollen, verlängern, kappen, klettern, Wurfhaken an Wand und Kante; Seilrutsche: verbinden, Gefälle, Hindernisse, Weiterfahrt, abspringen, Mehrspieler
 - [x] Nachtansturm: Warnung am Abend, drei Wellen, Mut des Dorfes, Sieg, Niederlage, Flucht am Morgen, Abbruch, Horn mit Pause; Siedler überleben immer
+- [x] Wanderkrämer: kommt und geht, Kröte folgt, Handel und Tausch, Stammkundschaft, Wundertüte, niemand kann Münzen drucken, Angriff vertreibt ihn
 
 ## Manuell
 
