@@ -2,6 +2,9 @@ import { signal } from '@preact/signals';
 import type { PixelStyle } from '@blockcraft/shared';
 import { env } from './config/env';
 
+/** Gerät mit Touchscreen und ohne Maus (Handy, Tablet). */
+export const touchDevice = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+
 export interface Settings {
   renderDistance: number;
   fov: number;
@@ -11,6 +14,13 @@ export interface Settings {
   /** Kamera wippt beim Laufen und kippt bei Treffern. */
   bobbing: boolean;
   showFps: boolean;
+  /** Springt beim Laufen von selbst auf Blöcke. */
+  autoJump: boolean;
+  /** Handy: tippen, wo man hinzeigt – oder zielen mit dem Fadenkreuz. */
+  touchAim: 'finger' | 'kreuz';
+  /** Handy: Grösse der Knöpfe in Prozent; Steuerknüppel rechts. */
+  touchScale: number;
+  touchLeft: boolean;
   /** Auflösungsfaktor (0.5–1). */
   renderScale: number;
   /** Texturstil: 1 = fein, 2 = pixelig, 4 = sehr pixelig. */
@@ -25,14 +35,21 @@ export interface Settings {
 
 const KEY = 'bc.settings.v1';
 
+const onTouch = touchDevice();
+
+/** Handys haben weniger Leistung: kürzere Sicht und gröbere Auflösung als Start. */
 export const DEFAULT_SETTINGS: Settings = {
-  renderDistance: Math.min(env.VITE_DEFAULT_RENDER_DISTANCE, env.VITE_MAX_RENDER_DISTANCE),
+  renderDistance: Math.min(onTouch ? 5 : env.VITE_DEFAULT_RENDER_DISTANCE, env.VITE_MAX_RENDER_DISTANCE),
   fov: 70,
   sensitivity: 100,
   invertY: false,
   bobbing: true,
   showFps: false,
-  renderScale: 1,
+  autoJump: onTouch,
+  touchAim: 'finger',
+  touchScale: 100,
+  touchLeft: false,
+  renderScale: onTouch ? 0.6 : 1,
   textureStyle: 1,
   volumeMaster: 80,
   volumeEffects: 100,
@@ -50,6 +67,8 @@ function load(): Settings {
       s.sensitivity = Math.max(10, Math.min(300, s.sensitivity));
       s.renderScale = Math.max(0.5, Math.min(1, s.renderScale));
       if (![1, 2, 4].includes(s.textureStyle)) s.textureStyle = 1;
+      if (s.touchAim !== 'kreuz') s.touchAim = 'finger';
+      s.touchScale = Math.max(70, Math.min(150, Number(s.touchScale) || 100));
       s.brightness = Math.max(0, Math.min(100, Number(s.brightness) || 0));
       return s;
     }

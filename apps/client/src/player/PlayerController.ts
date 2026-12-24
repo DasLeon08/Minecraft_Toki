@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import {
+  collides,
   AABB,
   ARROW,
   blockItem,
@@ -25,6 +26,7 @@ import {
   PlayerBody,
   raycast,
   rayBox,
+  reactsTo,
   REACH_CREATIVE,
   REACH_SURVIVAL,
   resolvePlacement,
@@ -128,6 +130,21 @@ export class PlayerController {
     private readonly players: PlayerRenderer,
   ) {}
 
+  /** Springt beim Laufen von selbst auf einen Block (Handy). */
+  autoJump = false;
+
+  /** Steht direkt vor den Füssen ein Block, auf den man hinaufspringen kann? */
+  private stepAhead(move: MoveInput): boolean {
+    const b = this.body;
+    if (!b.onGround || !b.horizontalCollision || b.sneaking || b.flying || this.ride || (!move.forward && !move.strafe)) return false;
+    const len = Math.hypot(move.forward, move.strafe);
+    const [f, s] = [move.forward / len, move.strafe / len];
+    const dx = (-Math.sin(move.yaw) * f + Math.cos(move.yaw) * s) * 0.35;
+    const dz = (-Math.cos(move.yaw) * f - Math.sin(move.yaw) * s) * 0.35;
+    const box = b.box();
+    return collides(this.world, box.offset(dx, 0, dz)) && !collides(this.world, box.offset(dx, 1.02, dz)) && !collides(this.world, box.offset(0, 1.02, 0));
+  }
+
   get sleeping(): boolean {
     return !!this.state?.sleeping;
   }
@@ -136,8 +153,8 @@ export class PlayerController {
   tick(dead: boolean): void {
     const inp = this.input;
     const active = !dead && !this.sleeping;
-    const forward = active ? (inp.isDown('forward') ? 1 : 0) - (inp.isDown('back') ? 1 : 0) : 0;
-    const strafe = active ? (inp.isDown('right') ? 1 : 0) - (inp.isDown('left') ? 1 : 0) : 0;
+    const forward = active ? (inp.isDown('forward') ? 1 : 0) - (inp.isDown('back') ? 1 : 0) || inp.stickY : 0;
+    const strafe = active ? (inp.isDown('right') ? 1 : 0) - (inp.isDown('left') ? 1 : 0) || inp.stickX : 0;
     // Der angetippte Sprint hält, bis man die Vorwärtstaste loslässt (Kanten und Schleichen unterbrechen ihn nur)
     if (forward <= 0) this.sprintToggle = false;
     const slow = (this.state?.slow ? 0.45 : 1) * (this.drawProgress > 0 || this.eatProgress > 0 || this.blocking ? 0.35 : 1);
@@ -155,6 +172,7 @@ export class PlayerController {
       glide: this.effect(Effect.Federleicht) > 0 && !inp.isDown('sneak'),
       gravity: inRim(this.body.x) ? RIM_GRAVITY : 1,
     };
+    if (this.autoJump && !move.jump && this.stepAhead(move)) move.jump = true;
     this.body.canFly = this.creative;
     if (!this.creative) this.body.flying = false;
     if (this.ride) {
@@ -351,6 +369,7 @@ export class PlayerController {
 
     // Gezielt wird vom ruhigen Auge aus, erst danach wippt und kippt das Bild
     this.updateTargets(camera);
+    this.resolveTap();
     this.bob = viewBob(this.prevBobPhase + (this.bobPhase - this.prevBobPhase) * alpha, b.flying || !shake ? 0 : this.prevMoving + (this.moving - this.prevMoving) * alpha);
     this.hurtLeft = Math.max(0, this.hurtLeft - dt / HURT_SECONDS);
     this.sway(camera, shake ? 1 : 0.3);
@@ -397,9 +416,42 @@ export class PlayerController {
     if (a) camera.quaternion.multiply(turn.setFromAxisAngle(offset.set(Math.cos(this.hurtFrom), 0, -Math.sin(this.hurtFrom)), a));
   }
 
+  /** Zielrichtung des letzten Bilds: Bildmitte oder die Stelle unter dem Finger. */
+  readonly ray = new THREE.Vector3(0, 0, -1);
+  /** Ohne Fadenkreuz: Es wird dorthin gezielt, wo der Finger tippt. */
+  fingerOnly = false;
+
+  private aimDir(camera: THREE.PerspectiveCamera): THREE.Vector3 {
+    const a = this.input.aim;
+    if (!a || !this.fingerOnly) return this.lookDir();
+    camera.updateMatrixWorld();
+    return new THREE.Vector3(a.x, a.y, 0.5).unproject(camera).sub(camera.position).normalize();
+  }
+
+  /** Getippt: Was darunter liegt, entscheidet zwischen Benutzen (rechts) und Zuschlagen (links). */
+  private resolveTap(): void {
+    const inp = this.input;
+    if (!inp.tapped) return;
+    inp.clicked.add(this.entity && !(this.entity.kind === 'mob' && reactsTo(this.entity.type, this.held()?.id ?? 0)) ? 0 : 2);
+  }
+
+  /** Welche Maustaste «Halten» am Handy bedeutet: Essen, Bogen und Schild rechts, alles andere links. */
+  holdButton(): 0 | 2 {
+    const def = getItem(this.held()?.id ?? 0);
+    if (!def) return 0;
+    if (def.bow || def.shield) return 2;
+    return def.food && (def.food.always || this.creative || (this.state?.hunger ?? 20) < 20) ? 2 : 0;
+  }
+
   private updateTargets(camera: THREE.PerspectiveCamera): void {
-    const dir = this.lookDir();
+    const dir = this.aimDir(camera);
+    this.ray.copy(dir);
     const o = camera.position;
+    // Mit dem Finger gibt es ohne Berührung kein Ziel (ausser mit Fadenkreuz)
+    if (this.fingerOnly && !this.input.aim) {
+      this.target = this.entity = null;
+      return;
+    }
     const reach = this.creative ? REACH_CREATIVE : REACH_SURVIVAL;
     this.target = raycast(this.world, o.x, o.y, o.z, dir.x, dir.y, dir.z, reach);
     const max = Math.min(this.creative ? REACH_CREATIVE : ENTITY_REACH, this.target?.distance ?? Infinity);

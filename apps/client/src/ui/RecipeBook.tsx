@@ -4,7 +4,7 @@ import { getItem, planRecipe, recipeFits, RECIPES, type Recipe, type Slot } from
 import { currentGame } from './controller';
 import { itemIcon } from './icons';
 import { PixelText } from './PixelText';
-import { playerState, windowState } from './state';
+import { byInput, playerState, windowState } from './state';
 
 /** Zutaten eines Rezepts als Raster (erste passende Variante je Feld). */
 function ingredients(r: Recipe, have: (id: number) => number): { id: number; ok: boolean }[] {
@@ -84,7 +84,7 @@ export function RecipeBook({ size, onHover }: { size: 2 | 3; onHover: (s: Slot) 
             {!recipeFits(detail, size) && <span class="hint">Braucht einen Werktisch.</span>}
           </>
         ) : (
-          <span class="hint">Klick legt die Zutaten ins Raster, Shift-Klick so viele wie möglich.</span>
+          <span class="hint">{byInput('Klick legt die Zutaten ins Raster, Shift-Klick so viele wie möglich.', 'Tippen legt die Zutaten ins Raster, nochmals tippen mehr davon.')}</span>
         )}
       </div>
     </div>

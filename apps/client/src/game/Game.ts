@@ -94,6 +94,9 @@ import {
   loadingText,
   playerState,
   pointerLocked,
+  touchInfo,
+  touchMode,
+  byInput,
   screen,
   selectedSlot,
   showDebug,
@@ -625,7 +628,7 @@ export class Game {
         break;
       case 'mark':
         if (!this.map.points.some((q) => Math.hypot(q.x - ev.x, q.z - ev.z) < 24)) this.map.addPoint({ name: ev.name, x: ev.x, y: 0, z: ev.z });
-        showNotice(`${ev.name} steht jetzt auf deiner Karte (M).`, 4500);
+        showNotice(`${ev.name} steht jetzt auf deiner Karte${byInput(' (M)', '')}.`, 4500);
         break;
       case 'lens':
         this.starSight(ev.x, ev.z);
@@ -639,8 +642,8 @@ export class Game {
         break;
       case 'ride':
         this.player.setRide(ev.mob, ev.seat, ev.x, ev.y, ev.z, ev.yaw, ev.cart);
-        if (ev.mob && ev.cart) showNotice(`Vorwärts und rückwärts schieben an, aussteigen mit ${keyLabel(keybindings.value.sneak[0] ?? 'ShiftLeft')}.`);
-        else if (ev.mob) showNotice(ev.seat === 0 ? `Rudern mit den Lauftasten, aussteigen mit ${keyLabel(keybindings.value.sneak[0] ?? 'ShiftLeft')}.` : `Aussteigen mit ${keyLabel(keybindings.value.sneak[0] ?? 'ShiftLeft')}.`);
+        if (ev.mob && ev.cart) showNotice(`Vorwärts und rückwärts schieben an, aussteigen mit ${this.sneakKey()}.`);
+        else if (ev.mob) showNotice(ev.seat === 0 ? `Rudern mit ${byInput('den Lauftasten', 'dem Steuerknüppel')}, aussteigen mit ${this.sneakKey()}.` : `Aussteigen mit ${this.sneakKey()}.`);
         break;
       case 'death':
         deathMessage.value = ev.message;
@@ -722,7 +725,7 @@ export class Game {
       return false;
     }
     this.map.addPoint(next);
-    showNotice(`Die Skizze zeigt dir: ${next.name}. Schau auf die Karte (M).`, 6000);
+    showNotice(`Die Skizze zeigt dir: ${next.name}. Schau auf die Karte${byInput(' (M)', '')}.`, 6000);
     return true;
   }
 
@@ -743,7 +746,7 @@ export class Game {
     const found = this.placesNear(x, z);
     const fresh = found.filter((f) => !this.map.points.some((q) => Math.hypot(q.x - f.x, q.z - f.z) < 24));
     for (const f of fresh) this.map.addPoint(f);
-    if (fresh.length) showNotice(`Die Sterne weisen dir den Weg: ${fresh.map((f) => f.name).join(', ')}. Schau auf die Karte (M).`, 7000);
+    if (fresh.length) showNotice(`Die Sterne weisen dir den Weg: ${fresh.map((f) => f.name).join(', ')}. Schau auf die Karte${byInput(' (M)', '')}.`, 7000);
     else showNotice(found.length ? 'Diese Orte stehen schon auf deiner Karte.' : 'Über dieser Gegend zeigen die Sterne nichts Neues.', 4500);
   }
 
@@ -760,6 +763,62 @@ export class Game {
     screen.value = 'loading';
   }
 
+  /** Knöpfe am Handy. */
+  pause(): void {
+    if (screen.value === 'playing') this.input.unlock();
+  }
+
+  openMap(): void {
+    if (screen.value !== 'playing') return;
+    this.suppressPause = true;
+    screen.value = 'map';
+    this.input.unlock();
+  }
+
+  turnPlan(): void {
+    this.planTool.rotate();
+  }
+
+  clearPlan(): void {
+    this.planTool.cancel();
+  }
+
+  nextView(): void {
+    this.view = ((this.view + 1) % 3) as 0 | 1 | 2;
+  }
+
+  /** Wirft ein Stück aus dem gewählten Platz weg. */
+  dropOne(): void {
+    this.transport.send({ t: 'drop', all: false });
+  }
+
+  /** Eingabeart an Spieler und Knöpfe weitergeben. */
+  private syncTouch(): void {
+    const touch = touchMode.value;
+    if (this.input.touch !== touch) {
+      const playing = this.input.locked && screen.value === 'playing';
+      this.input.touch = touch;
+      // Wechsel mitten im Spiel (Laptop mit Touchscreen): Maus neu einfangen bzw. freigeben
+      if (playing && !touch) void this.lock(true);
+      else if (playing && document.pointerLockElement) {
+        this.suppressPause = true;
+        document.exitPointerLock();
+      }
+    }
+    this.player.autoJump = settings.value.autoJump;
+    if (!touch) {
+      this.player.fingerOnly = false;
+      return;
+    }
+    const def = getItem(this.player.held()?.id ?? 0);
+    // Was in Blickrichtung fliegt oder gebaut wird, braucht die Bildmitte
+    const centred = !!(def?.bow || def?.throwable || def?.rod || def?.plan);
+    this.player.fingerOnly = settings.value.touchAim === 'finger' && this.view === 0 && !centred;
+    const now = { flying: this.player.body.flying, riding: !!this.player.ride, plan: !!def?.plan, cross: !this.player.fingerOnly };
+    const was = touchInfo.value;
+    if (now.flying !== was.flying || now.riding !== was.riding || now.plan !== was.plan || now.cross !== was.cross) touchInfo.value = now;
+  }
+
   openPlans(): void {
     notice.value = null;
     this.suppressPause = true;
@@ -774,7 +833,7 @@ export class Game {
     this.resume();
     const key = (a: 'turn'): string => keyLabel(keybindings.value[a][0]);
     const has = this.mode === 'creative' || playerState.value?.main.some((s) => getItem(s?.id ?? 0)?.plan);
-    showNotice(has ? `«${name}»: Rechtsklick baut, ${key('turn')} dreht, Linksklick legt weg.` : 'Dafür brauchst du das Werkzeug «Bauplan» in der Hand (Papier, Kohle, Stock).', 5500);
+    showNotice(has ? `«${name}»: ${byInput(`Rechtsklick baut, ${key('turn')} dreht, Linksklick legt weg.`, 'Antippen baut, rechts kannst du ihn drehen und weglegen.')}` : 'Dafür brauchst du das Werkzeug «Bauplan» in der Hand (Papier, Kohle, Stock).', 5500);
   }
 
   /** Beschriftung übernehmen und weiterspielen. */
@@ -813,6 +872,10 @@ export class Game {
     this.suppressPause = true;
     screen.value = 'dailyEnd';
     this.input.unlock();
+  }
+
+  private sneakKey(): string {
+    return byInput(keyLabel(keybindings.value.sneak[0] ?? 'ShiftLeft'), 'dem Knopf rechts');
   }
 
   private showDeath(): void {
@@ -932,6 +995,7 @@ export class Game {
     this.last = now;
     this.seconds += dt;
     this.updateFps(dt);
+    this.syncTouch();
     this.input.update(dt);
     const streamer = this.streamer!;
     const body = this.player.body;
@@ -983,7 +1047,7 @@ export class Game {
     const planning = looking && !!getItem(this.player.held()?.id ?? 0)?.plan;
     this.planTarget = null;
     if (planning) {
-      const [o, d] = [this.renderer.camera.position, this.player.lookDir()];
+      const [o, d] = [this.player.eyeAt, this.player.ray];
       this.planTarget = raycast(this.world, o.x, o.y, o.z, d.x, d.y, d.z, 20);
     }
     this.planTool.update(planning, this.planTarget);
@@ -1199,7 +1263,7 @@ export class Game {
     if (inp.wasPressed('debug')) showDebug.value = !showDebug.value;
     const was = this.prevScreen;
     if (screen.value === 'playing' && was === 'playing') {
-      if (inp.wasPressed('view')) this.view = ((this.view + 1) % 3) as 0 | 1 | 2;
+      if (inp.wasPressed('view')) this.nextView();
       if (inp.wasPressed('hud')) hudHidden.value = !hudHidden.value;
     }
     if (inp.wasPressed('turn') && screen.value === 'playing') this.planTool.rotate();

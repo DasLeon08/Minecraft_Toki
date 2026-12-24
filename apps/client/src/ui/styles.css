@@ -577,6 +577,7 @@ body,
 
 .held-name {
   position: absolute;
+  pointer-events: none;
   bottom: 118px;
   left: 50%;
   transform: translateX(-50%);
@@ -2247,4 +2248,413 @@ button.plan-card:focus-visible {
 
 .boss-lamps i.mark {
   margin-right: 10px;
+}
+
+/* ---------------- Handy: Knöpfe und Fenster für Finger ---------------- */
+.touch {
+  --ts: 1;
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.touch-look {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+.touch-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(48px * var(--ts, 1));
+  height: calc(48px * var(--ts, 1));
+  padding: 0;
+  border: 0;
+  color: #fff;
+  background: rgba(10, 15, 24, 0.42);
+  box-shadow:
+    0 0 0 3px rgba(0, 0, 0, 0.45),
+    inset 3px 3px 0 rgba(255, 255, 255, 0.12),
+    inset -3px -3px 0 rgba(0, 0, 0, 0.3);
+  opacity: 0.9;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.touch-btn.on,
+.touch-btn:active {
+  background: rgba(242, 181, 68, 0.55);
+}
+
+.touch-top {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  display: flex;
+  gap: 10px;
+}
+
+.touch-top .touch-btn,
+.touch-plan .touch-btn {
+  width: calc(42px * var(--ts));
+  height: calc(42px * var(--ts));
+}
+
+.touch-stick {
+  position: absolute;
+  left: calc(20px + env(safe-area-inset-left, 0px));
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  width: calc(128px * var(--ts));
+  height: calc(128px * var(--ts));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 15, 24, 0.3);
+  box-shadow:
+    0 0 0 3px rgba(0, 0, 0, 0.4),
+    inset 0 0 0 3px rgba(255, 255, 255, 0.14);
+  touch-action: none;
+}
+
+.touch-stick.sprint {
+  box-shadow:
+    0 0 0 3px var(--accent),
+    inset 0 0 0 3px rgba(255, 255, 255, 0.2);
+}
+
+.touch-knob {
+  width: 42%;
+  height: 42%;
+  background: rgba(238, 242, 247, 0.6);
+  box-shadow:
+    0 0 0 3px rgba(0, 0, 0, 0.45),
+    inset -4px -4px 0 rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.touch-actions {
+  position: absolute;
+  right: calc(20px + env(safe-area-inset-right, 0px));
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: end;
+  justify-items: end;
+  gap: calc(14px * var(--ts));
+}
+
+.touch-actions .jump {
+  width: calc(76px * var(--ts));
+  height: calc(76px * var(--ts));
+}
+
+.touch-actions .sneak {
+  width: calc(56px * var(--ts));
+  height: calc(56px * var(--ts));
+}
+
+.touch-plan {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 10px;
+}
+
+.touch.mirrored .touch-stick {
+  left: auto;
+  right: calc(20px + env(safe-area-inset-right, 0px));
+}
+
+.touch.mirrored .touch-actions {
+  right: auto;
+  left: calc(20px + env(safe-area-inset-left, 0px));
+}
+
+/* Anzeigen dürfen den Fingern nicht im Weg sein, die Hotbar selbst schon */
+.touch-ui .slot.bag {
+  color: #fff;
+}
+
+.touch-ui .hotbar .num {
+  display: none;
+}
+
+.window-tools {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  display: flex;
+  gap: 10px;
+}
+
+.touch-btn.small {
+  width: 40px;
+  height: 40px;
+}
+
+.touch-ui .window {
+  position: relative;
+}
+
+.touch-ui .window [data-slot] {
+  touch-action: none;
+}
+
+.touch-info {
+  min-height: 1.4em;
+  color: var(--text);
+}
+
+.map-canvas {
+  touch-action: none;
+}
+
+/* Hochformat: Hotbar über die ganze Breite, Daumen darüber */
+@media (max-width: 620px) and (min-height: 481px) {
+  .touch-ui .hotbar {
+    --slot-w: min(44px, calc((100vw - 58px) / 10));
+    gap: 3px;
+    padding: 5px;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .touch-ui .hotbar .slot {
+    width: var(--slot-w);
+    height: var(--slot-w);
+  }
+
+  .touch-ui .hotbar .slot img {
+    width: 80%;
+    height: 80%;
+  }
+
+  .touch-ui .stats {
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+    width: calc(100% - 24px);
+    padding: 0;
+  }
+
+  .touch-ui .xp {
+    bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+    width: calc(100% - 24px);
+    max-width: none;
+  }
+
+  .touch-ui .stat-row {
+    gap: 0;
+  }
+
+  .touch-ui .stat-row img {
+    width: 16px;
+    height: 16px;
+  }
+
+  .touch-stick,
+  .touch-actions {
+    bottom: calc(128px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .touch-ui .compass {
+    top: calc(64px + env(safe-area-inset-top, 0px));
+  }
+}
+
+/* Kleine Bildschirme: Rezepte und Inventar abwechselnd statt nebeneinander */
+@media (max-width: 620px) and (min-height: 481px) {
+  .touch-ui .recipes {
+    width: 100%;
+    padding: 10px 0 0;
+  }
+
+  .touch-ui .win-cols:not(.recipes-open) .recipes,
+  .touch-ui .win-cols.recipes-open .player-grid {
+    display: none;
+  }
+
+  .touch-ui .recipe-list {
+    grid-template-columns: repeat(auto-fill, 42px);
+    max-height: 34vh;
+  }
+
+  .touch-ui .held-name {
+    bottom: auto;
+    top: calc(-1 * (100vh - 190px));
+  }
+}
+
+@media (min-width: 621px) and (min-height: 481px) {
+  .touch-ui .recipe-toggle {
+    display: none;
+  }
+}
+
+/* Querformat am Handy: wenig Höhe */
+@media (max-height: 480px) {
+  .screen {
+    padding: 8px;
+    gap: 10px;
+  }
+
+  .menu {
+    justify-content: safe center;
+    overflow-y: auto;
+  }
+
+  .menu .logo svg {
+    height: 46px;
+  }
+
+  .menu .tagline {
+    margin: 0 0 4px;
+  }
+
+  .menu .footer {
+    position: static;
+  }
+
+  .menu-stack {
+    gap: 8px;
+    width: min(560px, 100%);
+  }
+
+  .menu .btn {
+    min-height: 38px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .map-view {
+    height: 60vh;
+  }
+
+  .touch-ui .window {
+    --slot: 36px;
+    padding: 10px 14px;
+  }
+
+  .touch-ui .window .title {
+    margin-bottom: 8px;
+  }
+
+  .touch-ui .window .slot img {
+    width: 28px;
+    height: 28px;
+  }
+
+  .touch-ui .win-body {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+  }
+
+  .touch-ui .win-body > .win-top {
+    flex-direction: row;
+    gap: 10px;
+    padding: 0;
+  }
+
+  .touch-ui .win-body .player-grid {
+    margin-top: 0;
+  }
+
+  .touch-ui .win-cols {
+    flex-direction: row;
+    gap: 14px;
+  }
+
+  .touch-ui .recipes {
+    width: 220px;
+    padding-left: 12px;
+  }
+
+  .touch-ui .recipe-list {
+    max-height: 120px;
+  }
+
+  .touch-ui .win-cols:not(.recipes-open) .recipes,
+  .touch-ui .win-cols.recipes-open .player-grid {
+    display: none;
+  }
+
+  .touch-ui .win-cols.recipes-open .recipes {
+    width: 330px;
+  }
+
+  .touch-ui .win-cols.recipes-open .recipe-list {
+    grid-template-columns: repeat(7, 40px);
+  }
+
+  .touch-ui .window-tools {
+    top: 6px;
+  }
+
+  .touch-ui .hotbar {
+    bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+    padding: 4px;
+    gap: 3px;
+  }
+
+  .touch-ui .hotbar .slot {
+    width: 40px;
+    height: 40px;
+  }
+
+  .touch-ui .hotbar .slot img {
+    width: 30px;
+    height: 30px;
+  }
+
+  .touch-ui .stats {
+    bottom: 66px;
+    width: 440px;
+  }
+
+  .touch-ui .xp {
+    bottom: 54px;
+    width: 440px;
+  }
+
+  .touch-ui .held-name {
+    bottom: 92px;
+  }
+}
+
+/* Sehr kleine Handys im Querformat */
+@media (max-height: 480px) and (max-width: 660px) {
+  .touch-ui .window {
+    --slot: 30px;
+    padding: 8px 10px;
+  }
+
+  .touch-ui .window .slot img {
+    width: 24px;
+    height: 24px;
+  }
+
+  .touch-ui .window .silhouette {
+    display: none;
+  }
+
+  .touch-ui .win-cols.recipes-open .recipes {
+    width: 270px;
+  }
+
+  .touch-ui .win-cols.recipes-open .recipe-list {
+    grid-template-columns: repeat(5, 40px);
+  }
+
+  .touch-ui .stats,
+  .touch-ui .xp {
+    width: calc(100% - 150px);
+  }
+}
+
+@media (max-height: 480px) and (max-width: 780px) {
+  .touch-stick,
+  .touch-actions {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
 }

@@ -17,8 +17,8 @@ function isTextField(t: EventTarget | null): boolean {
 }
 
 /**
- * Sammelt Tastatur- und Mauseingaben. Mausbewegung wird nur bei aktivem
- * Pointer Lock ausgewertet.
+ * Sammelt Tastatur-, Maus- und Fingereingaben. Mausbewegung wird nur bei aktivem
+ * Pointer Lock ausgewertet; am Handy füllen Knöpfe, Steuerknüppel und Gesten dieselben Felder.
  */
 export class Input {
   private readonly down = new Set<string>();
@@ -32,6 +32,22 @@ export class Input {
   locked = false;
   /** Freier Modus: Der Browser erlaubt kein Einfangen, die Maus steuert trotzdem die Kamera. */
   free = false;
+  /** Finger steuern: Es gibt nichts einzufangen, Mausereignisse (aus Berührungen) zählen nicht. */
+  touch = false;
+  /** Steuerknüppel: rechts bzw. vorwärts positiv, −1 … 1. */
+  stickX = 0;
+  stickY = 0;
+  /** Bildstelle unter dem Finger (−1 … 1, y nach oben), auf die gezielt wird; null = Bildmitte. */
+  aim: { x: number; y: number } | null = null;
+  /** In diesem Bild kurz getippt: Benutzen oder Zuschlagen entscheidet das Spiel. */
+  tapped = false;
+  /** Finger liegt noch auf (die Zielstelle bleibt). */
+  aimHeld = false;
+  /** Gedrückte Knöpfe auf dem Bildschirm, mit dem Zeitpunkt des Loslassens. */
+  private readonly virtual = new Map<Action, number>();
+  private readonly virtualOnce = new Set<Action>();
+  /** Pro Bild, vor der Auswertung (Gesten erkennen dort das Halten). */
+  onUpdate: (() => void) | null = null;
   onLockChange: ((locked: boolean) => void) | null = null;
   private everLocked = false;
   /** Zeitpunkt des Einfangens (Ereigniszeit). */
@@ -68,12 +84,13 @@ export class Input {
     on(window, 'blur', () => {
       this.down.clear();
       this.buttons.clear();
-      if (this.free) this.setLocked(false);
+      if (this.free || this.touch) this.setLocked(false);
     });
     on(document, 'mouseleave', () => {
       this.edgeX = this.edgeY = 0;
     });
     on(document, 'mousemove', (e) => {
+      if (this.touch) return;
       if (this.free) {
         const r = this.element.getBoundingClientRect();
         this.edgeX = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
@@ -85,7 +102,7 @@ export class Input {
       this.mouseDY += e.movementY;
     });
     on(document, 'mousedown', (e) => {
-      if (!this.locked) return;
+      if (!this.locked || this.touch) return;
       this.buttons.add(e.button);
       this.clicked.add(e.button);
       e.preventDefault();
@@ -134,8 +151,7 @@ export class Input {
   private setLocked(locked: boolean): void {
     this.locked = locked;
     if (!locked) {
-      this.buttons.clear();
-      this.down.clear();
+      this.releaseAll();
     }
     this.element.style.cursor = locked && this.free ? 'none' : '';
     this.onLockChange?.(locked);
@@ -143,6 +159,9 @@ export class Input {
 
   /** Pro Frame: Im freien Modus dreht die Kamera weiter, solange die Maus am Rand steht. */
   update(dt: number): void {
+    this.onUpdate?.();
+    const now = performance.now();
+    for (const [a, until] of this.virtual) if (now > until) this.virtual.delete(a);
     if (!this.free || !this.locked) return;
     const push = (v: number): number => (Math.abs(v) < 0.75 ? 0 : (Math.sign(v) * (Math.abs(v) - 0.75)) / 0.25);
     this.mouseDX += push(this.edgeX) * dt * 900;
@@ -150,12 +169,12 @@ export class Input {
   }
 
   isDown(action: Action): boolean {
-    return keybindings.value[action].some((c) => this.down.has(c));
+    return this.virtual.has(action) || keybindings.value[action].some((c) => this.down.has(c));
   }
 
   /** Wurde die Taste seit dem letzten `endFrame` gedrückt? */
   wasPressed(action: Action): boolean {
-    return keybindings.value[action].some((c) => this.pressedOnce.has(c));
+    return this.virtualOnce.has(action) || keybindings.value[action].some((c) => this.pressedOnce.has(c));
   }
 
   isCodeDown(code: string): boolean {
@@ -166,8 +185,29 @@ export class Input {
     return this.pressedOnce.has(code);
   }
 
+  /** Knopf auf dem Bildschirm drücken bzw. loslassen. Kurz Getipptes wirkt mindestens zwei Ticks lang. */
+  press(action: Action, on: boolean): void {
+    if (on) {
+      this.virtual.set(action, Infinity);
+      this.virtualOnce.add(action);
+    } else if (this.virtual.has(action)) this.virtual.set(action, performance.now() + 110);
+  }
+
+  /** Alles loslassen. */
+  private releaseAll(): void {
+    this.buttons.clear();
+    this.down.clear();
+    this.virtual.clear();
+    this.stickX = this.stickY = 0;
+    this.aim = null;
+    this.aimHeld = false;
+  }
+
   endFrame(): void {
     this.pressedOnce.clear();
+    this.virtualOnce.clear();
+    this.tapped = false;
+    if (!this.aimHeld) this.aim = null;
     this.clicked.clear();
     this.mouseDX = 0;
     this.mouseDY = 0;
@@ -182,6 +222,10 @@ export class Input {
     // Tastatur ins Spiel holen: im iframe gehen Tasten sonst an die einbettende Seite (und scrollen sie)
     window.focus();
     this.element.focus({ preventScroll: true });
+    if (this.touch) {
+      this.setLocked(true);
+      return 'locked';
+    }
     if (this.free) {
       this.setLocked(true);
       return 'free';
@@ -218,7 +262,7 @@ export class Input {
   }
 
   unlock(): void {
-    if (this.free) this.setLocked(false);
+    if (this.free || this.touch) this.setLocked(false);
     else if (document.pointerLockElement) document.exitPointerLock();
     // Nur gemerkt, aber nicht (mehr) wirklich eingefangen
     else if (this.locked) this.setLocked(false);

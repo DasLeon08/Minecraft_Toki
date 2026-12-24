@@ -42,6 +42,12 @@ export const selectedSlot = signal(0);
 /** Ess-Fortschritt 0–1 (für die Anzeige). */
 export const eatProgress = signal(0);
 export const pointerLocked = signal(false);
+/** Zuletzt mit dem Finger bedient (Knöpfe auf dem Bildschirm statt Maus und Tastatur). */
+export const touchMode = signal(false);
+/** Was die Knöpfe am Handy gerade bedeuten. */
+export const touchInfo = signal<{ flying: boolean; riding: boolean; plan: boolean; cross: boolean }>({ flying: false, riding: false, plan: false, cross: false });
+/** Beschreibt eine Bedienung passend zum Gerät: für Maus und Tastatur bzw. für die Finger. */
+export const byInput = (keys: string, touch: string): string => (touchMode.value ? touch : keys);
 export const underwater = signal(false);
 export const showDebug = signal(false);
 

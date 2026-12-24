@@ -6,7 +6,10 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 > Arbeitstitel. Alle Namen, Texturen, Sounds und der Code sind eigenständig
 > (siehe [docs/LEGAL.md](docs/LEGAL.md) und [docs/NAMING.md](docs/NAMING.md)).
 
-## Stand: Version 0.6
+## Stand: Version 0.7 (in Arbeit)
+
+**Neu in 0.7**
+- *Handy und Tablet*: Spielen mit den Fingern, hoch und quer. Tippen benutzt, setzt oder schlägt zu, halten baut ab, dazu Steuerknüppel, Springen und Schleichen
 
 **Neu in 0.6.1: Bewegungen**
 - Schlagen, Abbauen, Essen, Bogenspannen, Laufen, Schleichen, Treffer und Umfallen neu animiert, für Hand, Figuren und Kreaturen
@@ -119,6 +122,20 @@ und Rezepte gibt es auch dort; neue Landschaft, Erze und Dörfer nur in neuen We
 | Esc | Pause |
 
 Alle Tasten lassen sich unter Einstellungen → Tastenbelegung ändern.
+
+**Am Handy**
+
+| Finger | Aktion |
+|---|---|
+| Steuerknüppel | laufen · nach vorn über den Rand: sprinten |
+| im Bild ziehen | umschauen |
+| tippen | Block setzen, benutzen, Kreatur schlagen (mit Futter: füttern) |
+| halten | abbauen · essen · Bogen spannen · Schild heben |
+| Knöpfe rechts | springen (doppelt: fliegen im Kreativmodus) · schleichen, sinken oder aussteigen |
+| Hotbar-Platz halten | einzelne Stücke wegwerfen |
+| im Fenster | tippen nimmt und legt ab · halten halbiert · ziehen verschiebt · Doppelpfeil: schnell verschieben |
+
+Zielen mit Fadenkreuz, Grösse der Knöpfe und Steuerknüppel rechts stehen in den Einstellungen.
 
 ## Entwicklung
 

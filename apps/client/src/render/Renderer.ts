@@ -146,7 +146,10 @@ export class Renderer {
     this.camera.updateProjectionMatrix();
   }
 
-  setFov(fov: number): void {
+  /** Senkrechtes Sichtfeld in Grad; im Hochformat (Handy) weiter, damit man seitlich noch genug sieht. */
+  setFov(degrees: number): void {
+    const { aspect } = this.camera;
+    const fov = aspect < 1 ? (Math.atan(Math.tan((degrees * Math.PI) / 360) * aspect ** -0.55) * 360) / Math.PI : degrees;
     if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();

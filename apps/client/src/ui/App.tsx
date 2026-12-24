@@ -32,6 +32,7 @@ import { SignScreen } from './SignScreen';
 import { Button } from './Button';
 import { DailyEnd, DailyHud, DailyScreen } from './DailyScreens';
 import { PixelText } from './PixelText';
+import { TouchControls } from './TouchControls';
 import { Hotbar, InventoryScreen } from './Inventory';
 import {
   bossInfo,
@@ -64,6 +65,9 @@ import {
   showNotice,
   suggestedName,
   underwater,
+  byInput,
+  touchInfo,
+  touchMode,
 } from './state';
 
 function Logo() {
@@ -113,9 +117,6 @@ function FullscreenButton() {
   );
 }
 
-/** Nur Touch, keine Maus: Das Spiel lässt sich dort nicht steuern. */
-const touchOnly = (): boolean => matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
-
 function MainMenu() {
   return (
     <div class="screen menu">
@@ -151,7 +152,6 @@ function MainMenu() {
         </Button>
         <FullscreenButton />
       </div>
-      {touchOnly() && <p class="hint">Dieses Spiel braucht Maus und Tastatur – am besten am Computer spielen.</p>}
       <footer class="footer">
         {GAME_NAME} {GAME_VERSION} · eigenständiges Projekt
       </footer>
@@ -356,7 +356,7 @@ function SettingsScreen() {
         />
         <Slider label="Sichtfeld (FOV)" value={s.fov} min={50} max={110} format={(v) => `${v}°`} onChange={(v) => updateSettings({ fov: v })} />
         <Slider
-          label="Maus-Empfindlichkeit"
+          label="Empfindlichkeit beim Umschauen"
           value={s.sensitivity}
           min={10}
           max={300}
@@ -400,6 +400,28 @@ function SettingsScreen() {
           Kamera wippt beim Laufen
         </label>
         <label class="check">
+          <input type="checkbox" checked={s.autoJump} onChange={(e) => updateSettings({ autoJump: (e.target as HTMLInputElement).checked })} />
+          Von selbst auf Blöcke springen
+        </label>
+        {touchMode.value && (
+          <>
+            <fieldset class="modes inline">
+              <legend>Zielen</legend>
+              <label class="radio">
+                <input type="radio" name="touchaim" checked={s.touchAim === 'finger'} onChange={() => updateSettings({ touchAim: 'finger' })} /> wo der Finger tippt
+              </label>
+              <label class="radio">
+                <input type="radio" name="touchaim" checked={s.touchAim === 'kreuz'} onChange={() => updateSettings({ touchAim: 'kreuz' })} /> mit Fadenkreuz
+              </label>
+            </fieldset>
+            <Slider label="Grösse der Knöpfe" value={s.touchScale} min={70} max={150} step={5} format={(v) => `${v} %`} onChange={(v) => updateSettings({ touchScale: v })} />
+            <label class="check">
+              <input type="checkbox" checked={s.touchLeft} onChange={(e) => updateSettings({ touchLeft: (e.target as HTMLInputElement).checked })} />
+              Steuerknüppel rechts
+            </label>
+          </>
+        )}
+        <label class="check">
           <input
             type="checkbox"
             checked={s.showFps}
@@ -411,9 +433,9 @@ function SettingsScreen() {
           />
           Debug-Anzeige (F3) beim Start einblenden
         </label>
-        <p class="hint">Maus: Linksklick abbauen (halten) oder angreifen · Rechtsklick platzieren, benutzen, essen oder Bogen spannen (halten) · Mittelklick Block wählen · 1–9/Mausrad Hotbar · G Ziele · Esc Pause</p>
+        <p class="hint">{byInput('Maus: Linksklick abbauen (halten) oder angreifen · Rechtsklick platzieren, benutzen, essen oder Bogen spannen (halten) · Mittelklick Block wählen · 1–9/Mausrad Hotbar · G Ziele · Esc Pause', 'Finger: ziehen schaut um · tippen benutzt, setzt oder schlägt zu · halten baut ab, isst oder spannt den Bogen · Steuerknüppel über den Rand nach vorn: sprinten · Hotbar-Platz halten: wegwerfen')}</p>
         <div class="row">
-          <Button onClick={() => (screen.value = 'keys')}>Tastenbelegung …</Button>
+          {!touchMode.value && <Button onClick={() => (screen.value = 'keys')}>Tastenbelegung …</Button>}
           <Button onClick={() => updateSettings({ ...DEFAULT_SETTINGS })}>Zurücksetzen</Button>
           <Button kind="primary" onClick={() => (screen.value = settingsReturn.value)}>
             Fertig
@@ -551,7 +573,7 @@ function Hud() {
       {underwater.value && <div class="underwater" />}
       {burning.value && ps?.mode === 'survival' && <div class="burning" />}
       <HurtFlash />
-      {playing && !ps?.sleeping && <div class={`crosshair ${aiming.value ? 'aim' : ''}`} />}
+      {playing && !ps?.sleeping && (!touchMode.value || touchInfo.value.cross) && <div class={`crosshair ${aiming.value ? 'aim' : ''}`} />}
       {playing && charge < 1 && (
         <div class="charge">
           <div style={{ width: `${Math.round(charge * 100)}%` }} />
@@ -578,7 +600,7 @@ function Hud() {
       {showDebug.value && <DebugOverlay />}
       {playing && !pointerLocked.value && !benchMode && (
         <div class="click-to-play" onClick={() => void currentGame()?.lock()}>
-          Klicken zum Spielen
+          {byInput('Klicken zum Spielen', 'Tippen zum Spielen')}
         </div>
       )}
     </div>
@@ -652,6 +674,7 @@ function PauseMenu() {
             Einstellungen
           </Button>
           <FullscreenButton />
+          {touchMode.value && <Button onClick={() => (currentGame()?.nextView(), currentGame()?.resume())}>Ansicht wechseln</Button>}
           {canSwitchMode && (
             <Button
               onClick={() => {
@@ -782,7 +805,7 @@ function ChatInput() {
         class="chat-input"
         value={text}
         maxLength={200}
-        placeholder="Nachricht … (Enter senden, Esc schliessen)"
+        placeholder={byInput('Nachricht … (Enter senden, Esc schliessen)', 'Nachricht …')}
         onInput={(e) => setText((e.target as HTMLInputElement).value)}
         onKeyDown={(e) => {
           e.stopPropagation();
@@ -793,6 +816,20 @@ function ChatInput() {
           } else if (e.key === 'Escape') currentGame()?.closeChat();
         }}
       />
+      {touchMode.value && (
+        <div class="row">
+          <Button
+            kind="primary"
+            onClick={() => {
+              currentGame()?.sendChat(text);
+              currentGame()?.closeChat();
+            }}
+          >
+            Senden
+          </Button>
+          <Button onClick={() => currentGame()?.closeChat()}>Schliessen</Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -938,9 +975,10 @@ export function App() {
     (s === 'plans' && !!currentGame()) ||
     ((s === 'settings' || s === 'keys') && settingsReturn.value === 'paused');
   return (
-    <div class={`app ${inGame ? 'in-game' : ''}`}>
+    <div class={`app ${inGame ? 'in-game' : ''} ${touchMode.value ? 'touch-ui' : ''}`}>
       <div ref={ref} class="game-container" />
       {!inGame && s !== 'loading' && <div class="backdrop" />}
+      {inGame && s !== 'settings' && s !== 'keys' && <TouchControls />}
       {inGame && s !== 'settings' && s !== 'keys' && <Hud />}
       {s === 'boot' && <div class="screen loading"><Logo /></div>}
       {s === 'menu' && <MainMenu />}

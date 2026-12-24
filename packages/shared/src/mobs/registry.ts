@@ -2,6 +2,7 @@
 import {
   BERRIES,
   BOAT,
+  BOTTLE,
   CART,
   CARROT,
   COOKED_GRUNZEL,
@@ -11,6 +12,8 @@ import {
   COOKED_WOLLBOCK,
   CRYSTAL_SHARD,
   FEATHER,
+  getItem,
+  GLOW_BERRY,
   GOLD_COIN,
   LEATHER,
   LISTENER_FUR,
@@ -23,6 +26,7 @@ import {
   RAW_PICKHUHN,
   RAW_SILBERLING,
   RAW_WOLLBOCK,
+  SHEARS,
   SPORE_POWDER,
   STAR_SHARD,
   THORN,
@@ -546,6 +550,17 @@ export const MOBS: readonly MobDef[] = [
 
 export const HOSTILE_TYPES = [MobType.Moderling, MobType.Dornling, MobType.Krabbler, MobType.Sporling];
 export const ANIMAL_TYPES = [MobType.Wollbock, MobType.Grunzel, MobType.Hornrind, MobType.Pickhuhn];
+
+/** Reagiert diese Kreatur auf «Benutzen» mit dem Gegenstand? Sonst ist Antippen am Handy ein Angriff. */
+export function reactsTo(type: number, held: number): boolean {
+  const def = MOBS[type];
+  if (!def) return false;
+  if (def.brain === 'gefaehrt' || def.brain === 'siedler' || def.brain === 'begleiter' || def.food.includes(held)) return true;
+  if (type === MobType.Wollbock) return held === SHEARS;
+  if (type === MobType.Hornrind) return getItem(held)?.bucket === 'leer';
+  if (type === MobType.Grottling) return held === GLOW_BERRY;
+  return type === MobType.Glutfalter && held === BOTTLE;
+}
 
 /** Anzeige-Flags im Snapshot. */
 export const MobFlag = { Baby: 1, Sheared: 2, Fire: 4, Angry: 8, Dying: 16, Grazing: 32, Love: 64, Sitting: 128 } as const;

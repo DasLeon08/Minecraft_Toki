@@ -1,0 +1,41 @@
+# Nachtschicht
+
+Branch `nacht/neue-welten`, begonnen vom Stand 0.6.1. `main`, `backup`, `legacy`, der Toki-Branch und
+Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
+
+## Ideenliste (nach Nutzen sortiert)
+
+2. **Naturkundebuch** – Kreaturen, Pflanzen, Fische und Orte entdecken, Lohn je Kapitel
+3. **Reittier der Savanne** – zähmen, satteln, reiten
+4. **Kochstelle** – Zutaten frei zu Gerichten mit Wirkung kombinieren
+5. **Fischarten** – je nach Biom, Tageszeit und Wetter, mit Grösse und Rekord
+6. **Himmelsereignisse** – Sternschnuppennacht mit Einschlägen, Nebelmorgen, Sandsturm
+7. **Kletterseil und Seilrutsche** – neue Fortbewegung über Schluchten und in Höhlen
+8. **Nachtansturm aufs Dorf** – mit Glocke, Fackeln und Siedlern verteidigen
+9. **Wanderkrämer** – reisender Händler mit Lasttier und wechselnder Ware
+10. **Generator 6** – Geysirfeld, Aschenland, Herbstwald (nur neue Welten)
+11. **Unterwasserwelt** – Riffe, Perlmuscheln, versunkene Halle, Tauchausrüstung (nur neue Welten)
+12. **Zweiter Endgegner** im Aschenland (nur neue Welten)
+13. **Ausstellen** – Rahmen, Rüstungsständer, Vitrine
+14. **Fahnen und Muster** – eigene Muster am Webstuhl, auch auf dem Schild
+15. **Spieldose** – eigene Melodien aufnehmen, Notenrollen finden
+16. **Bestäuber und Waben** – leuchtende Hummeln, Honig, Kerzen, schneller wachsende Felder
+17. **Rätselruinen** – Dschungelruine und Eisturm (nur neue Welten)
+18. **Neue Tagesaufgaben** – darunter Rennen mit Kahn und Lore
+
+## Erledigt
+
+1. **Handy-Steuerung** – das Spiel läuft jetzt ganz mit den Fingern, hoch und quer: Steuerknüppel, tippen,
+   halten, Knöpfe für Springen und Schleichen, Inventar per Ziehen. Springt von selbst auf Blöcke.
+   *Testen:* am Handy eine Welt öffnen, Block setzen (tippen), abbauen (halten), Inventar (Rucksack rechts unten).
+
+## Fragen an Leon
+
+Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
+
+- **Soll das Spiel auf Toki auch als «spielbar am Handy» gelten?** Annahme: ja, darum kommt die
+  Handy-Steuerung zuerst. Die Angaben für Toki selbst ändere ich erst, wenn du es live stellst.
+
+## Probleme
+
+Keine.

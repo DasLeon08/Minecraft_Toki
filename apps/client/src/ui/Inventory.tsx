@@ -1,13 +1,15 @@
 /** Fenster für Inventar, Werktisch, Schmelze und Truhe sowie der Kreativ-Katalog. */
+import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { BREW_TICKS, CATALOG_ITEMS, getItem, maxDurability, EFFECTS, runeLabel, SMELT_TICKS, TIER_NAMES, type Slot, type WindowSnapshot } from '@blockcraft/shared';
 import { effectTime } from './Effects';
 import { currentGame } from './controller';
 import { itemIcon } from './icons';
+import { PixelIcon } from './PixelIcon';
 import { PixelText } from './PixelText';
 import { RecipeBook } from './RecipeBook';
 import { AnvilInfo, KettleHelp, RuneOffers, OrderCard, TradeList } from './SpecialWindows';
-import { playerState, selectedSlot, textureVersion, windowState } from './state';
+import { byInput, playerState, selectedSlot, textureVersion, touchMode, windowState } from './state';
 
 function Durability({ stack }: { stack: NonNullable<Slot> }) {
   const max = maxDurability(stack.id);
@@ -60,11 +62,73 @@ let dragButton: number | null = null;
 const dragged = new Set<number>();
 const lastClick = { index: -1, at: 0 };
 
+/** Antippen verschiebt sofort (wie Shift-Klick); Schalter im Fenster, nur am Handy. */
+const quickMove = signal(false);
+/** Finger auf einem Platz: tippen = nehmen/ablegen, halten = halbieren bzw. einzeln, ziehen = verschieben. */
+interface Finger {
+  id: number;
+  filled: boolean;
+  timer: ReturnType<typeof setTimeout>;
+  done: boolean;
+}
+let finger: Finger | null = null;
+const SLOT_HOLD_MS = 380;
+
+function slotUnder(x: number, y: number): number | null {
+  const el = document.elementFromPoint(x, y)?.closest('.window [data-slot]');
+  return el ? Number(el.getAttribute('data-slot')) : null;
+}
+
+function fingerDown(e: PointerEvent, index: number, stack: Slot): void {
+  // Keine nachgeahmten Mausklicks, und der Finger soll andere Plätze erreichen
+  e.preventDefault();
+  (e.currentTarget as Element).releasePointerCapture?.(e.pointerId);
+  if (finger) return;
+  const f: Finger = {
+    id: e.pointerId,
+    filled: !!stack && !playerState.value?.cursor,
+    done: false,
+    timer: setTimeout(() => {
+      f.done = true;
+      navigator.vibrate?.(8);
+      currentGame()?.windowClick(index, 1, false);
+    }, SLOT_HOLD_MS),
+  };
+  finger = f;
+  const onMove = (m: PointerEvent): void => {
+    if (m.pointerId === f.id && slotUnder(m.clientX, m.clientY) !== index) clearTimeout(f.timer);
+  };
+  const finish = (u: PointerEvent): void => {
+    if (u.pointerId !== f.id) return;
+    clearTimeout(f.timer);
+    document.removeEventListener('pointermove', onMove);
+    document.removeEventListener('pointerup', finish);
+    document.removeEventListener('pointercancel', finish);
+    finger = null;
+    if (f.done || u.type === 'pointercancel') return;
+    const at = slotUnder(u.clientX, u.clientY);
+    const g = currentGame();
+    if (at === index) g?.windowClick(index, 0, quickMove.value);
+    else if (at !== null && f.filled) {
+      g?.windowClick(index, 0, false);
+      g?.windowClick(at, 0, false);
+    }
+  };
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', finish);
+  document.addEventListener('pointercancel', finish);
+}
+
 export function SlotBox({ index, stack, onHover, kind }: SlotProps) {
   return (
     <div
       class={`slot ${kind ?? ''}`}
       data-slot={index}
+      onPointerDown={(e) => {
+        if (e.pointerType !== 'touch') return;
+        onHover(index, stack);
+        fingerDown(e, index, stack);
+      }}
       onMouseDown={(e) => {
         e.preventDefault();
         const button = e.button === 2 ? 1 : 0;
@@ -325,6 +389,28 @@ function CreativeCatalog({ onHover }: { onHover: (stack: Slot) => void }) {
   );
 }
 
+/** Rezeptbuch offen? Auf kleinen Bildschirmen nimmt es den Platz des Inventars ein. */
+const recipesOpen = signal(false);
+
+/** Rezepte, schnell verschieben und schliessen: am Handy fehlen Umschalttaste und Esc. */
+function WindowTools({ recipes }: { recipes: boolean }) {
+  return (
+    <div class="window-tools">
+      {recipes && (
+        <button type="button" class={`touch-btn small recipe-toggle ${recipesOpen.value ? 'on' : ''}`} aria-label="Rezepte" aria-pressed={recipesOpen.value} onClick={() => (recipesOpen.value = !recipesOpen.value)}>
+          <PixelIcon name="buch" />
+        </button>
+      )}
+      <button type="button" class={`touch-btn small ${quickMove.value ? 'on' : ''}`} aria-label="Schnell verschieben" aria-pressed={quickMove.value} onClick={() => (quickMove.value = !quickMove.value)}>
+        <PixelIcon name="schnell" />
+      </button>
+      <button type="button" class="touch-btn small" aria-label="Schliessen" onClick={() => currentGame()?.closeInventory()}>
+        <PixelIcon name="kreuz" />
+      </button>
+    </div>
+  );
+}
+
 export function InventoryScreen() {
   const w = windowState.value;
   const ps = playerState.value;
@@ -362,6 +448,8 @@ export function InventoryScreen() {
     <div
       class="screen overlay"
       onMouseMove={(e) => setMouse({ x: e.clientX, y: e.clientY })}
+      onPointerDown={(e) => e.pointerType === 'touch' && setMouse({ x: e.clientX, y: e.clientY - 44 })}
+      onPointerMove={(e) => e.pointerType === 'touch' && setMouse({ x: e.clientX, y: e.clientY - 44 })}
       onMouseDown={(e) => {
         // Klick ausserhalb des Fensters: Cursor-Item zurücklegen bzw. Fenster schliessen
         if (e.target === e.currentTarget) currentGame()?.closeInventory();
@@ -372,21 +460,26 @@ export function InventoryScreen() {
         <h2 class="title">
           <PixelText text={creative ? 'Kreativ-Inventar' : (w.title ?? TITLES[w.kind])} px={3} />
         </h2>
+        {touchMode.value && <WindowTools recipes={!creative && (w.kind === 'inventory' || w.kind === 'crafting')} />}
         {creative ? (
           <>
             <CreativeCatalog onHover={(stack) => setHover({ index: null, stack })} />
-            <p class="hint">Klick: Stapel nehmen · Rechtsklick: einzeln · Item auf den Katalog legen löscht es</p>
+            <p class="hint">{byInput('Klick: Stapel nehmen · Rechtsklick: einzeln · Item auf den Katalog legen löscht es', 'Tippen nimmt einen Stapel · Item auf den Katalog legen löscht es')}</p>
             <PlayerGrid from={9} slots={w.slots} onHover={(index, stack) => setHover({ index, stack })} />
           </>
         ) : (
-          <div class="win-cols">
-            <div>
+          <div class={`win-cols ${recipesOpen.value ? 'recipes-open' : ''}`}>
+            <div class="win-body">
               <WindowBody w={w} onHover={(index, stack) => setHover({ index, stack })} />
             </div>
             {(w.kind === 'inventory' || w.kind === 'crafting') && <RecipeBook size={w.kind === 'crafting' ? 3 : 2} onHover={(stack) => setHover({ index: null, stack })} />}
           </div>
         )}
-        <p class="hint">Shift-Klick verschiebt · Rechtsklick halbiert · Zahlentasten tauschen mit der Hotbar · Esc oder Inventar-Taste schliesst</p>
+        {touchMode.value ? (
+          <p class="hint touch-info">{ps.cursor ? tooltipFor(ps.cursor) : hover.stack ? tooltipFor(hover.stack) : 'Tippen nimmt und legt ab · halten halbiert · ziehen verschiebt'}</p>
+        ) : (
+          <p class="hint">Shift-Klick verschiebt · Rechtsklick halbiert · Zahlentasten tauschen mit der Hotbar · Esc oder Inventar-Taste schliesst</p>
+        )}
       </div>
       {ps.cursor && (
         <div class="cursor-item" style={{ left: `${mouse.x - 22}px`, top: `${mouse.y - 22}px` }}>
@@ -395,13 +488,30 @@ export function InventoryScreen() {
           </div>
         </div>
       )}
-      {!ps.cursor && hover.stack && (
+      {!ps.cursor && hover.stack && !touchMode.value && (
         <div class="tooltip" style={{ left: `${mouse.x + 16}px`, top: `${mouse.y + 12}px` }}>
           {tooltipFor(hover.stack)}
         </div>
       )}
     </div>
   );
+}
+
+/** Hotbar-Platz gedrückt halten: Stück für Stück wegwerfen. */
+function holdToDrop(e: PointerEvent, slot: number): void {
+  let timer = setTimeout(function next() {
+    const g = currentGame();
+    if (g && selectedSlot.value !== slot) g.selectSlot(slot);
+    g?.dropOne();
+    navigator.vibrate?.(8);
+    timer = setTimeout(next, 260);
+  }, 520);
+  const stop = (u: PointerEvent): void => {
+    if (u.pointerId !== e.pointerId) return;
+    clearTimeout(timer);
+    for (const t of ['pointerup', 'pointercancel'] as const) document.removeEventListener(t, stop);
+  };
+  for (const t of ['pointerup', 'pointercancel'] as const) document.addEventListener(t, stop);
 }
 
 /** Hotbar aus dem Spielerinventar (Plätze 0–8), links daneben die Nebenhand. */
@@ -419,11 +529,16 @@ export function Hotbar() {
         </div>
       )}
       {slots.map((stack, i) => (
-        <div key={i} class={`slot ${i === sel ? 'active' : ''}`} onClick={() => currentGame()?.selectSlot(i)}>
+        <div key={i} class={`slot ${i === sel ? 'active' : ''}`} onClick={() => currentGame()?.selectSlot(i)} onPointerDown={(e) => e.pointerType === 'touch' && stack && holdToDrop(e, i)} onContextMenu={(e) => e.preventDefault()}>
           <ItemView stack={stack} />
           <span class="num">{i + 1}</span>
         </div>
       ))}
+      {touchMode.value && (
+        <button type="button" class="slot bag" aria-label="Inventar" onClick={() => currentGame()?.openInventory()}>
+          <PixelIcon name="tasche" />
+        </button>
+      )}
       {held && (
         <div class="held-name" key={`${sel}-${held.id}`}>
           {getItem(held.id)?.name}

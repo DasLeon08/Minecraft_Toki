@@ -219,6 +219,8 @@ export class HandRenderer {
 
   render(renderer: THREE.WebGLRenderer, aspect: number): void {
     this.camera.aspect = aspect;
+    // Hochformat (Handy): weiter aufziehen, sonst läge die Hand ausserhalb des Bilds
+    this.camera.fov = aspect < 1.25 ? (2 * Math.atan((Math.tan(Math.PI / 6) * 1.25) / aspect) * 180) / Math.PI : 60;
     this.camera.updateProjectionMatrix();
     renderer.autoClear = false;
     renderer.clearDepth();

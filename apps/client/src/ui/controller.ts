@@ -28,7 +28,24 @@ import { benchMode, env, testMode } from '../config/env';
 import { Game, type GameOptions, type JoinedInfo } from '../game/Game';
 import { WorldStore, type WorldMeta } from '../storage/WorldStore';
 import {
-  dailyInfo, mapPoints, chatLog, errorText, invitedCode, mpStatus, openedPlan, playerState, shareState, roomInfo, screen, showNotice, suggestedName, windowState, worldRules } from './state';
+  dailyInfo,
+  mapPoints,
+  chatLog,
+  errorText,
+  invitedCode,
+  mpStatus,
+  openedPlan,
+  playerState,
+  shareState,
+  roomInfo,
+  screen,
+  showNotice,
+  suggestedName,
+  windowState,
+  worldRules,
+  touchMode,
+} from './state';
+import { touchDevice } from '../settings';
 
 export const worlds = signal<WorldMeta[]>([]);
 export const worldSizes = signal<Record<string, number>>({});
@@ -54,7 +71,23 @@ export function hasWebGL2(): boolean {
   }
 }
 
+/** Merkt sich, ob zuletzt ein Finger oder eine Maus bedient hat. */
+function watchInput(): void {
+  touchMode.value = touchDevice();
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.pointerType === 'touch') touchMode.value = true;
+      else if (e.pointerType === 'mouse') touchMode.value = false;
+    },
+    true,
+  );
+  // iOS vergrössert die Seite sonst mit zwei Fingern
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+}
+
 export async function boot(): Promise<void> {
+  watchInput();
   if (!hasWebGL2()) {
     errorText.value = 'Dein Browser unterstützt kein WebGL 2. Bitte nutze einen aktuellen Chrome, Edge, Firefox oder Safari.';
     screen.value = 'error';

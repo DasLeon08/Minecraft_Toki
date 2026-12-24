@@ -4,7 +4,7 @@ import { getItemByKey } from '@blockcraft/shared';
 import { REGION, type Region, type Waypoint } from '../map/WorldMap';
 import { currentGame } from './controller';
 import { PixelText } from './PixelText';
-import { hudHidden, mapPoints, playerState, screen } from './state';
+import { byInput, hudHidden, mapPoints, playerState, screen } from './state';
 
 const tiles = new WeakMap<Region, { canvas: HTMLCanvasElement; version: number }>();
 
@@ -127,6 +127,7 @@ export function MapScreen() {
   const start = currentGame()?.mapInfo();
   const view = useRef<View>({ x: start?.x ?? 0, z: start?.z ?? 0, zoom: 2 });
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
   const [picked, setPicked] = useState<{ x: number; z: number } | null>(null);
   const [at, setAt] = useState({ x: Math.floor(start?.x ?? 0), z: Math.floor(start?.z ?? 0) });
   const [name, setName] = useState('');
@@ -183,11 +184,22 @@ export function MapScreen() {
             <canvas
               ref={ref}
               class="map-canvas"
-              onMouseDown={(e) => {
-                drag.current = { x: e.clientX, y: e.clientY, moved: false };
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                // Der zweite Finger zoomt: weder ziehen noch auswählen
+                drag.current = pointers.current.size > 1 ? null : { x: e.clientX, y: e.clientY, moved: false };
               }}
-              onMouseMove={(e) => {
+              onPointerMove={(e) => {
                 setAt(toWorld(e));
+                const old = pointers.current.get(e.pointerId);
+                if (old && pointers.current.size === 2) {
+                  const other = [...pointers.current].find(([id]) => id !== e.pointerId)![1];
+                  const before = Math.hypot(old.x - other.x, old.y - other.y);
+                  zoom(Math.hypot(e.clientX - other.x, e.clientY - other.y) / Math.max(1, before));
+                  pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                  return;
+                }
                 const d = drag.current;
                 if (!d || !(e.buttons & 1)) return;
                 const [dx, dy] = [e.clientX - d.x, e.clientY - d.y];
@@ -196,8 +208,13 @@ export function MapScreen() {
                 view.current.z -= dy / view.current.zoom;
                 drag.current = { x: e.clientX, y: e.clientY, moved: true };
               }}
-              onMouseUp={(e) => {
+              onPointerUp={(e) => {
+                pointers.current.delete(e.pointerId);
                 if (drag.current && !drag.current.moved) setPicked(toWorld(e));
+                drag.current = null;
+              }}
+              onPointerCancel={(e) => {
+                pointers.current.delete(e.pointerId);
                 drag.current = null;
               }}
               onWheel={(e) => {
@@ -235,7 +252,7 @@ export function MapScreen() {
               <PixelText text="Punkt setzen" px={2} />
             </button>
             <div class="map-list">
-              {mapPoints.value.length === 0 && <p class="hint">Klick auf die Karte wählt eine Stelle. Ohne Klick zählt dein Standort.</p>}
+              {mapPoints.value.length === 0 && <p class="hint">{byInput('Klick auf die Karte wählt eine Stelle. Ohne Klick zählt dein Standort.', 'Tippe auf die Karte, um eine Stelle zu wählen. Sonst zählt dein Standort. Zwei Finger zoomen.')}</p>}
               {mapPoints.value.map((p) => (
                 <div key={p.id} class="map-item">
                   <button
