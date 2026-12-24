@@ -72,6 +72,11 @@ export class Mob {
   modeTicks = 0;
   sitting = false;
 
+  /** Gehört zu einem laufenden Nachtansturm (wird nicht gespeichert). */
+  raid = false;
+  /** Vom Horn des Nachtvogts angetrieben: verbleibende Ticks. */
+  rally = 0;
+
   // KI
   target = 0;
   angry = 0;

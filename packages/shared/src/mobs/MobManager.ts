@@ -144,7 +144,7 @@ export class MobManager {
 
   private despawn(m: Mob): boolean {
     // Die Fahlmotte räumt sich selbst auf (Kokon und Laternen)
-    if (m.persistent || m.def.brain === 'motte' || m.def.brain === 'irrlicht') return false;
+    if (m.persistent || m.raid || m.def.brain === 'motte' || m.def.brain === 'irrlicht') return false;
     let near = Infinity;
     for (const p of this.sim.players.values()) near = Math.min(near, Math.hypot(p.x - m.x, p.y - m.y, p.z - m.z));
     if (near > 110 || (near > 40 && this.sim.rand(600) === 0)) {

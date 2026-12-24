@@ -91,6 +91,7 @@ import {
   mapPoints,
   notice,
   bossInfo,
+  raidInfo,
   buildInfo,
   signEdit,
   hurtAt,
@@ -700,6 +701,9 @@ export class Game {
       case 'boss':
         bossInfo.value = ev.health > 0 ? { name: ev.name, health: ev.health, lit: ev.lit, blind: ev.blind } : null;
         break;
+      case 'raid':
+        raidInfo.value = ev.raid;
+        break;
       case 'mark':
         if (!this.map.points.some((q) => Math.hypot(q.x - ev.x, q.z - ev.z) < 24)) this.map.addPoint({ name: ev.name, x: ev.x, y: 0, z: ev.z });
         showNotice(`${ev.name} steht jetzt auf deiner Karte${byInput(' (M)', '')}.`, 4500);
@@ -869,6 +873,7 @@ export class Game {
     this.hasSave = true;
     this.phase = 'loading';
     bossInfo.value = null;
+    raidInfo.value = null;
     this.suppressPause = true;
     loadingProgress.value = 0;
     loadingText.value = 'Die Sterne ziehen vorbei …';
@@ -1619,6 +1624,7 @@ export class Game {
     sleepInfo.value = null;
     buildInfo.value = null;
     bossInfo.value = null;
+    raidInfo.value = null;
     this.planTool.dispose();
     burning.value = false;
     aiming.value = false;

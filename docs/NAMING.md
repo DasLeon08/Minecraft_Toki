@@ -159,6 +159,10 @@ der Kampf dreht sich um Licht, das die Spieler entzünden und die Motte wieder f
 | Fundstelle | Aufgewühlte Erde bzw. Sandverwehung mit Beute (`registry/finds.ts`) |
 | Kletterseil | Hanfseil mit eisernem Haken; hängen, werfen, spannen (`sim/ropes.ts`) |
 | Seilrolle | Holzrolle auf Pfosten, an Wand oder Decke; Ende einer Seilrutsche (`physics/zip.ts`) |
+| Nachtansturm | Angriff auf ein Dorf in drei Wellen; Ziel ist der Dorfstein, dessen «Mut» schwindet (`sim/raids.ts`) |
+| Schattling | Kleine Kapuzengestalt ohne Beine mit blassen Augen; weicht Schlägen aus |
+| Nachtvogt | Gerüsteter Anführer mit Geweihhelm, Umhang, Streitkolben und Horn |
+| Horn des Nachtvogts | Vertreibt Gegner; nachts im Dorf ruft es den Ansturm herbei |
 | Gerichte | Gemüsesuppe, Bauerntopf, Jägertopf, Grillplatte, Fischsuppe, Meeresallerlei, Pilzpfanne, Kornbrei, Süsser Brei, Beerengrütze, Kräutertee, Festmahl, Zweifelhafte Brühe |
 
 Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –

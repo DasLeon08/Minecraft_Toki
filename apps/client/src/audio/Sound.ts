@@ -95,6 +95,15 @@ export class Sound {
     return { gain, pan: Math.max(-1, Math.min(1, right)) };
   }
 
+  /** Laute Quellen sind auch weit weg zu hören: höchstens `max` Blöcke entfernt abspielen. */
+  private near(x: number | undefined, y: number | undefined, z: number | undefined, max: number): [number?, number?, number?] {
+    if (x === undefined || y === undefined || z === undefined) return [];
+    const l = this.listener;
+    const d = Math.hypot(x - l.x, y - l.y, z - l.z);
+    const k = d > max ? max / d : 1;
+    return [l.x + (x - l.x) * k, l.y + (y - l.y) * k, l.z + (z - l.z) * k];
+  }
+
   private burst(mat: Material, volume: number, x?: number, y?: number, z?: number, pitch = 1): void {
     const ctx = this.ctx;
     if (!ctx || !this.noise || !this.fx) return;
@@ -235,6 +244,13 @@ export class Sound {
         return v(95, 'sine', [260, 180], { wobble: 9, noise: 0.3, vol: 0.6 });
       case MobType.Irrlicht:
         return;
+      case MobType.Schattling:
+        // Heiseres Kichern
+        for (let i = 0; i < (kind === 'idle' ? 4 : 2); i++) setTimeout(() => this.voice({ freq: (460 - i * 40) * k, len: 0.07, glide: [1.4, 0.8], type: 'sawtooth', form: [1300, 2300], noise: 0.6, vol: 0.24 }, x, y, z), i * 80);
+        return;
+      case MobType.Nachtvogt:
+        this.burst('stone', 0.4, x, y, z, 0.5);
+        return v(58, 'sawtooth', [210, 380], { noise: 0.5, wobble: 5, vol: 0.8, glide: 0.9 });
       case MobType.Glutfalter:
         if (kind !== 'idle') this.tone(1900, 1200, 0.12, 0.08, 'sine', x, y, z);
         return;
@@ -436,6 +452,14 @@ export class Sound {
         break;
       case 'splash':
         this.burst('water', 0.5, x, y, z);
+        break;
+      case 'horn':
+        // Zwei tiefe, blecherne Stösse; weithin zu hören
+        for (const [at, f] of [[0, 98], [520, 131]] as const)
+          setTimeout(() => {
+            this.voice({ freq: f, len: at ? 1.3 : 0.45, glide: [1.05, 0.94], type: 'sawtooth', form: [420, 760], wobble: 5, vol: 0.9 }, ...this.near(x, y, z, 14));
+            this.voice({ freq: f * 1.5, len: at ? 1.2 : 0.4, glide: [1.04, 0.95], type: 'square', form: [600, 1100], wobble: 5, vol: 0.3 }, ...this.near(x, y, z, 14));
+          }, at);
         break;
       case 'wisp':
         // Zwei gläserne Töne, die ineinander übergehen

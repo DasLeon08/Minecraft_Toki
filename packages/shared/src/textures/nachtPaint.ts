@@ -131,6 +131,10 @@ export const NACHT_ITEM_PAINTERS: Partial<Record<TextureName, Painter>> = {
   blindling: kind(SLIM, 0xe0b8b0, 0xf6dcd4, 0xd090a0, 0xfff4f0, 0xe0b8b0),
   bartkoenig: kind(CATFISH, 0x9a7420, 0xe0b840, 0x6a3a7a, 0xf8e8a8, 0x141418, 0xffffff),
   fisch_gebraten: kind(SLIM, 0x8a5426, 0xbc7c3c, 0x6e3e1a, 0xe0b070),
+  vogthorn: sprite(
+    ['', '...........kkk..', '..........kLllk.', '..........klmmk.', '.........kLlmk..', '........kLlmk...', '.......kGGgk....', '......kLlmk.....', '.....kLlmk......', '...kkLlmk.......', '..kLLlmk........', '.kLllmk.........', '.kGgmkk.........', '.kggk...........', '..kk............'],
+    { k: 0x2a2018, l: 0xcfc0a0, L: 0xeee4cc, m: 0x9a8a6a, g: 0x4a3a7a, G: 0x7a68b8 },
+  ),
   bruehe: bowl(0x6a7a3a, 0x86964a, [[5, 6, 0x9a4a8a], [9, 7, 0x3a4a20], [7, 8, 0xb0c060], [10, 6, 0x3a4a20], [4, 8, 0x9a4a8a]]),
   // Messingrohr in zwei Auszügen, vorn die Linse
   fernglas: sprite(

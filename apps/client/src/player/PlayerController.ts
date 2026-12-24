@@ -694,6 +694,13 @@ export class PlayerController {
       }
       return true;
     }
+    if (def.horn) {
+      if (click) {
+        this.send({ t: 'throwItem' });
+        this.onSwing?.();
+      }
+      return true;
+    }
     if (def.sketch) {
       if (click && this.onSketch?.()) {
         this.send({ t: 'throwItem' });

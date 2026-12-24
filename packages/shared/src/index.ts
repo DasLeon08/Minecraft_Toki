@@ -73,3 +73,4 @@ export * from './sim/fish';
 export * from './sim/skyEvents';
 export * from './sim/ropes';
 export * from './physics/zip';
+export * from './sim/raids';

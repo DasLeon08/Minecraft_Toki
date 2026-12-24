@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import type { ChapterId, PlayerSnapshot, WindowSnapshot, WorldRules } from '@blockcraft/shared';
+import type { RaidView, ChapterId, PlayerSnapshot, WindowSnapshot, WorldRules } from '@blockcraft/shared';
 import type { Waypoint } from '../map/WorldMap';
 import type { ShareState } from '../net/toki';
 
@@ -136,6 +136,8 @@ export const burning = signal(false);
 /** Schrifttafel, die gerade beschriftet wird. */
 export const signEdit = signal<{ x: number; y: number; z: number; lines: string[] } | null>(null);
 /** Endgegner in der Nähe: Lebensbalken und brennende Laternen. */
+/** Laufender Nachtansturm in der Nähe. */
+export const raidInfo = signal<RaidView | null>(null);
 export const bossInfo = signal<{ name: string; health: number; lit: number; blind: boolean } | null>(null);
 /** Laufende Tagesaufgabe: Restzeit in Sekunden, Punkte und erfüllte Aufgaben. */
 export const dailyInfo = signal<{ day: number; left: number; points: number; reached: string[]; dead: boolean } | null>(null);

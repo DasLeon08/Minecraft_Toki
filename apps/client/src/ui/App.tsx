@@ -38,6 +38,7 @@ import { TouchControls } from './TouchControls';
 import { Hotbar, InventoryScreen } from './Inventory';
 import {
   bossInfo,
+  raidInfo,
   buildInfo,
   aiming,
   attackCharge,
@@ -592,6 +593,7 @@ function Hud() {
       {playing && <CatchToast />}
       {buildInfo.value && <BuildBar info={buildInfo.value} />}
       {bossInfo.value && <BossBar />}
+      {raidInfo.value && <RaidBar />}
       <DailyHud />
       {playing && eatProgress.value > 0 && (
         <div class="eat-bar">
@@ -941,6 +943,24 @@ function ErrorScreen() {
 }
 
 /** Lebensbalken der Fahlmotte; die Punkte zeigen, wie viele Sternlaternen brennen. */
+/** Nachtansturm: Mut des Dorfes, Welle und verbliebene Gegner. */
+function RaidBar() {
+  const r = raidInfo.value!;
+  const text = r.phase === 'welle' ? `Welle ${r.wave} von ${r.waves} · noch ${r.left}` : r.phase === 'warnung' ? `Sie kommen in ${r.seconds} s` : `Nächste Welle in ${r.seconds} s`;
+  return (
+    <div class={`boss-bar raid ${r.courage < 35 ? 'low' : ''}`}>
+      <b>
+        <PixelText text={`Ansturm auf ${r.village}`} px={2} />
+      </b>
+      <span class="boss-life" title="Mut des Dorfes">
+        <i style={{ width: `${r.courage}%` }} />
+        <em>Mut {r.courage}</em>
+      </span>
+      <small>{text}</small>
+    </div>
+  );
+}
+
 function BossBar() {
   const b = bossInfo.value!;
   return (

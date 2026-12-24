@@ -290,18 +290,23 @@ export class Orders {
       if (rest) sim.throwItem(p, rest);
     }
     sim.dropXp(o.xp, p.x, p.y + 0.6, p.z);
-    const before = standingOf(p.fame.get(o.village) ?? 0);
-    p.fame.set(o.village, Math.min(999, (p.fame.get(o.village) ?? 0) + o.fame));
-    const after = standingOf(p.fame.get(o.village)!);
     p.dirty = true;
     sim.goal(p, 'auftrag');
     sim.sound('order', m.x, m.y + 1, m.z, undefined, 1.3);
     sim.particles('heart', m.x, m.y + 1.9, m.z, 6);
-    if (after > before) {
-      const v = this.villageView(p, m);
-      sim.notice(p, `Dein Ansehen${v ? ` in ${v.name}` : ''} steigt: ${STANDING_NAMES[after]}. Die Siedler machen dir bessere Angebote.`);
-      if (after === 3) sim.goal(p, 'ehrengast');
-    }
+    this.praise(p, o.village, o.fame);
+  }
+
+  /** Ansehen in einem Dorf ändern (`key` = Lage des Dorfsteins); eine neue Stufe wird gemeldet. */
+  praise(p: PlayerState, key: string, fame: number): void {
+    const old = p.fame.get(key) ?? 0;
+    p.fame.set(key, Math.max(0, Math.min(999, old + fame)));
+    p.dirty = true;
+    const after = standingOf(p.fame.get(key)!);
+    if (after <= standingOf(old)) return;
+    const [x, z] = key.split(',').map(Number);
+    this.sim.notice(p, `Dein Ansehen${Number.isFinite(z) ? ` in ${villageName(this.sim.seed, x, z)}` : ''} steigt: ${STANDING_NAMES[after]}. Die Siedler machen dir bessere Angebote.`);
+    if (after === 3) this.sim.goal(p, 'ehrengast');
   }
 
   drop(p: PlayerState, index: number): void {

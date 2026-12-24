@@ -233,6 +233,22 @@ const PAINTERS: Record<string, Painter> = {
   },
   schlick_gesicht: face((c, rng) => patches(c, rng, [0x4a4030, 0x5c503a, 0x6e6046], 4, 0.5), ['...........', '.gG.....Gg.', '.gg.....gg.', '...........', '..k.k.k.k..'], { g: 0xc8d85a, G: 0xf8ffc0, k: 0x1c160e }),
   schilfhalm: (c) => c.fill((_x, y) => (y < 3 ? 0x6e4a28 : y % 4 === 0 ? 0x9cb04c : 0x7a943c)),
+  // Schattling und Nachtvogt
+  schattling: hide([0x241c34, 0x322748, 0x1a1428]),
+  schattling_saum: (c, rng) => {
+    patches(c, rng, [0x241c34, 0x322748, 0x1a1428], 4, 0.5);
+    for (let x = 0; x < S; x += 2) for (let y = 1 + ((x * 5) % 3); y < 5; y++) c.set(x, y, 0x0e0a18);
+  },
+  schattling_gesicht: face(hide([0x120c1e, 0x1a1428, 0x120c1e]), ['.......', '.......', '.ww.ww.', '.wW.Ww.', '.......', '..vvv..'], { w: 0xa8f0d8, W: 0xffffff, v: 0x4a3a6a }),
+  schattling_hand: plain(0x6a5a8a),
+  vogt: (c) => c.fill((x, y) => (y % 8 === 7 || x % 8 === 7 ? 0x1e2230 : (x + y * 3) % 13 === 0 ? 0x5a647c : y % 8 === 0 ? 0x4a546c : 0x363e54)),
+  vogt_umhang: (c, rng) => {
+    patches(c, rng, [0x3a2a6a, 0x46347c, 0x2e2058], 4, 0.4);
+    for (let y = 0; y < S; y++) c.set((y * 7) % S, y, 0x5c489a);
+  },
+  vogt_gesicht: face((c) => c.fill((x, y) => ((x + y) % 7 === 0 ? 0x4a546c : 0x363e54)), ['.........', '.........', '.kkkkkkk.', '.kaakaak.', '.kkkkkkk.', '...kkk...', '...k.k...', '...k.k...'], { k: 0x0c0e16, a: 0xff7a3a }),
+  geweih: stem(0xcabb9a, 0xa8966e),
+  vogt_horn: stem(0xe6dcc4, 0xb8a888),
   // Irrlicht: heller Kern, zwei blasse Hüllen
   irrlicht_kern: plain(0xf4fffc),
   irrlicht: (c) => c.fill((x, y) => ((x + y) % 4 === 0 ? 0xd8fff6 : (x * 3 + y) % 5 < 2 ? 0x7ae8d8 : 0x9af4e6)),

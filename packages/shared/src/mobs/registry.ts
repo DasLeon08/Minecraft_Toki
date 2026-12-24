@@ -30,6 +30,8 @@ import {
   SHEARS,
   SPORE_POWDER,
   STAR_SHARD,
+  IRON_INGOT,
+  VOGT_HORN,
   THORN,
   THREAD,
   WHEAT_ITEM,
@@ -64,9 +66,11 @@ export enum MobType {
   Lauscher = 22,
   Huepfer = 23,
   Irrlicht = 24,
+  Schattling = 25,
+  Nachtvogt = 26,
 }
 
-export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter' | 'fahlfalter' | 'motte' | 'lauscher' | 'huepfer' | 'irrlicht';
+export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter' | 'fahlfalter' | 'motte' | 'lauscher' | 'huepfer' | 'irrlicht' | 'schattling' | 'vogt';
 
 export interface MobDef {
   type: MobType;
@@ -587,6 +591,45 @@ export const MOBS: readonly MobDef[] = [
     sunWeak: false,
     pitch: 2.8,
     loot: () => [],
+  },
+  {
+    // Kommt nur beim Nachtansturm (siehe sim/raids.ts und mobs/raider.ts)
+    type: MobType.Schattling,
+    key: 'schattling',
+    name: 'Schattling',
+    killer: 'einem Schattling',
+    hostile: true,
+    brain: 'schattling',
+    health: 9,
+    width: 0.55,
+    height: 1,
+    speed: 0.098,
+    attack: 2,
+    heavy: 0,
+    xp: [3, 5],
+    food: [],
+    sunWeak: true,
+    pitch: 1.9,
+    loot: (r) => [...stack(GLIMM_DUST[0], n(r, 0, 2)), ...(r() < 0.2 ? stack(GOLD_COIN, 1) : [])],
+  },
+  {
+    type: MobType.Nachtvogt,
+    key: 'nachtvogt',
+    name: 'Nachtvogt',
+    killer: 'dem Nachtvogt',
+    hostile: true,
+    brain: 'vogt',
+    health: 70,
+    width: 0.9,
+    height: 2.5,
+    speed: 0.066,
+    attack: 7,
+    heavy: 0.7,
+    xp: [40, 50],
+    food: [],
+    sunWeak: true,
+    pitch: 0.45,
+    loot: (r) => [{ id: VOGT_HORN, count: 1 }, ...stack(GOLD_COIN, n(r, 4, 9)), ...stack(IRON_INGOT, n(r, 2, 5))],
   },
 ];
 

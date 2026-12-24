@@ -198,6 +198,8 @@ export class PlayerState {
   /** Hängt an einer Seilrutsche; seither zurückgelegte Blöcke. */
   zip = false;
   zipped = 0;
+  /** Tick, in dem zuletzt das Horn geblasen wurde. */
+  hornAt = -10000;
   /** Seilrolle, an der ein angefangenes Seil festgemacht ist. */
   ropeFrom: [number, number, number] | null = null;
   /** Senkrechte Bewegung im letzten Tick (für kritische Treffer). */

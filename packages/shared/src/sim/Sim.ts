@@ -11,6 +11,7 @@ import type { ItemEntity, ItemEntitySnapshot } from '../entity/ItemEntity';
 import type { Biome } from '../gen/biomes';
 import type { WorldGenerator } from '../gen/generator';
 import { ROPE } from '../registry/blocksNacht';
+import { Raids } from './raids';
 import { Ropes } from './ropes';
 import { SkyEvents } from './skyEvents';
 import { roomAt, standHeight } from '../world/stand';
@@ -187,6 +188,7 @@ export class Sim {
   readonly codex = new Codex(this);
   readonly sky = new SkyEvents(this);
   readonly ropes = new Ropes(this);
+  readonly raids = new Raids(this);
   /** Geräusche der letzten Sekunden (Lauscher, Horchsteine). */
   readonly noises: Noise[] = [];
   readonly itemManager: ItemManager;
@@ -541,6 +543,10 @@ export class Sim {
         this.releaseBow(p, !!msg.cancel);
         break;
       case 'throwItem':
+        if (getItem(p.heldId() ?? 0)?.horn) {
+          this.raids.blow(p);
+          break;
+        }
         if (getItem(p.heldId() ?? 0)?.sketch) {
           p.consumeHeld();
           this.sound('order', p.x, p.y + 1.4, p.z, undefined, 1.5);
@@ -1306,6 +1312,11 @@ export class Sim {
     }
   }
 
+  /** Lage aller Dorfsteine in der geladenen Umgebung. */
+  villageStones(): [number, number, number][] {
+    return [...this.villages].map((k) => keyPos(k) as [number, number, number]);
+  }
+
   /** Nächster bekannter Dorfstein im Umkreis (x, z). */
   villageNear(x: number, z: number, range: number): [number, number] | null {
     let best: [number, number] | null = null;
@@ -1394,6 +1405,7 @@ export class Sim {
     this.codex.tick();
     this.sky.tick();
     this.ropes.tick();
+    this.raids.tick();
     while (this.noises.length && this.tickCount - this.noises[0].tick > 40) this.noises.shift();
     this.tickStructures();
     this.tickSleep();

@@ -2,6 +2,7 @@
  * Nachrichten zwischen Client und Simulation. Im Singleplayer werden sie
  * direkt übergeben (LocalTransport), im Multiplayer (Phase 3) über WebSocket.
  */
+import type { RaidView } from './raids';
 import type { ChapterId } from './codexEntries';
 import type { ItemEntitySnapshot } from '../entity/ItemEntity';
 import type { Slot, WindowKind } from './inventory';
@@ -154,7 +155,8 @@ export type SoundName =
   | 'bell'
   | 'drink'
   | 'simmer'
-  | 'wisp';
+  | 'wisp'
+  | 'horn';
 
 export type ParticleKind = 'break' | 'hit' | 'crit' | 'smoke' | 'spores' | 'heart' | 'splash' | 'flame' | 'crumble' | 'rune' | 'land' | 'growth' | 'explosion' | 'note';
 
@@ -201,6 +203,8 @@ export type ServerEvent =
   | { t: 'lid'; x: number; y: number; z: number; open: boolean }
   /** Inhalt und Zustand einer Kochstelle. */
   | { t: 'pot'; x: number; y: number; z: number; items: number[]; cook: number; burn: number; ready: boolean; served: number }
+  /** Stand eines Nachtansturms in der Nähe (null = vorbei). */
+  | { t: 'raid'; raid: RaidView | null }
   /** Verbindungen einer Seilrolle. */
   | { t: 'links'; x: number; y: number; z: number; links: [number, number, number][] }
   /** Angefangenes Seil in der eigenen Hand (null = losgelassen). */

@@ -134,6 +134,8 @@ export interface ItemDef {
   shield?: boolean;
   /** Selbst gekochtes Gericht (Werte stehen am Stapel). */
   dish?: boolean;
+  /** Horn: Rechtsklick bläst es. */
+  horn?: boolean;
   /** Rechtsklick halten: vergrössert die Sicht. */
   zoom?: boolean;
   /** Bauplan-Werkzeug: Ecken markieren und Pläne einsetzen. */
@@ -405,6 +407,8 @@ export type FishKey = keyof typeof FISH_KINDS;
 export const FISH_ITEMS = {} as Record<FishKey, number>;
 for (const key of Object.keys(FISH_KINDS) as FishKey[]) FISH_ITEMS[key] = food(key, FISH_KINDS[key][0], FISH_KINDS[key][1], 0.5);
 export const COOKED_FISH = food('fisch_gebraten', 'Gebratener Fisch', 6, 8);
+/** Beute des Nachtvogts: vertreibt Gegner, nachts im Dorf fordert es einen Ansturm heraus. */
+export const VOGT_HORN = mat('vogthorn', 'Horn des Nachtvogts', { maxStack: 1, horn: true });
 
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [

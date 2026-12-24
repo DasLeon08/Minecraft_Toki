@@ -5,7 +5,6 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 
 ## Ideenliste (nach Nutzen sortiert)
 
-8. **Nachtansturm aufs Dorf** – mit Glocke, Fackeln und Siedlern verteidigen
 9. **Wanderkrämer** – reisender Händler mit Lasttier und wechselnder Ware
 10. **Generator 6** – Geysirfeld, Aschenland, Herbstwald (nur neue Welten)
 11. **Unterwasserwelt** – Riffe, Perlmuscheln, versunkene Halle, Tauchausrüstung (nur neue Welten)
@@ -58,6 +57,12 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
    loslassen. Rezepte: Seil aus 4 Faden und 1 Eisenbarren, Seilrolle aus 3 Eisenbarren, 1 Stamm, 1 Brett.
    *Testen:* von einem Berg zum nächsten spannen. Mehrere Rollen hintereinander fährt man in einem Zug durch.
 
+8. **Nachtansturm** – wer in einem Dorf bekannt ist (Ansehen ab Stufe 1), muss es in manchen Nächten verteidigen. Am
+   Abend läutet die Glocke, nachts kommen drei Wellen und wollen zum Dorfstein. Stehen sie dort, sinkt der «Mut».
+   Lohn: Münzen, Runenkristalle, viel Ansehen. Siedler können dabei nicht sterben. Der Nachtvogt lässt sein *Horn*
+   fallen: Es vertreibt Gegner, und nachts im Dorf geblasen ruft es selbst einen Ansturm herbei.
+   *Testen:* im Kreativmodus das Horn holen, in den Überlebensmodus wechseln, nachts im Dorf blasen.
+
 ## Fragen an Leon
 
 Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
@@ -69,6 +74,8 @@ Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
   `sim/codex.ts`.
 - **Dürfen Einschläge Krater in die Landschaft graben?** Annahme: ja, aber nur in unberührter Natur und nur, wenn
   «Sprengschäden» an ist. Sonst liegt der Brocken einfach auf dem Boden.
+- **Wie schwer soll der Nachtansturm sein?** Annahme: allein mit Eisenschwert gut machbar. Ohne Gegenwehr hält das
+  Dorf gut eine halbe Minute, nachdem die Angreifer am Stein sind. Die Zahlen stehen oben in `sim/raids.ts`.
 
 ## Probleme
 

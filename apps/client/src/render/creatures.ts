@@ -471,6 +471,52 @@ MODELS[MobType.Glutfalter] = [
   ]),
 ];
 
+/** Schattling: Kapuze mit zwei blassen Augen, lange dünne Arme, unten nur wehender Saum. */
+const drift = (p: Pose): number => Math.sin(p.time * 4.2) * 0.07;
+MODELS[MobType.Schattling] = [
+  { size: [7, 7, 5.5], pivot: [0, 6, 0], at: [0, 2.5, 0], side: s('schattling'), rot: (p) => [-0.18 - p.gait * 0.25, 0, drift(p)] },
+  { size: [8.5, 5, 7], pivot: [0, 5, 0], at: [0, -1.5, 0.4], side: s('schattling_saum'), rot: (p) => [0.12 + p.gait * 0.35, 0, -drift(p) * 1.6] },
+  { size: [6, 3, 5], pivot: [0, 2, 0], at: [0, -0.4, 1.2], side: s('schattling_saum'), rot: (p) => [0.25 + p.gait * 0.6, 0, drift(p) * 2.4] },
+  head([0, 11.5, -0.5], [0, 2.4, -0.6], [7, 6.4, 7], 'schattling', 'schattling_gesicht'),
+  head([0, 11.5, -0.5], [0, 5.8, 1.2], [4.4, 2.2, 5], 'schattling', undefined, { rot: (p) => [headRot(p)[0] - 0.35, headRot(p)[1], drift(p) * 2] }),
+  head([0, 11.5, -0.5], [0, 6.2, 4.6], [2, 1.8, 3.4], 'schattling', undefined, { rot: (p) => [headRot(p)[0] - 0.6, headRot(p)[1], drift(p) * 3] }),
+  ...([1, -1] as const).flatMap((d): Limb[] => [
+    { size: [1.5, 8.5, 1.5], pivot: [4 * d, 10.6, -0.4], at: [0, -4, 0], side: s('schattling'), rot: (p) => [0.5 + p.attack * 1.2 + armSway(p, d, 1.1), 0, d * -0.16] },
+    { size: [2, 2.2, 2.2], pivot: [4 * d, 10.6, -0.4], at: [0, -8.6, 0], side: s('schattling_hand'), rot: (p) => [0.5 + p.attack * 1.2 + armSway(p, d, 1.1), 0, d * -0.16] },
+  ]),
+];
+
+/** Nachtvogt: Plattenrüstung, Geweihhelm, zerschlissener Umhang, Streitkolben rechts und das Horn links. */
+const blowing = (p: Pose): V3 => (p.grazing ? [2.15, 0.5, 0.25] : [0.15 + armSway(p, -1, 0.7), 0, 0.12]);
+const clubArm = (p: Pose): V3 => [0.2 + p.attack * 1.7 + armSway(p, 1, 0.7), 0, -0.12];
+const HELM: V3 = [0, 33, -1];
+MODELS[MobType.Nachtvogt] = [
+  { size: [14, 12, 8], pivot: [0, 26, 0], at: [0, 0, 0], side: s('vogt') },
+  { size: [11, 5, 7], pivot: [0, 18, 0], at: [0, 0, 0], side: s('vogt') },
+  { size: [13, 21, 1.4], pivot: [0, 32, 4.6], at: [0, -10, 0], side: s('vogt_umhang'), rot: (p) => [-0.1 - p.gait * 0.4 + Math.sin(p.time * 1.9) * 0.05, 0, 0] },
+  { size: [6, 5, 10], pivot: [8.6, 31, 0], at: [0, 0, 0], side: s('vogt'), rot: () => [0, 0, -0.22] },
+  { size: [6, 5, 10], pivot: [-8.6, 31, 0], at: [0, 0, 0], side: s('vogt'), rot: () => [0, 0, 0.22] },
+  head(HELM, [0, 3.6, -0.5], [9, 8.5, 9], 'vogt', 'vogt_gesicht'),
+  // Geweih: je Seite ein Stamm mit drei Enden
+  ...([1, -1] as const).flatMap((d): Limb[] => [
+    head(HELM, [6.4 * d, 8.4, 0], [5, 1.5, 1.5], 'geweih'),
+    head(HELM, [8.6 * d, 11.6, 0], [1.5, 6.5, 1.5], 'geweih'),
+    head(HELM, [6.4 * d, 11, 0], [1.2, 4, 1.2], 'geweih'),
+    head(HELM, [10.4 * d, 13.4, 0], [2.4, 1.2, 1.2], 'geweih'),
+    head(HELM, [8.6 * d, 13.6, -1.8], [1.2, 1.2, 2.6], 'geweih'),
+  ]),
+  { size: [4.6, 14, 4.6], pivot: [9.6, 30, 0], at: [0, -6, 0], side: s('vogt'), rot: clubArm },
+  { size: [1.8, 1.8, 15], pivot: [9.6, 30, 0], at: [0, -13, -5.5], side: s('geweih'), rot: clubArm },
+  { size: [5.4, 5.4, 5.4], pivot: [9.6, 30, 0], at: [0, -13, -14], side: s('vogt'), rot: clubArm },
+  { size: [7.4, 1.6, 1.6], pivot: [9.6, 30, 0], at: [0, -13, -14], side: s('geweih'), rot: clubArm },
+  { size: [1.6, 7.4, 1.6], pivot: [9.6, 30, 0], at: [0, -13, -14], side: s('geweih'), rot: clubArm },
+  { size: [4.6, 14, 4.6], pivot: [-9.6, 30, 0], at: [0, -6, 0], side: s('vogt'), rot: blowing },
+  { size: [2.4, 2.4, 6], pivot: [-9.6, 30, 0], at: [0, -13, -3], side: s('vogt_horn'), rot: blowing },
+  { size: [3.8, 3.8, 4], pivot: [-9.6, 30, 0], at: [0, -12.4, -7.6], side: s('vogt_horn'), rot: blowing },
+  leg(3.4, 0, 16, [5.4, 16, 5.4], 'vogt', 1),
+  leg(-3.4, 0, 16, [5.4, 16, 5.4], 'vogt', -1),
+];
+
 /** Irrlicht: ein heller Kern, um den gebrochene Ringe und drei Funken kreisen. */
 MODELS[MobType.Irrlicht] = [
   { size: [3, 3, 3], pivot: [0, 5, 0], at: [0, 0, 0], side: s('irrlicht_kern'), rot: (p) => [p.time * 0.9, p.time * 1.3, 0], grow: (p) => Math.sin(p.time * 4) * 0.35 },

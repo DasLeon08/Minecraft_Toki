@@ -10,6 +10,7 @@ import type { Mob } from './Mob';
 import { thinkMoth, thinkPale } from './air';
 import { thinkFox } from './fox';
 import { thinkHopper } from './hopper';
+import { march, thinkShade, thinkWarden } from './raider';
 import { isSwimmer, thinkWater } from './water';
 import { thinkWisp } from './wisp';
 
@@ -291,7 +292,7 @@ function thinkSettler(sim: Sim, m: Mob): void {
 // ---------------------------------------------------------------------------
 
 /** Verfolgen und zuschlagen; true, wenn ein Treffer gesessen hat. */
-function chaseAndHit(sim: Sim, m: Mob, p: PlayerState, speed: number): boolean {
+export function chaseAndHit(sim: Sim, m: Mob, p: PlayerState, speed: number): boolean {
   let hit = false;
   const d = Math.hypot(p.x - m.x, p.z - m.z);
   m.lookAt(p.x, p.y + 1.5, p.z);
@@ -332,7 +333,23 @@ export function acquire(sim: Sim, m: Mob, range: number): PlayerState | null {
 }
 
 function thinkHostile(sim: Sim, m: Mob): void {
-  const s = m.def.speed;
+  let s = m.def.speed;
+  // Vom Horn des Nachtvogts angetrieben
+  if (m.rally > 0) {
+    m.rally--;
+    s *= 1.3;
+  }
+  // Vom Horn eines Spielers verscheucht
+  if (m.panic > 0) {
+    m.panic--;
+    const p = sim.players.get(m.lastPlayer);
+    flee(sim, m, p?.x ?? m.x + 1, p?.z ?? m.z, s * 1.4);
+    return;
+  }
+  if (m.def.brain === 'schattling') return thinkShade(sim, m);
+  if (m.def.brain === 'vogt') return thinkWarden(sim, m);
+  // Beim Ansturm zählt der Dorfstein, ausser jemand stellt sich in den Weg
+  if (m.raid && !acquire(sim, m, 12) && march(sim, m, s * 1.1)) return;
   if (m.attackCooldown > 0) m.attackCooldown--;
   const bright = sim.lightAt(m.x, m.y + 0.5, m.z);
   switch (m.def.brain) {

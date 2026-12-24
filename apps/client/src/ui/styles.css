@@ -3182,3 +3182,40 @@ button.plan-card:focus-visible {
     font-size: 16px;
   }
 }
+
+/* ---------------- Nachtansturm ---------------- */
+.boss-bar.raid .boss-life i {
+  background: #6ad0b8;
+}
+
+.boss-bar.raid.low .boss-life i {
+  background: #e8604a;
+}
+
+.boss-bar.raid .boss-life em {
+  position: absolute;
+  inset: 0;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  color: #0c131d;
+}
+
+.boss-bar.raid.low .boss-life em {
+  color: #fff;
+}
+
+.boss-bar.raid small {
+  padding: 2px 10px;
+  color: var(--text);
+  background: rgba(10, 15, 24, 0.7);
+}
+
+/* Hochformat am Handy: Balken unter Meldung und Gegenstandsname */
+@media (max-width: 620px) and (min-height: 481px) {
+  .touch-ui .boss-bar {
+    top: 186px;
+  }
+}
