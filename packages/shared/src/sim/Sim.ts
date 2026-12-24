@@ -10,6 +10,7 @@ import { TICKS_PER_SECOND, WORLD_HEIGHT } from '../constants';
 import type { ItemEntity, ItemEntitySnapshot } from '../entity/ItemEntity';
 import type { Biome } from '../gen/biomes';
 import type { WorldGenerator } from '../gen/generator';
+import { roomAt, standHeight } from '../world/stand';
 import { inRim } from '../gen/rim';
 import type { LightEngine } from '../light/light';
 import { MobManager } from '../mobs/MobManager';
@@ -798,6 +799,10 @@ export class Sim {
     p.respawn();
     p.bornAt = this.time;
     let s = this.spawn;
+    // Ist der Startpunkt inzwischen zugebaut, die nächste freie Höhe nehmen
+    const [wx, wy, wz] = [Math.floor(s.x), Math.floor(s.y), Math.floor(s.z)];
+    const get = (x: number, y: number, z: number): number => this.world.getBlock(x, y, z);
+    if (this.world.hasColumn(wx >> 4, wz >> 4) && !roomAt(get, wx, wy, wz)) s = { ...s, y: standHeight(get, wx, wy, wz, 24) ?? s.y };
     if (p.spawn) {
       const bx = Math.floor(p.spawn.x);
       const by = Math.floor(p.spawn.y);

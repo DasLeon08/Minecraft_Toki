@@ -18,6 +18,7 @@ export * from './world/coords';
 export * from './world/ChunkColumn';
 export * from './world/World';
 export * from './world/shapes';
+export * from './world/stand';
 export * from './world/raycast';
 export * from './world/rails';
 export * from './light/light';

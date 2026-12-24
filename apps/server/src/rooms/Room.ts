@@ -6,6 +6,7 @@ import {
   createGenerator,
   applyBlockEntities,
   ChunkColumn,
+  columnIndex,
   columnKey,
   columnKeyX,
   columnKeyZ,
@@ -18,8 +19,10 @@ import {
   maxStack,
   PLAYER_COLORS,
   Sim,
+  standHeight,
   TICKS_PER_SECOND,
   World,
+  WORLD_HEIGHT,
   type AnyServerEvent,
   type ClientMessage,
   type GameMode,
@@ -110,7 +113,10 @@ export class Room {
   private hostState: { player: PlayerPersist; position: { x: number; y: number; z: number } } | null = null;
   readonly createdAt = Date.now();
 
+  private readonly generator: ReturnType<typeof createGenerator>;
+
   constructor(readonly opts: RoomOptions) {
+    this.generator = createGenerator(opts.seed, opts.genVersion);
     this.code = opts.code;
     this.hostToken = opts.hostToken;
     this.sim = new Sim({
@@ -122,7 +128,7 @@ export class Room {
       seed: opts.seed,
       rules: opts.rules,
       maxMobs: opts.maxMobs,
-      generator: createGenerator(opts.seed, opts.genVersion),
+      generator: this.generator,
     });
     this.sim.spawn = { ...opts.spawn };
     this.sim.loadItems(opts.items);
@@ -205,9 +211,7 @@ export class Room {
       DEFAULT_HOTBAR.forEach((bid, i) => (p.inventory.main.slots[i] = { id: bid, count: maxStack(bid) }));
     }
     if (!host) {
-      // Gäste nicht ineinander erscheinen lassen: kleiner Versatz um den Spawn
-      const o = GUEST_OFFSETS[(id - 1) % GUEST_OFFSETS.length];
-      pos = { x: pos.x + o[0], y: pos.y, z: pos.z + o[1] };
+      pos = this.guestSpot(id);
     }
     p.x = pos.x;
     p.y = pos.y;
@@ -233,6 +237,32 @@ export class Room {
     this.broadcast({ t: 'chat', from: '', text: `${m.name} ist beigetreten.`, system: true });
     this.opts.log.info(`Raum ${this.code}: ${m.name} beigetreten (${this.members.size} Spieler)`);
     return id;
+  }
+
+  /** Gäste nicht ineinander erscheinen lassen: freier Platz neben dem Startpunkt, nie im Hang oder in einem Baum. */
+  private guestSpot(id: number): { x: number; y: number; z: number } {
+    const s = this.opts.spawn;
+    const cache = new Map<number, Uint16Array>();
+    const get = (x: number, y: number, z: number): number => {
+      const [cx, cz] = [x >> 4, z >> 4];
+      if (y < 0 || y >= WORLD_HEIGHT) return 0;
+      const col = this.world.getColumn(cx, cz);
+      if (col) return col.getBlock(x & 15, y, z & 15);
+      const k = columnKey(cx, cz);
+      let flat = cache.get(k);
+      if (!flat) {
+        const saved = this.overrides.get(k);
+        cache.set(k, (flat = saved ? decodeColumnFull(saved).blocks : this.generator.generateColumn(cx, cz)));
+      }
+      return flat[columnIndex(x & 15, y, z & 15)];
+    };
+    for (let i = 0; i < GUEST_OFFSETS.length; i++) {
+      const [dx, dz] = GUEST_OFFSETS[(id - 1 + i) % GUEST_OFFSETS.length];
+      if ([...this.sim.players.values()].some((q) => q.id !== id && Math.hypot(q.x - s.x - dx, q.z - s.z - dz) < 0.8)) continue;
+      const y = standHeight(get, Math.floor(s.x + dx), Math.floor(s.y), Math.floor(s.z + dz), 4);
+      if (y !== null) return { x: s.x + dx, y, z: s.z + dz };
+    }
+    return { ...s };
   }
 
   leave(id: number, graceful: boolean): void {

@@ -158,7 +158,7 @@ describe('Handel', () => {
     for (let prof = 0; prof < PROFESSIONS.length; prof++)
       for (let seed = 1; seed < 40; seed++) {
         const list = tradesFor(prof, seed);
-        expect(list.length).toBe(5);
+        expect(list.length).toBe(PROFESSIONS[prof] === 'Fischer' ? 7 : 5); // Fischer kaufen auch seltene Fische
         expect(list).toEqual(tradesFor(prof, seed));
         for (const t of list) expect(isValidItem(t.cost.id) && isValidItem(t.result.id) && t.cost.count <= maxStack(t.cost.id)).toBe(true);
       }

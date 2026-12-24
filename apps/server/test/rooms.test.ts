@@ -126,6 +126,28 @@ describe('Multiplayer-Räume', () => {
     guest.close();
   });
 
+  it('Gäste erscheinen neben dem Startpunkt auf festem Boden, nie im Hang oder im Baum', async () => {
+    // Stufen in x-Richtung, dazu eine Säule genau auf dem ersten Versatz
+    const col = new ChunkColumn(0, 0);
+    for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) for (let y = 44; y <= 50 + Math.floor((x - 8) / 2); y++) col.setBlock(x, y, z, STONE);
+    for (let y = 48; y < 60; y++) col.setBlock(6, y, 9, STONE);
+    const { host, code } = await hostRoom('Host', [[0, 0, encodeColumn(col)]], { mode: 'survival', spawn: { x: 8.5, y: 51, z: 8.5 } });
+    // Zwei nacheinander (der Raum fasst zwei): der erste Versatz ist frei, der zweite steckt in der Säule
+    for (const name of ['Eins', 'Zwei']) {
+      const g = new Client(name);
+      await g.ready;
+      g.send({ t: 'joinRoom', code });
+      const { position: q } = await g.wait('joined');
+      const [x, y, z] = [Math.floor(q.x), q.y, Math.floor(q.z)];
+      expect(col.getBlock(x, y - 1, z), name).toBe(STONE);
+      expect([col.getBlock(x, y, z), col.getBlock(x, y + 1, z)], name).toEqual([0, 0]);
+      expect(Math.hypot(q.x - 8.5, q.z - 8.5), name).toBeGreaterThan(1);
+      g.close();
+      await host.waitFor(() => server.rooms.get(code)!.playerCount === 1);
+    }
+    host.close();
+  });
+
   it('falscher Code wird abgelehnt, voller Raum ebenso', async () => {
     const { host, code } = await hostRoom();
     const bad = new Client('X');
