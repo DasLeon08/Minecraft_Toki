@@ -19,6 +19,8 @@ const params = new URLSearchParams(location.search);
 export const debugEnabled = env.VITE_DEBUG || params.has('debug') || params.has('test');
 export const testMode = params.has('test');
 export const benchMode = params.has('bench');
+/** Nur im Test: tut so, als könnte das Gerät höchstens so viele Bildebenen je Textur (`?ebenen=256`). */
+export const maxTextureLayers = (testMode && Number(params.get('ebenen'))) || Infinity;
 
 /** Basis-URL des Spielservers (leer = gleicher Host). */
 export function serverUrl(path: string): string {

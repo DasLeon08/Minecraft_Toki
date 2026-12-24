@@ -74,6 +74,16 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
     *Testen:* neue Welt mit dem Seed «Tal» im Kreativmodus: Geysir bei −171/140, Herbstwald bei −88/−184, Aschenland bei
     −232/−8. Einen Geysir mit der Steinspitzhacke ausgraben und als Aufzug ins Haus setzen.
 
+### Prüfrunde nach 10 Features
+
+- Neue Welten beginnen jetzt auf ebenem Boden. Vorher stand man manchmal direkt vor einem Steilhang.
+- Schwache Grafik: Kommt sie nicht nach, lässt das Spiel Bilder aus, statt sie anzustauen. Eingaben kommen so ohne
+  Verzögerung an, und das Verlassen der Welt hängt nicht mehr.
+- Ältere Handys können nur 256 Bilder in einer Textur, das Spiel hat inzwischen 437. Solche Geräte bekommen jetzt zwei
+  Texturen, das Bild ist Punkt für Punkt gleich.
+- 434 000 zufällige und kaputte Meldungen: kein Fehler. Alte Welten: 0 Unterschiede. Tick mit 31 Kreaturen: 1 ms.
+- Alle 15 Fenster am Handy hoch und quer durchgesehen, nichts abgeschnitten.
+
 ## Fragen an Leon
 
 Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.

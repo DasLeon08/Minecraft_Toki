@@ -10,7 +10,7 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 
 **Neu in 0.7**
 - *Handy und Tablet*: Spielen mit den Fingern, hoch und quer. Tippen benutzt, setzt oder schlägt zu, halten baut ab, dazu Steuerknüppel, Springen und Schleichen
-- *Naturkundebuch* (N): rund 110 Einträge über Kreaturen, Pflanzen, Gestein und Orte. Ansehen genügt; Belohnungen für jedes Drittel eines Kapitels
+- *Naturkundebuch* (N): rund 150 Einträge über Kreaturen, Pflanzen, Gestein und Orte. Ansehen genügt; Belohnungen für jedes Drittel eines Kapitels
 - *Fernglas*: holt Entferntes heran (Kupfer und Glas)
 - *Steppenhüpfer*: scheues Reittier der Savanne. Anschleichen, mit Weizen zähmen, satteln; Springen halten lädt einen Riesensatz auf
 - *Kochstelle*: Zutaten direkt in den Topf werfen, Feuer machen, mit der Schale schöpfen. Die Mischung bestimmt eines von 13 Gerichten, Abwechslung macht satter, Blüten geben eine Wirkung

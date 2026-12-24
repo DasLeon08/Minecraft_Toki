@@ -12,6 +12,7 @@
 - [x] Nachtansturm: Warnung am Abend, drei Wellen, Mut des Dorfes, Sieg, Niederlage, Flucht am Morgen, Abbruch, Horn mit Pause; Siedler überleben immer
 - [x] Wanderkrämer: kommt und geht, Kröte folgt, Handel und Tausch, Stammkundschaft, Wundertüte, niemand kann Münzen drucken, Angriff vertreibt ihn
 - [x] Generator 6: Generatoren 2–5 unverändert, Becken und Glutspalten laufen nicht aus, Geysirflug mit sanfter Landung, Sirup zapfen, Laubhaufen, Glutstein, warme Becken; keine Textur mit schwarzen Flächen
+- [x] Geräte mit nur 256 Bildebenen (zwei Texturen), überlastete Grafik (Bilder auslassen statt stauen), ebener Startpunkt
 
 ## Manuell
 

@@ -98,6 +98,17 @@ describe('Weltgenerierung', () => {
     expect(col[((s.y - 1) << 8) | (lz << 4) | lx]).not.toBe(AIR);
   });
 
+  it('neue Welten beginnen auf ebenem Boden, alte behalten ihren Startpunkt', () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const gen = createGenerator(seed) as TerrainGenerator;
+      const s = gen.findSpawn();
+      const [x, z] = [Math.floor(s.x), Math.floor(s.z)];
+      expect(gen.sample(x, z).height, `Seed ${seed}`).toBeGreaterThan(SEA_LEVEL);
+      for (const [dx, dz] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) expect(Math.abs(gen.sample(x + dx, z + dz).height - (s.y - 1)), `Seed ${seed}`).toBeLessThanOrEqual(1);
+    }
+    expect(createGenerator(hashString('Abenteuer'), 5).findSpawn()).toEqual({ x: -33.5, y: 67, z: 34.5 });
+  });
+
   it('Seed-Eingabe: Zahlen bleiben Zahlen, Text wird gehasht', () => {
     expect(seedFromInput('12345')).toBe(12345);
     expect(seedFromInput('Hallo')).toBe(hashString('Hallo'));

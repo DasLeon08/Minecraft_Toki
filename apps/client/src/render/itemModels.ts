@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { defs, displayState, getItem, meshSection, PAD_VOLUME, padIndex, paintTexture, Shape, stateOf, TEXTURE_NAMES, TEXTURE_SIZE, type MeshLayerData, type TextureName } from '@blockcraft/shared';
 import type { ChunkUniforms } from './ChunkMeshStore';
+import { ATLAS_GLSL, atlasDefines } from './textures';
 
 const S = TEXTURE_SIZE;
 
@@ -110,7 +111,8 @@ export class ItemModels {
     this.material = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
       side: THREE.DoubleSide,
-      uniforms: { uAtlas: uniforms.uAtlas, uLight: { value: new THREE.Vector3(1, 1, 1) }, uFlash: { value: 0 } },
+      defines: atlasDefines(uniforms),
+      uniforms: { uAtlas: uniforms.uAtlas, uAtlasB: uniforms.uAtlasB, uLight: { value: new THREE.Vector3(1, 1, 1) }, uFlash: { value: 0 } },
       vertexShader: /* glsl */ `
         in vec4 aPos; in vec4 aUvl;
         out vec2 vUv; flat out float vLayer; out float vShade;
@@ -121,11 +123,12 @@ export class ItemModels {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(aPos.xyz / 16.0, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        precision highp float; precision highp sampler2DArray;
-        uniform sampler2DArray uAtlas; uniform vec3 uLight; uniform float uFlash;
+        precision highp float;
+        ${ATLAS_GLSL}
+        uniform vec3 uLight; uniform float uFlash;
         in vec2 vUv; flat in float vLayer; in float vShade; layout(location = 0) out vec4 outColor;
         void main() {
-          vec4 t = textureLod(uAtlas, vec3(vUv, vLayer), 0.0);
+          vec4 t = atlasSharp(vUv, vLayer);
           if (t.a < 0.4) discard;
           outColor = vec4(mix(t.rgb * uLight * vShade, vec3(1.0), uFlash), 1.0);
         }`,

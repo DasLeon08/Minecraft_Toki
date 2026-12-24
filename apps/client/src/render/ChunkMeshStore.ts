@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { sectionKeyColumn, sectionKeyY, columnKeyX, columnKeyZ, type MeshLayerData, type SectionMeshData } from '@blockcraft/shared';
 import { chunkFragment, chunkVertex } from './shaders';
+import { atlasDefines, type AtlasUniforms } from './textures';
 
-export interface ChunkUniforms {
-  uAtlas: { value: THREE.Texture };
+export interface ChunkUniforms extends AtlasUniforms {
   uDaylight: { value: number };
   uSkyTint: { value: THREE.Color };
   /** Himmelsfarben: Der Nebel nimmt die Farbe des Himmels in Blickrichtung an. */
@@ -36,6 +36,7 @@ export class ChunkMeshStore {
     const make = (alphaTest: number, transparent: boolean, opacity: number): THREE.ShaderMaterial =>
       new THREE.ShaderMaterial({
         glslVersion: THREE.GLSL3,
+        defines: atlasDefines(uniforms),
         vertexShader: chunkVertex,
         fragmentShader: chunkFragment,
         uniforms: { ...uniforms, uAlphaTest: { value: alphaTest }, uOpacity: { value: opacity } },

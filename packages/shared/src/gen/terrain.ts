@@ -782,8 +782,20 @@ export class TerrainGenerator implements WorldGenerator {
   }
 
   /** Sucht eine trockene Startposition in der Nähe des Ursprungs. */
+  /** Steigt das Gelände in der Nähe höchstens einen Block je paar Schritte? */
+  private isFlat(x: number, z: number, height: number): boolean {
+    for (const [r, most] of [[3, 1], [8, 3]] as const)
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const h = this.sample(Math.round(x + Math.cos(a) * r), Math.round(z + Math.sin(a) * r)).height;
+        if (Math.abs(h - height) > most || h <= SEA_LEVEL) return false;
+      }
+    return true;
+  }
+
   findSpawn(): { x: number; y: number; z: number } {
-    const good = new Set([Biome.Plains, Biome.Forest, Biome.Meadow, Biome.BirchGrove, Biome.Savanna]);
+    const good = new Set([Biome.Plains, Biome.Forest, Biome.Meadow, Biome.BirchGrove, Biome.Savanna, ...(this.version < 6 ? [] : [Biome.Autumn])]);
+    let hillside: { x: number; y: number; z: number } | undefined;
     for (let r = 0; r < 64; r++) {
       const steps = r === 0 ? 1 : r * 8;
       for (let i = 0; i < steps; i++) {
@@ -791,9 +803,15 @@ export class TerrainGenerator implements WorldGenerator {
         const x = Math.round(Math.cos(angle) * r * 24);
         const z = Math.round(Math.sin(angle) * r * 24);
         const s = this.sample(x, z);
-        if (good.has(s.biome) && s.height > SEA_LEVEL && s.mountain < 0.3 && this.entrance(x, z) < 0.3 && !this.structures.blocksTrees(x, z) && !this.landmarks?.blocksTrees(x, z)) return { x: x + 0.5, y: s.height + 1, z: z + 0.5 };
+        if (!good.has(s.biome) || s.height <= SEA_LEVEL || s.mountain >= 0.3 || this.entrance(x, z) >= 0.3 || this.structures.blocksTrees(x, z) || this.landmarks?.blocksTrees(x, z)) continue;
+        const spot = { x: x + 0.5, y: s.height + 1, z: z + 0.5 };
+        // Neue Welten beginnen auf ebenem Boden, nicht am Hang (alte behalten ihren Startpunkt)
+        if (this.version < 6 || this.isFlat(x, z, s.height)) return spot;
+        hillside ??= spot;
       }
+      if (hillside && r > 20) return hillside;
     }
+    if (hillside) return hillside;
     const s = this.sample(0, 0);
     return { x: 0.5, y: Math.max(s.height, SEA_LEVEL) + 1, z: 0.5 };
   }

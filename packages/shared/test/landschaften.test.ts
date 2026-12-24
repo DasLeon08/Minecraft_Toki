@@ -267,6 +267,10 @@ describe('Herbst und Hitze', () => {
 });
 
 describe('Texturen', () => {
+  it('passen in zwei Texturen zu je 256 Ebenen (mehr garantiert WebGL 2 nicht)', () => {
+    expect(TEXTURE_NAMES.length).toBeLessThanOrEqual(512);
+  });
+
   it('jede ist bemalt, keine hat schwarze Löcher', () => {
     for (const name of TEXTURE_NAMES) {
       const px = paintTexture(name);

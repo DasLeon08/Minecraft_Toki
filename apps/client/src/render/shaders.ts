@@ -1,3 +1,4 @@
+import { ATLAS_GLSL } from './textures';
 /** GLSL-3-Shader für Chunk-Meshes (gepacktes Vertex-Format, Texture Array). */
 
 /** Himmelsfarbe in Blickrichtung `d` – für Kuppel, Wolken und Nebel dieselbe Formel. */
@@ -77,9 +78,7 @@ void main() {
 
 export const chunkFragment = /* glsl */ `
 precision highp float;
-precision highp sampler2DArray;
-
-uniform sampler2DArray uAtlas;
+${ATLAS_GLSL}
 uniform float uDaylight;
 uniform vec3 uSkyTint;
 ${FOG_GLSL}
@@ -106,7 +105,7 @@ float curve(float l) {
 }
 
 void main() {
-  vec4 tex = texture(uAtlas, vec3(vUv, vLayer));
+  vec4 tex = atlas(vUv, vLayer);
   if (tex.a < uAlphaTest) discard;
   // Beim Gras nur grüne Pixel färben (die Erde an der Seite bleibt braun)
   if (vOnlyGreen < 0.5 || tex.g > tex.r * 1.02) tex.rgb = min(tex.rgb * vTint, vec3(1.0));

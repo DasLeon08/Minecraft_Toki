@@ -49,3 +49,24 @@ test('Ahornsirup zapfen und trinken, auf dem Geysir in die Höhe und sanft zurü
   expect(end.goals).toEqual(expect.arrayContaining(['sirup', 'geysir']));
   expect(errors).toEqual([]);
 });
+
+test('Geräte mit nur 256 Bildebenen bekommen zwei Texturen und zeichnen fehlerfrei', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error' || /shader error/i.test(m.text())) errors.push(m.text());
+  });
+  await page.goto('/?test=1&ebenen=256');
+  await page.waitForFunction(() => (window as any).__bc?.screen === 'menu', null, { timeout: 30_000 });
+  await page.evaluate(() => void (window as any).__bc.create('Ebenen', 'Tal', 'creative'));
+  await page.waitForFunction(() => (window as any).__bc.ready, null, { timeout: 120_000 });
+  await page.evaluate(() => (window as any).__bc.frames(5));
+  const [a, b, triangles] = await page.evaluate(() => {
+    const r = (window as any).__bc.renderer();
+    return [r.chunks.uniforms.uAtlas.value.image.depth, r.chunks.uniforms.uAtlasB.value.image.depth, r.chunks.triangles];
+  });
+  expect(a).toBe(256);
+  expect(b).toBeGreaterThan(100);
+  expect(triangles).toBeGreaterThan(1000);
+  expect(errors).toEqual([]);
+});

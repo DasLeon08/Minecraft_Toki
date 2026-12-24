@@ -17,12 +17,16 @@ import { SkyShow } from './SkyShow';
 import { Weather } from './Weather';
 import type { LightEnv } from './entityLight';
 import { createSkyUniforms, Sky } from './Sky';
-import { createBlockTextureArray } from './textures';
+import { maxTextureLayers } from '../config/env';
+import { createAtlas } from './textures';
 
 const UNDERWATER_FOG = new THREE.Color(0x163c7a);
 
 /** Bündelt WebGL-Renderer, Szene, Kamera, Chunk-Meshes, Himmel und Blockauswahl. */
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+/** So viele Bilder dürfen gleichzeitig unterwegs sein. */
+const MAX_IN_FLIGHT = 3;
 
 export class Renderer {
   readonly renderer: THREE.WebGLRenderer;
@@ -62,11 +66,16 @@ export class Renderer {
   /** 0–1: tief unter der Erde ohne Tageslicht – der Himmel wird schwarz. */
   cave = 0;
   private readonly resizeObserver: ResizeObserver;
-  private atlas: THREE.DataArrayTexture;
+  /** So viele Bildebenen kann das Gerät je Textur (mindestens 256). */
+  private readonly maxLayers: number;
   renderDistance = 8;
   renderScale = 1;
   underwater = false;
   contextLost = false;
+  /** Bilder, an denen die Grafik noch zeichnet. */
+  private readonly inFlight: { sync: WebGLSync; at: number }[] = [];
+  /** Ausgelassene Bilder (für Tests und Messungen). */
+  skipped = 0;
 
   constructor(
     readonly container: HTMLElement,
@@ -91,9 +100,10 @@ export class Renderer {
     this.camera = new THREE.PerspectiveCamera(75, 1, 0.05, 1000);
     this.camera.rotation.order = 'YXZ';
 
-    this.atlas = createBlockTextureArray();
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    this.maxLayers = Math.min(maxTextureLayers, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) as number);
     this.chunks = new ChunkMeshStore({
-      uAtlas: { value: this.atlas },
+      ...createAtlas(this.maxLayers),
       uDaylight: { value: 1 },
       uSkyTint: { value: new THREE.Color(1, 1, 1) },
       uFogColor: { value: new THREE.Color() },
@@ -123,7 +133,7 @@ export class Renderer {
     this.highlight.visible = false;
     this.highlight.renderOrder = 4;
     this.scene.add(this.highlight);
-    this.breakOverlay = new BreakOverlay(this.chunks.uniforms.uAtlas);
+    this.breakOverlay = new BreakOverlay(u);
     this.scene.add(this.breakOverlay.mesh, this.items.group, this.objects.group, this.lids.group, this.kitchens.group, this.figures.mesh, this.particles.points, this.weather.group, this.show.group, this.signs.group);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -131,12 +141,18 @@ export class Renderer {
     this.resize();
   }
 
+  private disposeAtlas(): void {
+    this.chunks.uniforms.uAtlas.value.dispose();
+    this.chunks.uniforms.uAtlasB.value?.dispose();
+  }
+
   /** Erzeugt die Block-Texturen neu (z. B. nach Wechsel des Texturstils). */
   reloadTextures(): void {
-    const old = this.atlas;
-    this.atlas = createBlockTextureArray();
-    this.chunks.uniforms.uAtlas.value = this.atlas;
-    old.dispose();
+    const u = this.chunks.uniforms;
+    const next = createAtlas(this.maxLayers);
+    this.disposeAtlas();
+    u.uAtlas.value = next.uAtlas.value;
+    u.uAtlasB.value = next.uAtlasB.value;
     this.models.clear();
     this.items.clearTextures();
     this.hand.clearTextures();
@@ -184,8 +200,30 @@ export class Renderer {
     this.highlight.scale.set((box[3] - box[0]) / 16 + 0.002, (box[4] - box[1]) / 16 + 0.002, (box[5] - box[2]) / 16 + 0.002);
   }
 
+  /**
+   * Kommt die Grafik nicht nach? Dann ein Bild auslassen, statt immer mehr Arbeit anzustauen: Sonst sieht man
+   * Eingaben erst Sekunden später, und beim Verlassen der Welt müsste der Browser den ganzen Stau abarbeiten.
+   */
+  private behind(): boolean {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const q = this.inFlight;
+    while (q.length && gl.getSyncParameter(q[0].sync, gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(q.shift()!.sync);
+    if (q.length < MAX_IN_FLIGHT) return false;
+    // Meldet ein Treiber nie Vollzug, darf das Bild trotzdem nicht stehen bleiben
+    if (performance.now() - q[q.length - 1].at < 3000) return true;
+    for (const f of q.splice(0)) gl.deleteSync(f.sync);
+    return false;
+  }
+
   render(dayFraction: number, seconds: number, day = 0): void {
-    if (this.contextLost) return;
+    if (this.contextLost) {
+      this.inFlight.length = 0;
+      return;
+    }
+    if (this.behind()) {
+      this.skipped++;
+      return;
+    }
     this.sky.rain = this.weather.strength;
     this.sky.cave = this.cave;
     this.sky.update(dayFraction, this.camera, seconds, day);
@@ -226,6 +264,10 @@ export class Renderer {
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);
     if (this.showHand) this.hand.render(this.renderer, this.camera.aspect);
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (sync) this.inFlight.push({ sync, at: performance.now() });
+    gl.flush();
   }
 
   get stats(): { calls: number; triangles: number } {
@@ -249,7 +291,7 @@ export class Renderer {
     this.hand.dispose();
     this.models.dispose();
     this.sky.dispose();
-    this.atlas.dispose();
+    this.disposeAtlas();
     this.highlight.geometry.dispose();
     (this.highlight.material as THREE.Material).dispose();
     this.renderer.dispose();

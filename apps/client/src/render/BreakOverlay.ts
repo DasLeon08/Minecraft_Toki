@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { textureLayer } from '@blockcraft/shared';
+import { ATLAS_GLSL, atlasDefines, type AtlasUniforms } from './textures';
 
 const LAYERS = [textureLayer('risse_0'), textureLayer('risse_1'), textureLayer('risse_2'), textureLayer('risse_3')];
 
@@ -8,7 +9,7 @@ export class BreakOverlay {
   readonly mesh: THREE.Mesh;
   private readonly material: THREE.ShaderMaterial;
 
-  constructor(atlas: { value: THREE.Texture }) {
+  constructor(atlas: AtlasUniforms) {
     this.material = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
       transparent: true,
@@ -16,11 +17,13 @@ export class BreakOverlay {
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -4,
-      uniforms: { uAtlas: atlas, uLayer: { value: LAYERS[0] } },
+      defines: atlasDefines(atlas),
+      uniforms: { uAtlas: atlas.uAtlas, uAtlasB: atlas.uAtlasB, uLayer: { value: LAYERS[0] } },
       vertexShader: `out vec2 vUv; void main(){ vUv = vec2(uv.x, 1.0 - uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `precision highp float; precision highp sampler2DArray;
-        uniform sampler2DArray uAtlas; uniform float uLayer; in vec2 vUv; layout(location = 0) out vec4 outColor;
-        void main(){ vec4 t = texture(uAtlas, vec3(vUv, uLayer)); if (t.a < 0.1) discard; outColor = vec4(t.rgb, t.a * 0.85); }`,
+      fragmentShader: `precision highp float;
+        ${ATLAS_GLSL}
+        uniform float uLayer; in vec2 vUv; layout(location = 0) out vec4 outColor;
+        void main(){ vec4 t = atlas(vUv, uLayer); if (t.a < 0.1) discard; outColor = vec4(t.rgb, t.a * 0.85); }`,
     });
     this.mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.material);
     this.mesh.visible = false;
