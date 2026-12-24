@@ -132,6 +132,8 @@ export interface ItemDef {
   rod?: boolean;
   /** Rechtsklick halten: blockt Angriffe von vorn. */
   shield?: boolean;
+  /** Rechtsklick halten: vergrössert die Sicht. */
+  zoom?: boolean;
   /** Bauplan-Werkzeug: Ecken markieren und Pläne einsetzen. */
   plan?: boolean;
   /** Wirkung beim Trinken (`effect` −1 = heilt sofort). */
@@ -358,6 +360,8 @@ export const CRYSTAL_SHARD = mat('kristallsplitter', 'Kristallsplitter');
 export const LISTENER_FUR = mat('lauscherfell', 'Lauscherfell');
 /** Getragen erhellt er die Dunkelheit. */
 export const MINER_HELMET = item('grubenhelm', 'Grubenhelm', 'armor', 'grubenhelm', { armor: { slot: 0, points: 2, durability: 260 } });
+/** Holt Entferntes heran; damit lassen sich auch scheue Wesen fürs Naturkundebuch beobachten. */
+export const SPYGLASS = mat('fernglas', 'Fernglas', { maxStack: 1, zoom: true });
 
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [

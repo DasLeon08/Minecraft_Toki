@@ -2658,3 +2658,304 @@ button.plan-card:focus-visible {
     bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* ---------------- Naturkundebuch ---------------- */
+.codex-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.codex-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 11px;
+  border: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--muted);
+  background: rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 0 0 3px var(--panel-light);
+  cursor: pointer;
+  min-width: 0;
+}
+
+.codex-tab span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.codex-tab img {
+  width: 26px;
+  height: 26px;
+  image-rendering: pixelated;
+}
+
+.codex-tab i {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  height: 4px;
+  max-width: calc(100% - 6px);
+  background: var(--green);
+}
+
+.codex-tab.active {
+  color: var(--text);
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.codex-pages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 16px;
+  height: min(46vh, 400px);
+}
+
+.codex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 58px);
+  grid-auto-rows: 58px;
+  gap: 6px;
+  align-content: start;
+  overflow-y: auto;
+}
+
+.codex-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 0 0 3px var(--panel-light);
+  cursor: pointer;
+}
+
+.codex-card.active {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.codex-card img {
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+
+.codex-card.unknown img,
+.codex-big.unknown {
+  filter: brightness(0) invert(0.26) sepia(0.3) hue-rotate(180deg);
+}
+
+.codex-card .star {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px #4f3510;
+}
+
+.portrait {
+  image-rendering: pixelated;
+}
+
+.portrait.alive {
+  cursor: grab;
+  touch-action: none;
+}
+
+.codex-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 0 0 3px var(--panel-light);
+}
+
+.codex-big {
+  width: 96px;
+  height: 96px;
+  image-rendering: pixelated;
+}
+
+.codex-text {
+  width: 100%;
+}
+
+.codex-text h3 {
+  margin: 0 0 6px;
+  color: var(--accent);
+}
+
+.codex-text p {
+  margin: 0 0 10px;
+  line-height: 1.45;
+}
+
+.codex-facts {
+  display: grid;
+  gap: 6px;
+}
+
+.codex-row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.codex-row > span {
+  color: var(--muted);
+}
+
+.codex-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.codex-icons img,
+.codex-next img {
+  width: 26px;
+  height: 26px;
+  image-rendering: pixelated;
+}
+
+.codex-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.codex-next > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.found-toasts {
+  position: absolute;
+  right: 18px;
+  top: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.found-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 8px;
+  background: rgba(18, 26, 38, 0.86);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.45);
+  font-weight: 700;
+  animation: fadeName 3.7s steps(10) forwards;
+}
+
+.found-toast small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--accent-light);
+}
+
+.found-toast img {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+}
+
+.chapter-toast {
+  top: 18px;
+}
+
+.found-toasts.below {
+  top: 128px;
+}
+
+.panel.codex {
+  width: min(900px, calc(100% - 16px));
+}
+
+.codex .title {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.codex-sum {
+  color: var(--muted);
+}
+
+/* Blick durchs Fernglas: runder Ausschnitt aus harten Stufen */
+.spyglass {
+  --r: 46vmin;
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, transparent 0 var(--r), rgba(0, 0, 0, 0.55) var(--r) calc(var(--r) + 6px), #000 calc(var(--r) + 6px));
+}
+
+@media (max-width: 760px) {
+  .codex-tab span {
+    display: none;
+  }
+
+  .codex-tab {
+    justify-content: center;
+  }
+
+  .codex-pages {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 0.8fr) minmax(0, 1fr);
+    height: min(60vh, 560px);
+  }
+
+  .codex-detail .portrait {
+    width: 110px !important;
+    height: 110px !important;
+  }
+}
+
+@media (max-height: 480px) {
+  .codex-pages {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-rows: none;
+    height: 52vh;
+  }
+
+  .codex-detail {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .codex-detail .portrait,
+  .codex-big {
+    width: 84px !important;
+    height: 84px !important;
+  }
+
+  .codex-row {
+    grid-template-columns: 90px minmax(0, 1fr);
+  }
+}
+
+.touch-ui .found-toasts {
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
+}

@@ -138,6 +138,7 @@ export class BlockActions {
     sim.withoutDrops(creative, () => sim.setBlock(x, y, z, AIR));
     sim.sound('break', x + 0.5, y + 0.5, z + 0.5, id);
     sim.particles('break', x + 0.5, y + 0.5, z + 0.5, 24, id);
+    sim.codex.block(p, id);
     if (creative) return;
     const silk = runeLevel(held, Rune.SanfteHand) > 0;
     const rand = (): number => sim.random();

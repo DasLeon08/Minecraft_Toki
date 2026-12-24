@@ -3,6 +3,7 @@
 ## Automatisch geprüft
 
 - [x] Handy: Gesten (tippen, halten, ziehen, zwei Finger), Steuerknüppel, Inventar, Hotbar und Kreaturen mit echten Berührungen, hoch (Pixel 7) und quer (iPhone SE)
+- [x] Naturkundebuch: Hinsehen, Fernglas, Wände, Belohnungen nur einmal, Speichern, ältere Welten zählen nur, was es dort gibt
 
 ## Manuell
 

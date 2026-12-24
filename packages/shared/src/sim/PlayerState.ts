@@ -2,6 +2,7 @@
 import { getItem, maxDurability } from '../registry/items';
 import { addToSlots, cloneStack, PlayerInventory, type ItemStack, type Slot, type Window, Container } from './inventory';
 import { Effect, EFFECTS, type ActiveEffect } from './effects';
+import { isCodexId } from './codex';
 import { GOALS } from './goals';
 import { cleanOrders, orderView, type ActiveOrder, type OrderView } from './orders';
 import { Rune, runeLevel } from './runes';
@@ -69,6 +70,7 @@ export interface PlayerPersist {
   xpPoints?: number;
   runeSeed?: number;
   goals?: string[];
+  codex?: string[];
   score?: number;
   bornAt?: number;
   cheated?: boolean;
@@ -134,6 +136,11 @@ export class PlayerState {
   xpPoints = 0;
   runeSeed = Math.floor(Math.random() * 0x7fffffff);
   readonly goals = new Set<string>();
+  /** Naturkundebuch: entdeckte Einträge, und ob der Client den ganzen Stand noch braucht. */
+  readonly codex = new Set<string>();
+  codexNew = true;
+  /** Was gerade im Blick ist (Naturkundebuch). */
+  gaze: string | null = null;
   orders: ActiveOrder[] = [];
   readonly ordersDone = new Map<number, number>();
   readonly fame = new Map<string, number>();
@@ -524,6 +531,7 @@ export class PlayerState {
       xpPoints: this.xpPoints,
       runeSeed: this.runeSeed,
       goals: [...this.goals],
+      codex: this.codex.size ? [...this.codex] : undefined,
       score: this.score,
       bornAt: this.bornAt,
       cheated: this.cheated || undefined,
@@ -558,6 +566,9 @@ export class PlayerState {
     if (Number.isFinite(p.runeSeed)) this.runeSeed = p.runeSeed! | 0;
     this.goals.clear();
     for (const g of Array.isArray(p.goals) ? p.goals : []) if (GOALS.some((d) => d.id === g)) this.goals.add(g);
+    this.codex.clear();
+    for (const id of Array.isArray(p.codex) ? p.codex.slice(0, 1000) : []) if (typeof id === 'string' && isCodexId(id)) this.codex.add(id);
+    this.codexNew = true;
     this.score = Math.max(0, Math.floor(Number(p.score) || 0));
     if (Number.isFinite(p.bornAt)) this.bornAt = p.bornAt!;
     this.cheated = !!p.cheated || this.mode === 'creative';

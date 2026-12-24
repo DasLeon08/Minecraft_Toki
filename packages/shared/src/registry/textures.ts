@@ -388,6 +388,8 @@ export const TEXTURE_NAMES = [
   'bogen_zug1',
   'bogen_zug2',
   'bogen_zug3',
+  // Version 0.7
+  'fernglas',
 ] as const;
 
 export type TextureName = (typeof TEXTURE_NAMES)[number];

@@ -374,6 +374,7 @@ export class MobManager {
     const strength = (0.35 + (p.sprinting ? 0.35 : 0)) * (hit.charge > 0.5 ? 1 : 0.4) + wucht * 0.35;
     const done = this.hurt(m, hit.damage, p, { x: m.x - p.x, z: m.z - p.z, strength });
     if (!done) return;
+    sim.codex.met(p, m.def.type);
     const glut = runeLevel(p.held(), Rune.Glut);
     if (glut && m.dying === 0) m.fire = Math.max(m.fire, glut * 80);
     sim.particles(hit.crit ? 'crit' : 'hit', m.x, m.y + m.height * 0.6, m.z, hit.crit ? 10 : 4);

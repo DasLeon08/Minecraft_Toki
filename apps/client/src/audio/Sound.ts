@@ -253,6 +253,12 @@ export class Sound {
   }
 
   /** Klopfen beim Abbauen. */
+  /** Neuer Eintrag im Naturkundebuch: leises Umblättern. */
+  page(): void {
+    this.burst('grass', 0.22, undefined, undefined, undefined, 2.2);
+    this.tone(880, 1320, 0.09, 0.06, 'triangle');
+  }
+
   /** Ein Biss beim Essen. */
   chew(): void {
     this.burst('dirt', 0.3, undefined, undefined, undefined, 1.4 + Math.random() * 0.4);

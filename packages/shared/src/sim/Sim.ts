@@ -3,6 +3,7 @@
  * identisch auf dem Server. Hier liegen Spieler, Tick-Reihenfolge und Blockänderungen;
  * die einzelnen Bereiche stehen in eigenen Dateien (Fenster, Items, Kreaturen, Flüssigkeiten …).
  */
+import { Codex } from './codex';
 import { CaveZone } from '../gen/caves';
 import { TICKS_PER_SECOND, WORLD_HEIGHT } from '../constants';
 import type { ItemEntity, ItemEntitySnapshot } from '../entity/ItemEntity';
@@ -177,6 +178,8 @@ export class Sim {
   readonly vehicles: Vehicles;
   readonly rails: Rails;
   readonly orders: Orders;
+  /** Naturkundebuch. */
+  readonly codex = new Codex(this);
   /** Geräusche der letzten Sekunden (Lauscher, Horchsteine). */
   readonly noises: Noise[] = [];
   readonly itemManager: ItemManager;
@@ -718,6 +721,7 @@ export class Sim {
     const m = this.mobs.list.get(id);
     if (!m || m.dying > 0 || Math.hypot(m.x - p.x, m.y + m.height / 2 - (p.y + 1.4), m.z - p.z) > 6) return;
     const held = p.heldId();
+    this.codex.met(p, m.def.type);
     if (m.def.brain === 'gefaehrt') {
       this.vehicles.mount(p, m);
       return;
@@ -1204,6 +1208,9 @@ export class Sim {
         continue;
       }
       const p = near(x + 0.5, y, z + 0.5, 16);
+      const close = near(x + 0.5, y, z + 0.5, 7);
+      // Der Brutstein im Wüstenbrunnen gehört zu keinem Verlies
+      if (close && this.world.getBlock(x, y - 1, z) !== SANDSTONE) this.codex.find(close, 'o:verlies');
       if (!p || this.rules.difficulty === 0) continue;
       this.particles('flame', x + 0.5, y + 0.5, z + 0.5, 3);
       if (this.rand(14) !== 0) continue;
@@ -1232,6 +1239,7 @@ export class Sim {
         continue;
       }
       const p = near(x + 0.5, y, z + 0.5, 9);
+      if (p) this.codex.find(p, 'o:waechterkammer');
       if (!p || p.mode === 'creative' || this.rules.difficulty === 0) continue;
       this.setBlock(x, y, z, GUARD_STONE[1]);
       this.mobs.add(MobType.Steinhueter, x + 0.5, y + 1, z + 0.5, { persistent: true, home: [x, y + 1, z], target: p.id });
@@ -1248,7 +1256,10 @@ export class Sim {
       }
       for (const p of this.players.values()) {
         const d = Math.hypot(p.x - x, p.z - z);
-        if (d < 28) this.goal(p, 'dorf');
+        if (d < 28) {
+          this.goal(p, 'dorf');
+          this.codex.find(p, 'o:dorf');
+        }
         if (d < 30 && p.greeted !== k) {
           p.greeted = k;
           this.notice(p, `Willkommen in ${villageName(this.seed, x, z)}`);
@@ -1343,6 +1354,7 @@ export class Sim {
     this.builder.tick();
     this.rim.tick();
     this.orders.tick();
+    this.codex.tick();
     while (this.noises.length && this.tickCount - this.noises[0].tick > 40) this.noises.shift();
     this.tickStructures();
     this.tickSleep();

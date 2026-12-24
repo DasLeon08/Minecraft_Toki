@@ -326,7 +326,7 @@ export class PlayerController {
     const inp = this.input;
     // Nur beim Spielen umschauen: Ist ein Fenster offen, bewegt die Maus bloss den Zeiger
     if (inp.locked && !this.sleeping && canInteract) {
-      const k = 0.0022 * (sensitivity / 100) * (this.drawProgress > 0.5 ? 0.7 : 1);
+      const k = 0.0022 * (sensitivity / 100) * (this.drawProgress > 0.5 ? 0.7 : 1) * (this.zooming ? 0.25 : 1);
       const dYaw = -inp.mouseDX * k;
       const dPitch = -inp.mouseDY * k * (invertY ? -1 : 1);
       this.yaw += dYaw;
@@ -364,7 +364,7 @@ export class PlayerController {
     this.eyeAt.copy(camera.position);
     camera.rotation.set(this.sleeping ? 0.5 : this.pitch, this.yaw, this.sleeping ? 0.35 : 0);
     const pull = this.drawProgress;
-    const wantFov = (b.sprinting ? 1.15 : 1) * (b.flying ? 1.1 : 1) * (this.state?.slow ? 0.94 : 1) * (1 - 0.15 * pull * pull) * (b.eyesInWater ? 0.86 : 1);
+    const wantFov = (b.sprinting ? 1.15 : 1) * (b.flying ? 1.1 : 1) * (this.state?.slow ? 0.94 : 1) * (1 - 0.15 * pull * pull) * (b.eyesInWater ? 0.86 : 1) * (this.zooming ? 0.17 : 1);
     this.fovScale += (wantFov - this.fovScale) * approach(0.5, dt);
 
     // Gezielt wird vom ruhigen Auge aus, erst danach wippt und kippt das Bild
@@ -376,6 +376,8 @@ export class PlayerController {
 
     this.breakCooldown = Math.max(0, this.breakCooldown - dt);
     this.placeCooldown = Math.max(0, this.placeCooldown - dt);
+    // Fernglas: solange die Taste gehalten wird
+    this.zooming = inp.locked && canInteract && !this.sleeping && !!getItem(this.held()?.id ?? 0)?.zoom && inp.buttons.has(2);
     if (!inp.locked || !canInteract || this.sleeping) {
       this.setBlocking(false);
       this.resetBreak();
@@ -439,7 +441,7 @@ export class PlayerController {
   holdButton(): 0 | 2 {
     const def = getItem(this.held()?.id ?? 0);
     if (!def) return 0;
-    if (def.bow || def.shield) return 2;
+    if (def.bow || def.shield || def.zoom) return 2;
     return def.food && (def.food.always || this.creative || (this.state?.hunger ?? 20) < 20) ? 2 : 0;
   }
 
@@ -487,6 +489,9 @@ export class PlayerController {
 
   /** Klick mit dem Bauplan-Werkzeug: true = rechts (Ecke setzen, bauen), false = links (weglegen). */
   onPlan: ((use: boolean) => void) | null = null;
+
+  /** Schaut gerade durch das Fernglas. */
+  zooming = false;
 
   /** Schild oben? (für Haltung und Tempo) */
   blocking = false;
@@ -572,6 +577,7 @@ export class PlayerController {
       return true;
     }
     if (!def || !held) return false;
+    if (def.zoom) return true;
     if (def.plan) {
       if (click) {
         this.onPlan?.(true);

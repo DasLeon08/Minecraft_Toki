@@ -31,6 +31,7 @@ import { EffectList } from './Effects';
 import { SignScreen } from './SignScreen';
 import { Button } from './Button';
 import { DailyEnd, DailyHud, DailyScreen } from './DailyScreens';
+import { CodexScreen, CodexToasts } from './Codex';
 import { PixelText } from './PixelText';
 import { TouchControls } from './TouchControls';
 import { Hotbar, InventoryScreen } from './Inventory';
@@ -68,6 +69,7 @@ import {
   byInput,
   touchInfo,
   touchMode,
+  zooming,
 } from './state';
 
 function Logo() {
@@ -571,6 +573,7 @@ function Hud() {
   return (
     <div class="hud">
       {underwater.value && <div class="underwater" />}
+      {zooming.value && <div class="spyglass" />}
       {burning.value && ps?.mode === 'survival' && <div class="burning" />}
       <HurtFlash />
       {playing && !ps?.sleeping && (!touchMode.value || touchInfo.value.cross) && <div class={`crosshair ${aiming.value ? 'aim' : ''}`} />}
@@ -583,6 +586,7 @@ function Hud() {
       <CompassBar />
       <EffectList />
       <GoalToast />
+      <CodexToasts />
       {buildInfo.value && <BuildBar info={buildInfo.value} />}
       {bossInfo.value && <BossBar />}
       <DailyHud />
@@ -664,6 +668,7 @@ function PauseMenu() {
           </div>
           <Button onClick={() => (screen.value = 'goals')}>{`Ziele (${playerState.value?.goals.length ?? 0})`}</Button>
           <Button onClick={() => (screen.value = 'map')}>Karte</Button>
+          <Button onClick={() => (screen.value = 'book')}>Naturkundebuch</Button>
           <Button onClick={() => (screen.value = 'plans')}>Baupläne</Button>
           <Button
             onClick={() => {
@@ -970,6 +975,7 @@ export function App() {
     s === 'chat' ||
     s === 'goals' ||
     s === 'map' ||
+    s === 'book' ||
     s === 'sign' ||
     s === 'dailyEnd' ||
     (s === 'plans' && !!currentGame()) ||
@@ -991,6 +997,7 @@ export function App() {
       {s === 'dead' && <DeathScreen />}
       {s === 'goals' && <GoalsScreen />}
       {s === 'map' && <MapScreen />}
+      {s === 'book' && <CodexScreen />}
       {s === 'sign' && <SignScreen />}
       {s === 'plans' && <PlansScreen />}
       {s === 'daily' && <DailyScreen />}

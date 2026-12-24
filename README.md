@@ -10,6 +10,8 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 
 **Neu in 0.7**
 - *Handy und Tablet*: Spielen mit den Fingern, hoch und quer. Tippen benutzt, setzt oder schlägt zu, halten baut ab, dazu Steuerknüppel, Springen und Schleichen
+- *Naturkundebuch* (N): 96 Einträge über Kreaturen, Pflanzen, Gestein und Orte. Ansehen genügt; Belohnungen für jedes Drittel eines Kapitels
+- *Fernglas*: holt Entferntes heran (Kupfer und Glas)
 
 **Neu in 0.6.1: Bewegungen**
 - Schlagen, Abbauen, Essen, Bogenspannen, Laufen, Schleichen, Treffer und Umfallen neu animiert, für Hand, Figuren und Kreaturen
@@ -111,6 +113,7 @@ und Rezepte gibt es auch dort; neue Landschaft, Erze und Dörfer nur in neuen We
 | Q (Shift+Q) | Item (Stapel) fallen lassen |
 | F | Haupt- und Nebenhand tauschen |
 | M | Karte mit Wegpunkten |
+| N | Naturkundebuch |
 | B | Baupläne |
 | X | Bauplan drehen |
 | G | Ziele |

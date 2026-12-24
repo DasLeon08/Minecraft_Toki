@@ -2,6 +2,7 @@
  * Nachrichten zwischen Client und Simulation. Im Singleplayer werden sie
  * direkt übergeben (LocalTransport), im Multiplayer (Phase 3) über WebSocket.
  */
+import type { ChapterId } from './codexEntries';
 import type { ItemEntitySnapshot } from '../entity/ItemEntity';
 import type { Slot, WindowKind } from './inventory';
 import type { GameMode, PlayerSnapshot } from './PlayerState';
@@ -183,6 +184,11 @@ export type ServerEvent =
   | { t: 'ride'; mob: number; seat: number; x: number; y: number; z: number; yaw: number; cart?: boolean }
   /** Ort auf der Karte eintragen (Auftrag). */
   | { t: 'mark'; x: number; z: number; name: string }
+  /** Naturkundebuch: ganzer Stand (beim Beitreten) bzw. ein neuer Eintrag; `+` am Ende = Zusatzwissen. */
+  | { t: 'codex'; ids: string[] }
+  | { t: 'found'; id: string }
+  /** Kapitel zu einem bzw. zwei Dritteln oder ganz gefüllt (`step` 0–2): Belohnung liegt im Inventar. */
+  | { t: 'chapter'; chapter: ChapterId; step: number }
   /** Truhendeckel geht auf bzw. zu. */
   | { t: 'lid'; x: number; y: number; z: number; open: boolean }
   /** Text einer Schrifttafel hat sich geändert. */

@@ -5,7 +5,6 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 
 ## Ideenliste (nach Nutzen sortiert)
 
-2. **Naturkundebuch** – Kreaturen, Pflanzen, Fische und Orte entdecken, Lohn je Kapitel
 3. **Reittier der Savanne** – zähmen, satteln, reiten
 4. **Kochstelle** – Zutaten frei zu Gerichten mit Wirkung kombinieren
 5. **Fischarten** – je nach Biom, Tageszeit und Wetter, mit Grösse und Rekord
@@ -28,6 +27,10 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 1. **Handy-Steuerung** – das Spiel läuft jetzt ganz mit den Fingern, hoch und quer: Steuerknüppel, tippen,
    halten, Knöpfe für Springen und Schleichen, Inventar per Ziehen. Springt von selbst auf Blöcke.
    *Testen:* am Handy eine Welt öffnen, Block setzen (tippen), abbauen (halten), Inventar (Rucksack rechts unten).
+2. **Naturkundebuch** (Taste N) – 96 Einträge mit eigenen Texten und drehbaren Kreaturenbildern. Eine Sekunde
+   hinsehen trägt etwas ein; wer füttert, handelt oder kämpft, sieht Leben, Futter und Beute. Neu ist auch das
+   *Fernglas* (2 Glas, 1 Kupferbarren).
+   *Testen:* ein Tier ansehen, N drücken, auf den Eintrag klicken; Fernglas mit Rechtsklick halten.
 
 ## Fragen an Leon
 

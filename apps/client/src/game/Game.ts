@@ -105,6 +105,10 @@ import {
   tabHeld,
   underwater,
   windowState,
+  chapterToast,
+  codex,
+  foundToasts,
+  zooming,
 } from '../ui/state';
 import { ChunkStreamer } from '../world/ChunkStreamer';
 import { WorkerPool } from '../workers/WorkerPool';
@@ -242,6 +246,10 @@ export class Game {
     this.players = new PlayerRenderer(() => this.remote?.joined.playerId ?? null, this.renderer.figures, this.renderer.models);
     this.player = new PlayerController(this.world, this.input, (m) => this.sendFromPlayer(m), this.renderer.mobs, this.players);
     this.player.creative = meta.mode === 'creative';
+    codex.value = new Set();
+    foundToasts.value = [];
+    chapterToast.value = null;
+    if (options.bench || options.daily !== undefined) this.sim.codex.enabled = false;
     this.player.onSwing = () => {
       this.swings++;
       this.renderer.hand.swing();
@@ -604,6 +612,20 @@ export class Game {
         this.sound.play('levelUp');
         tokiAchievement(ev.id);
         break;
+      case 'codex':
+        codex.value = new Set(ev.ids);
+        break;
+      case 'found':
+        codex.value = new Set([...codex.value, ev.id]);
+        if (ev.id.endsWith('+')) break;
+        // Im Buch selbst steht es schon; dort braucht es keinen Hinweis
+        foundToasts.value = [...foundToasts.value.slice(-5), ev.id];
+        this.sound.page();
+        break;
+      case 'chapter':
+        chapterToast.value = { chapter: ev.chapter, step: ev.step };
+        this.sound.play('levelUp');
+        break;
       case 'sound':
         this.sound.play(ev.name, ev.x, ev.y, ev.z, ev.block, ev.mob, ev.pitch);
         break;
@@ -769,9 +791,17 @@ export class Game {
   }
 
   openMap(): void {
+    this.openScreen('map');
+  }
+
+  get generatorVersion(): number {
+    return this.generator.version;
+  }
+
+  openScreen(name: 'map' | 'book'): void {
     if (screen.value !== 'playing') return;
     this.suppressPause = true;
-    screen.value = 'map';
+    screen.value = name;
     this.input.unlock();
   }
 
@@ -806,6 +836,7 @@ export class Game {
       }
     }
     this.player.autoJump = settings.value.autoJump;
+    if (zooming.value !== this.player.zooming) zooming.value = this.player.zooming;
     if (!touch) {
       this.player.fingerOnly = false;
       return;
@@ -1013,7 +1044,7 @@ export class Game {
     }
 
     // Im Mehrspieler läuft die Welt weiter
-    const paused = !this.remote && ['paused', 'settings', 'keys', 'goals', 'map', 'plans', 'dailyEnd'].includes(screen.value);
+    const paused = !this.remote && ['paused', 'settings', 'keys', 'goals', 'map', 'book', 'plans', 'dailyEnd'].includes(screen.value);
     const dead = this.isDead;
     if (!paused) {
       this.acc += dt;
@@ -1137,7 +1168,7 @@ export class Game {
       }
     }
 
-    r.showHand = this.view === 0 && !hudHidden.value && this.phase === 'playing' && !this.isDead && !this.player.sleeping && !this.options.bench;
+    r.showHand = this.view === 0 && !this.player.zooming && !hudHidden.value && this.phase === 'playing' && !this.isDead && !this.player.sleeping && !this.options.bench;
     if (!r.showHand) return;
     entityLight(this.world, cam.position.x, cam.position.y, cam.position.z, env, this.handLight);
     r.hand.update(dt, {
@@ -1271,7 +1302,7 @@ export class Game {
       this.openPlans();
       return;
     }
-    for (const name of ['goals', 'map'] as const)
+    for (const name of ['goals', 'map', 'book'] as const)
       if (inp.wasPressed(name) && screen.value === 'playing' && was === 'playing') {
         this.suppressPause = true;
         screen.value = name;

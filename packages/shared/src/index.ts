@@ -63,3 +63,5 @@ export * from './sim/Sim';
 export * from './sim/LocalTransport';
 export * from './textures/paint';
 export * from './textures/mobPaint';
+export * from './sim/codex';
+export * from './sim/codexEntries';

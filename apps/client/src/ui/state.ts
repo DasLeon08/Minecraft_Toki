@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import type { PlayerSnapshot, WindowSnapshot, WorldRules } from '@blockcraft/shared';
+import type { ChapterId, PlayerSnapshot, WindowSnapshot, WorldRules } from '@blockcraft/shared';
 import type { Waypoint } from '../map/WorldMap';
 import type { ShareState } from '../net/toki';
 
@@ -17,6 +17,7 @@ export type Screen =
   | 'dead'
   | 'goals'
   | 'map'
+  | 'book'
   | 'sign'
   | 'plans'
   | 'multiplayer'
@@ -120,6 +121,12 @@ export const sleepInfo = signal<{ sleeping: number; total: number } | null>(null
 export const worldRules = signal<WorldRules | null>(null);
 /** Gerade erreichtes Ziel (Einblendung). */
 export const goalToast = signal<string | null>(null);
+/** Naturkundebuch: entdeckte Einträge, frisch entdeckte und ein gerade gefülltes Kapitel. */
+export const codex = signal<ReadonlySet<string>>(new Set());
+export const foundToasts = signal<string[]>([]);
+export const chapterToast = signal<{ chapter: ChapterId; step: number } | null>(null);
+/** Blick durch das Fernglas. */
+export const zooming = signal(false);
 export const burning = signal(false);
 /** Schrifttafel, die gerade beschriftet wird. */
 export const signEdit = signal<{ x: number; y: number; z: number; lines: string[] } | null>(null);

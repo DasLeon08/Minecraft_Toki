@@ -1,4 +1,5 @@
 /** Item-Sprites: eigene Pixelmasken ('.' = durchsichtig). */
+import { NACHT_ITEM_PAINTERS } from './nachtPaint';
 import type { TextureName } from '../registry/textures';
 import { shade, sprite, type Painter } from './canvas';
 import { DEKO_ITEM_PAINTERS } from './dekoPaint';
@@ -280,6 +281,7 @@ export const ITEM_PAINTERS: Partial<Record<TextureName, Painter>> = {
   ...ITEM_PAINTERS_3,
   ...DORF_ITEM_PAINTERS,
   ...HOEHLE_ITEM_PAINTERS,
+  ...NACHT_ITEM_PAINTERS,
   ...DEKO_ITEM_PAINTERS,
   ...RIM_ITEM_PAINTERS,
   stock: stick,

@@ -20,6 +20,7 @@ export function TouchControls() {
       <div class="touch-top">
         <TapButton icon="pause" label="Pause" onTap={() => g.pause()} />
         <TapButton icon="karte" label="Karte" onTap={() => g.openMap()} />
+        <TapButton icon="buch" label="Naturkundebuch" onTap={() => g.openScreen('book')} />
         {roomInfo.value && <TapButton icon="chat" label="Chat" onTap={() => g.openChat()} />}
       </div>
     </div>

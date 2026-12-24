@@ -53,5 +53,7 @@ export const GOALS: readonly GoalDef[] = [
   { id: 'grottling', name: 'Höhlenfreund', info: 'Füttere einen Grottling mit Leuchtbeeren.', icon: 'leuchtbeere', needs: 'grotte', toki: false },
   { id: 'lauscher', name: 'Auf leisen Sohlen', info: 'Besiege einen Lauscher.', icon: 'lauscherfell', needs: 'grotte', toki: false },
   { id: 'werkstatt', name: 'Alte Meister', info: 'Löse alle Rätsel der Versunkenen Werkstatt und erreiche die Schatzkammer.', icon: 'grubenhelm', needs: 'glimm', toki: false },
+  { id: 'forscher', name: 'Mit offenen Augen', info: 'Entdecke 40 Einträge fürs Naturkundebuch.', icon: 'fernglas', needs: 'holz', toki: false },
+  { id: 'kapitel', name: 'Feldforschung', info: 'Fülle ein ganzes Kapitel im Naturkundebuch.', icon: 'buch', needs: 'forscher', toki: false },
   { id: 'lumitruestung', name: 'Meisterschmied', info: 'Trage eine volle Lumitrüstung.', icon: 'lumit_brustpanzer', needs: 'ruestung' },
 ];
