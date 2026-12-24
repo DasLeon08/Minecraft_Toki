@@ -144,7 +144,7 @@ export class MobManager {
 
   private despawn(m: Mob): boolean {
     // Die Fahlmotte räumt sich selbst auf (Kokon und Laternen)
-    if (m.persistent || m.def.brain === 'motte') return false;
+    if (m.persistent || m.def.brain === 'motte' || m.def.brain === 'irrlicht') return false;
     let near = Infinity;
     for (const p of this.sim.players.values()) near = Math.min(near, Math.hypot(p.x - m.x, p.y - m.y, p.z - m.z));
     if (near > 110 || (near > 40 && this.sim.rand(600) === 0)) {
@@ -240,6 +240,12 @@ export class MobManager {
     if (by && m.def.brain === 'begleiter' && m.variant > 0) return false;
     if (m.def.brain === 'motte' && sim.rim.deflects(m, by)) {
       m.hurtTime = 10;
+      return false;
+    }
+    if (m.def.brain === 'irrlicht') {
+      this.list.delete(m.id);
+      sim.particles('smoke', m.x, m.y + 0.3, m.z, 6);
+      if (by) sim.notice(by, 'Das Irrlicht erschrickt und verlischt.');
       return false;
     }
     m.health -= amount;

@@ -232,6 +232,10 @@ const PAINTERS: Record<string, Painter> = {
   },
   schlick_gesicht: face((c, rng) => patches(c, rng, [0x4a4030, 0x5c503a, 0x6e6046], 4, 0.5), ['...........', '.gG.....Gg.', '.gg.....gg.', '...........', '..k.k.k.k..'], { g: 0xc8d85a, G: 0xf8ffc0, k: 0x1c160e }),
   schilfhalm: (c) => c.fill((_x, y) => (y < 3 ? 0x6e4a28 : y % 4 === 0 ? 0x9cb04c : 0x7a943c)),
+  // Irrlicht: heller Kern, zwei blasse Hüllen
+  irrlicht_kern: plain(0xf4fffc),
+  irrlicht: (c) => c.fill((x, y) => ((x + y) % 4 === 0 ? 0xd8fff6 : (x * 3 + y) % 5 < 2 ? 0x7ae8d8 : 0x9af4e6)),
+  irrlicht_rand: (c) => c.fill((x, y) => ((x * 5 + y * 3) % 7 < 3 ? 0x3ab8b0 : 0x58d0c4)),
   // Glutfalter
   falter_fluegel: (c) => c.fill((x, y) => ((x + y) % 6 === 0 ? 0x5a3018 : (x * 3 + y) % 7 < 2 ? 0xffd878 : 0xff9a2e)),
   falter_leib: plain(0x5a3018),

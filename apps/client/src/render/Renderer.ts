@@ -12,6 +12,7 @@ import { KitchenRenderer } from './KitchenRenderer';
 import { ObjectRenderer } from './ObjectRenderer';
 import { SignRenderer } from './SignRenderer';
 import { Particles } from './Particles';
+import { SkyShow } from './SkyShow';
 import { Weather } from './Weather';
 import type { LightEnv } from './entityLight';
 import { createSkyUniforms, Sky } from './Sky';
@@ -20,6 +21,8 @@ import { createBlockTextureArray } from './textures';
 const UNDERWATER_FOG = new THREE.Color(0x163c7a);
 
 /** Bündelt WebGL-Renderer, Szene, Kamera, Chunk-Meshes, Himmel und Blockauswahl. */
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+
 export class Renderer {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -38,6 +41,9 @@ export class Renderer {
   readonly kitchens: KitchenRenderer;
   readonly particles = new Particles();
   readonly weather = new Weather();
+  readonly show = new SkyShow();
+  /** Sichtweite im dichtesten Dunst (Nebel bzw. Sandsturm). */
+  hazeRange = 34;
   readonly signs = new SignRenderer();
   readonly hand: HandRenderer;
   showHand = false;
@@ -116,7 +122,7 @@ export class Renderer {
     this.highlight.renderOrder = 4;
     this.scene.add(this.highlight);
     this.breakOverlay = new BreakOverlay(this.chunks.uniforms.uAtlas);
-    this.scene.add(this.breakOverlay.mesh, this.items.group, this.objects.group, this.lids.group, this.kitchens.group, this.figures.mesh, this.particles.points, this.weather.group, this.signs.group);
+    this.scene.add(this.breakOverlay.mesh, this.items.group, this.objects.group, this.lids.group, this.kitchens.group, this.figures.mesh, this.particles.points, this.weather.group, this.show.group, this.signs.group);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -207,11 +213,12 @@ export class Renderer {
     } else {
       u.uFogColor.value.copy(st.fogColor);
       const dim = 1 - this.weather.strength * 0.3;
-      u.uFogNear.value = far * 0.62 * dim;
-      u.uFogFar.value = (far - 4) * dim;
+      const haze = this.sky.haze * (1 - this.cave);
+      u.uFogNear.value = lerp(far * 0.62 * dim, 0.5, haze);
+      u.uFogFar.value = lerp((far - 4) * dim, Math.min(far - 4, this.hazeRange), haze);
       this.scene.background = st.skyColor;
     }
-    this.sky.group.visible = !this.underwater && !this.inLava;
+    this.sky.group.visible = this.show.group.visible = !this.underwater && !this.inLava;
     this.camera.far = Math.max(500, full + 64);
     this.camera.updateProjectionMatrix();
     this.renderer.info.reset();
@@ -235,6 +242,7 @@ export class Renderer {
     this.figures.dispose();
     this.particles.dispose();
     this.weather.dispose();
+    this.show.dispose();
     this.signs.dispose();
     this.hand.dispose();
     this.models.dispose();

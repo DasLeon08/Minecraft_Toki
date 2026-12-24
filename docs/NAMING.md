@@ -153,6 +153,10 @@ der Kampf dreht sich um Licht, das die Spieler entzünden und die Motte wieder f
 | Sattel | Ledersattel mit türkiser Decke und Steigbügeln |
 | Kochstelle | Eisentopf auf vier Steinen; kein Fenster, alles geschieht am Block (`sim/cooking.ts`) |
 | Fischarten | Silberling, Goldbarsch, Wiesenplötze, Kupferkarausche, Sandgründling, Eiszander, Farnhecht, Schlammwels, Mondkarpfen, Tiefenaal, Sturmmakrele, Höhlenblindling, Bartkönig (`sim/fish.ts`) |
+| Himmelsereignisse | Sternschnuppennacht, Nebelmorgen, Sandsturm, Regenbogen, Polarlicht (`sim/skyEvents.ts`, `render/SkyShow.ts`) |
+| Sternenbrocken | Dunkler Fels mit glühenden Rinnen und Splittern; fällt vom Himmel, erkaltet am Morgen |
+| Irrlicht | Heller Kern mit gebrochenen Ringen und kreisenden Funken; führt zu einer Fundstelle |
+| Fundstelle | Aufgewühlte Erde bzw. Sandverwehung mit Beute (`registry/finds.ts`) |
 | Gerichte | Gemüsesuppe, Bauerntopf, Jägertopf, Grillplatte, Fischsuppe, Meeresallerlei, Pilzpfanne, Kornbrei, Süsser Brei, Beerengrütze, Kräutertee, Festmahl, Zweifelhafte Brühe |
 
 Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –

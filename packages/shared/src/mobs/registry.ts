@@ -63,9 +63,10 @@ export enum MobType {
   Kristallkrabbe = 21,
   Lauscher = 22,
   Huepfer = 23,
+  Irrlicht = 24,
 }
 
-export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter' | 'fahlfalter' | 'motte' | 'lauscher' | 'huepfer';
+export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter' | 'fahlfalter' | 'motte' | 'lauscher' | 'huepfer' | 'irrlicht';
 
 export interface MobDef {
   type: MobType;
@@ -566,6 +567,26 @@ export const MOBS: readonly MobDef[] = [
     sunWeak: false,
     pitch: 1.1,
     loot: (r, c) => [...stack(LEATHER, n(r, 0, 2)), ...(c.variant & 16 ? [{ id: SADDLE, count: 1 }] : [])],
+  },
+  {
+    // Erscheint an Nebelmorgen und führt zu einem Versteck (siehe mobs/wisp.ts)
+    type: MobType.Irrlicht,
+    key: 'irrlicht',
+    name: 'Irrlicht',
+    killer: 'einem Irrlicht',
+    hostile: false,
+    brain: 'irrlicht',
+    health: 1,
+    width: 0.5,
+    height: 0.6,
+    speed: 0.034,
+    attack: 0,
+    heavy: 0,
+    xp: [0, 0],
+    food: [],
+    sunWeak: false,
+    pitch: 2.8,
+    loot: () => [],
   },
 ];
 

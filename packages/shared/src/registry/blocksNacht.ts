@@ -44,3 +44,31 @@ export const KITCHEN = defineStates(215, 6, (s) => {
     mapColor: 0x4a4650,
   };
 });
+
+/** Vom Himmel gefallen. Zustand 0 = glüht noch (mehr Splitter), 1 = am Morgen erkaltet. */
+export const STAR_ROCK = defineStates(216, 2, (s) => ({
+  key: 'sternenbrocken',
+  name: 'Sternenbrocken',
+  all: s ? 'sternenbrocken_kalt' : 'sternenbrocken',
+  lightEmission: s ? 3 : 13,
+  hardness: 3.5,
+  tool: 'spitzhacke',
+  harvestTier: 1,
+  randomTicks: s === 0,
+  kind: 'sternenbrocken',
+  mapColor: 0x6a5a8a,
+}));
+
+/** Fundstelle. Zustand 0 = aufgewühlte Erde (Versteck eines Irrlichts), 1 = Sandverwehung mit etwas darin. */
+export const FIND_SPOT = defineStates(217, 2, (s) => ({
+  key: 'fundstelle',
+  name: s ? 'Sandverwehung' : 'Aufgewühlte Erde',
+  all: s ? 'verwehung' : 'fundstelle',
+  ...(s ? { shape: Shape.Box, boxes: [[1, 0, 1, 15, 4, 15], [3, 4, 3, 13, 7, 12]] as Box[] } : {}),
+  hardness: 0.7,
+  tool: 'schaufel',
+  randomTicks: s === 1,
+  inCatalog: false,
+  kind: 'fundstelle',
+  mapColor: s ? 0xd8c080 : 0x6a4a2c,
+}));

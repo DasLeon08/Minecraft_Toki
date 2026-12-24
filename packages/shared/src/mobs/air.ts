@@ -7,7 +7,7 @@ import { acquire } from './ai';
 import type { Mob } from './Mob';
 import { MobType, type MobBrain } from './registry';
 
-export const isFlyer = (b: MobBrain): boolean => b === 'falter' || b === 'fahlfalter' || b === 'motte';
+export const isFlyer = (b: MobBrain): boolean => b === 'falter' || b === 'fahlfalter' || b === 'motte' || b === 'irrlicht';
 
 /** Freies Schweben mit weichem Ausgleiten; Wasser meidet der Falter. */
 export function fly(m: Mob, world: World): void {
@@ -18,8 +18,8 @@ export function fly(m: Mob, world: World): void {
   m.vy += m.moveY * m.moveSpeed + (feet ? 0.03 : 0);
   m.vz += m.moveZ * m.moveSpeed;
   if (m.dying > 0) m.vy -= 0.03;
-  if (m.def.brain === 'motte' && m.dying === 0) {
-    // Die Fahlmotte ist zu gross für Bäume und Säulen: sie streift hindurch
+  if ((m.def.brain === 'motte' || m.def.brain === 'irrlicht') && m.dying === 0) {
+    // Die Fahlmotte ist zu gross für Bäume und Säulen, das Irrlicht aus nichts als Licht: beide streifen hindurch
     m.x += m.vx;
     m.y += m.vy;
     m.z += m.vz;

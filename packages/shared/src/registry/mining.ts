@@ -56,7 +56,9 @@ import {
   VILLAGE_STONE,
   WHEAT,
 } from './blocks';
-import { APPLE, BERRIES, BOOK, CARROT, COAL, CRYSTAL_SHARD, FLINT, getItem, GLOW_BERRY, LUMIT, PUMPKIN_SEEDS, RUNE_CRYSTAL, SHEARS, STAR_SHARD, STICK, WHEAT_ITEM, WHEAT_SEEDS } from './items';
+import { APPLE, BERRIES, BOOK, CARROT, COAL, COPPER_INGOT, GOLD_INGOT, CRYSTAL_SHARD, FLINT, getItem, GLOW_BERRY, LUMIT, PUMPKIN_SEEDS, RUNE_CRYSTAL, SHEARS, STAR_SHARD, STICK, WHEAT_ITEM, WHEAT_SEEDS } from './items';
+import { rollFinds } from './finds';
+import { FIND_SPOT, STAR_ROCK } from './blocksNacht';
 import type { ItemStack } from '../sim/inventory';
 
 /** Laubart → Setzling (Index in SAPLINGS). */
@@ -120,7 +122,7 @@ export interface DropContext {
 }
 
 /** Blöcke, die nie als sie selbst droppen (auch nicht mit sanfter Hand). */
-const NEVER_SILK = new Set<number>([SPAWNER, LOOT_CHEST, VILLAGE_STONE[0], VILLAGE_STONE[1], GUARD_STONE[0], GUARD_STONE[1]]);
+const NEVER_SILK = new Set<number>([SPAWNER, LOOT_CHEST, VILLAGE_STONE[0], VILLAGE_STONE[1], GUARD_STONE[0], GUARD_STONE[1], ...FIND_SPOT, ...STAR_ROCK]);
 
 /** Drops eines abgebauten Blocks. `rand` liefert Zahlen in [0, 1). */
 export function blockDrops(blockId: number, toolItem: number | null, rand: () => number, ctx: DropContext = {}): ItemStack[] {
@@ -133,6 +135,10 @@ export function blockDrops(blockId: number, toolItem: number | null, rand: () =>
   if (ctx.silk && !NEVER_SILK.has(blockId) && def.shape === Shape.Cube && def.kind !== 'crop') return one(def.item);
   // Glücksgriff: im Schnitt mehr Rohstoffe
   const lucky = (n: number): number => (ctx.fortune ? n * Math.max(1, Math.floor(rand() * (ctx.fortune + 2))) : n);
+
+  if (def.kind === 'fundstelle') return rollFinds(def.state, rand);
+  // Wer nachts hinläuft, bekommt mehr als am Morgen danach
+  if (def.kind === 'sternenbrocken') return def.state ? [...one(STAR_SHARD), ...(rand() < 0.4 ? one(COPPER_INGOT, 2) : [])] : [...one(STAR_SHARD, Math.min(6, lucky(range(2, 3)))), ...(rand() < 0.35 ? one(LUMIT) : one(GOLD_INGOT, range(1, 2)))];
 
   if (isLeaves(blockId)) {
     if (shears) return one(blockId);

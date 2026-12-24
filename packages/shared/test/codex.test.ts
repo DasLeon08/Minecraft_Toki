@@ -34,7 +34,7 @@ describe('Naturkundebuch', () => {
       expect(e.text, e.id).not.toContain(e.hint);
       for (const b of e.blocks ?? []) expect(keys.has(`bc:${b}`), `${e.id}: ${b}`).toBe(true);
       if (e.icon) expect(getItemByKey(e.icon), `${e.id}: ${e.icon}`).toBeDefined();
-      expect(e.mob !== undefined || !!e.blocks || !!e.icon, e.id).toBe(true);
+      expect(e.mob !== undefined || !!e.blocks || !!e.icon || !!e.sky, e.id).toBe(true);
     }
     for (const c of CHAPTERS) expect(getItemByKey(c.icon), c.id).toBeDefined();
     // Jede echte Kreatur steht drin (Kahn und Lore sind Fahrzeuge)

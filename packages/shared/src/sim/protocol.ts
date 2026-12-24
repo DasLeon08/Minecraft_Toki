@@ -151,7 +151,8 @@ export type SoundName =
   | 'roll'
   | 'bell'
   | 'drink'
-  | 'simmer';
+  | 'simmer'
+  | 'wisp';
 
 export type ParticleKind = 'break' | 'hit' | 'crit' | 'smoke' | 'spores' | 'heart' | 'splash' | 'flame' | 'crumble' | 'rune' | 'land' | 'growth' | 'explosion' | 'note';
 
@@ -172,6 +173,8 @@ export type ServerEvent =
   | { t: 'hurt'; yaw: number }
   | { t: 'particles'; kind: ParticleKind; x: number; y: number; z: number; count: number; block?: number }
   | { t: 'explosion'; x: number; y: number; z: number; power: number }
+  /** Ein Sternenbrocken fällt: Einschlagsort, Herkunftsrichtung und Flugzeit in Ticks. */
+  | { t: 'star'; x: number; y: number; z: number; dx: number; dz: number; ticks: number }
   /** Wetter: 0 = klar, 1 = Regen, 2 = Gewitter. */
   | { t: 'weather'; kind: WeatherKind }
   | { t: 'rules'; rules: WorldRules }

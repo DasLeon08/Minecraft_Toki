@@ -1,4 +1,5 @@
 /** Was Spieler mit Blöcken tun: abbauen, platzieren, benutzen, Items auf Blöcke anwenden. */
+import { STAR_ROCK } from '../registry/blocksNacht';
 import { useKitchen } from './cooking';
 import { REACH_CREATIVE, REACH_SURVIVAL, WORLD_HEIGHT } from '../constants';
 import {
@@ -150,6 +151,7 @@ export class BlockActions {
       const xp = blockXp(id, rand, silk);
       if (xp > 0) sim.dropXp(xp, x + 0.5, y + 0.5, z + 0.5);
       if (id === EMBER_GLASS) sim.goal(p, 'glutglas');
+      if (id === STAR_ROCK[0]) sim.goal(p, 'sternenbrocken');
     }
     p.addExhaustion(0.005);
     if (def.hardness > 0 && getItem(tool ?? 0)?.tool?.type !== 'bogen' && p.damageHeldTool(getItem(tool ?? 0)?.tool?.type === 'schwert' ? 2 : 1)) sim.sound('toolBreak', p.x, p.y, p.z);

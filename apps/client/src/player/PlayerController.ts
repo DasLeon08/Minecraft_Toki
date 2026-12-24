@@ -156,6 +156,9 @@ export class PlayerController {
   }
 
   /** Ein Simulationstick (50 ms). Gibt den Zustand für die Simulation zurück. */
+  /** Wind des Sandsturms (Stärke 0–1 je Achse), null = windstill. */
+  wind: readonly [number, number] | null = null;
+
   tick(dead: boolean): void {
     const inp = this.input;
     const active = !dead && !this.sleeping;
@@ -190,6 +193,12 @@ export class PlayerController {
       this.body.vx = this.body.vy = this.body.vz = 0;
     } else {
       const wasGround = this.body.onGround;
+      if (this.wind && !this.body.flying && !this.body.inWater && !this.body.onLadder) {
+        // Geduckt bietet man weniger Fläche; in der Luft trägt es weiter, darum schwächer
+        const k = (this.body.onGround ? 0.021 : 0.0045) * (move.sneak ? 0.4 : 1);
+        this.body.vx += this.wind[0] * k;
+        this.body.vz += this.wind[1] * k;
+      }
       this.lastEvents = this.body.tick(this.world, move);
       const dy = this.body.y - this.body.prevY;
       // Automatisch erklommene Stufen nicht ruckartig zeigen

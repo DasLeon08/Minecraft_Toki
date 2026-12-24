@@ -86,7 +86,11 @@ export class MobRenderer {
     for (const id of [...this.views.keys()]) if (!seen.has(id)) this.views.delete(id);
   }
 
+  /** Orte der Irrlichter in diesem Bild (bekommen einen Schein, siehe `SkyShow`). */
+  readonly glows: [number, number, number][] = [];
+
   update(dt: number, seconds: number, world: World, env: LightEnv): void {
+    this.glows.length = 0;
     const now = performance.now();
     for (const v of this.views.values()) {
       const def = MOBS[v.next[1]];
@@ -101,7 +105,7 @@ export class MobRenderer {
       const pin = this.pinned;
       if (pin && pin.id === v.next[0]) [v.x, v.y, v.z, v.yaw] = [pin.x, pin.y, pin.z, pin.yaw];
       const flags = v.next[8];
-      const scale = flags & MobFlag.Baby ? 0.55 : v.next[1] === MobType.Glutfalter ? 0.7 : 1;
+      const scale = flags & MobFlag.Baby ? 0.55 : v.next[1] === MobType.Glutfalter ? 0.7 : v.next[1] === MobType.Irrlicht ? 1.7 : 1;
       const speed = Math.hypot(v.x - px, v.z - pz) / Math.max(1e-3, dt);
       v.walk += Math.min(speed, 8) * dt * (3.4 / scale) * (def.height < 1 ? 1.4 : 1);
       v.swing += (Math.min(1, speed / 2.2) - v.swing) * Math.min(1, dt * 10);
@@ -149,12 +153,13 @@ export class MobRenderer {
       this.base.setPosition(v.x, v.y + def.width * 0.3 * fallen, v.z);
       entityLight(world, v.x, v.y + def.height * 0.6 * scale, v.z, env, this.light);
       // Quallen leuchten selbst, silberne Schuppen fangen auch in der Tiefe noch Licht
-      const own = v.next[1] === MobType.Glimmqualle || v.next[1] === MobType.Glutfalter ? 0.95 : v.next[1] === MobType.Fahlmotte ? 0.7 : v.next[1] === MobType.Fahlfalter ? 0.55 : v.next[1] === MobType.Silberling ? 0.45 : v.next[1] === MobType.Grottling ? 0.6 : v.next[1] === MobType.Kristallkrabbe ? 0.4 : 0;
+      const own = v.next[1] === MobType.Irrlicht ? 1 : v.next[1] === MobType.Glimmqualle || v.next[1] === MobType.Glutfalter ? 0.95 : v.next[1] === MobType.Fahlmotte ? 0.7 : v.next[1] === MobType.Fahlfalter ? 0.55 : v.next[1] === MobType.Silberling ? 0.45 : v.next[1] === MobType.Grottling ? 0.6 : v.next[1] === MobType.Kristallkrabbe ? 0.4 : 0;
       if (own) for (let i = 0; i < 3; i++) this.light[i] = Math.max(this.light[i], own);
       if (flags & MobFlag.Fire) {
         this.light[0] = Math.max(this.light[0], 1);
         this.light[1] = Math.max(this.light[1], 0.6);
       }
+      if (v.next[1] === MobType.Irrlicht) this.glows.push([v.x, v.y + 0.55, v.z]);
       const flash = v.hurt > 0 || v.dying > 0 ? 0.42 : swell > 0 && Math.sin(seconds * 26) > 0 ? -0.55 * swell : 0;
       drawModel(this.batch, modelFor(v.next[1] as MobType), this.base, pose, this.light, flash);
     }

@@ -5,7 +5,6 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 
 ## Ideenliste (nach Nutzen sortiert)
 
-6. **Himmelsereignisse** – Sternschnuppennacht mit Einschlägen, Nebelmorgen, Sandsturm
 7. **Kletterseil und Seilrutsche** – neue Fortbewegung über Schluchten und in Höhlen
 8. **Nachtansturm aufs Dorf** – mit Glocke, Fackeln und Siedlern verteidigen
 9. **Wanderkrämer** – reisender Händler mit Lasttier und wechselnder Ware
@@ -18,6 +17,7 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 16. **Bestäuber und Waben** – leuchtende Hummeln, Honig, Kerzen, schneller wachsende Felder
 17. **Rätselruinen** – Dschungelruine und Eisturm (nur neue Welten)
 18. **Neue Tagesaufgaben** – darunter Rennen mit Kahn und Lore
+19. **Leuchtraketen** – Feuerwerk aus Papier, Sporenpulver und Blüten, mit Sternsplittern als Sternenregen
 
 ## Erledigt
 
@@ -47,6 +47,12 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 - Schrifttafel: nicht angewählte Zeilen waren schwarz mit dunkler Schrift (auch am Computer). Behoben.
 - 444 000 zufällige und kaputte Meldungen: kein Fehler. Alte Welten: 0 Unterschiede. Tick mit 31 Kreaturen: 0,9 ms.
 
+6. **Himmelsereignisse** – Der Himmel hat jetzt einen Kalender, für alle Spieler gleich.
+   *Sternschnuppennacht:* Brocken schlagen ein, wer nachts hinläuft, bekommt mehr Sternsplitter. *Nebelmorgen:* Gegner
+   sehen dich spät, ein Irrlicht führt zu etwas Vergrabenem. *Sandsturm:* Wind schiebt und weht in der Wüste Dinge frei.
+   Dazu Regenbogen nach dem Regen, Polarlicht im Schnee und ein Buchkapitel «Himmel».
+   *Testen:* Die zweite Nacht jeder neuen Welt ist immer eine Sternschnuppennacht. Gebautes wird nie getroffen.
+
 ## Fragen an Leon
 
 Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
@@ -56,6 +62,8 @@ Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
 - **Sollen Entdeckungen im Naturkundebuch Punkte für die Bestenliste geben?** Annahme: ja, 2 je Eintrag plus die
   Belohnungen (zusammen rund 850 für das ganze Buch, nur einmal je Welt). Abschalten geht mit einer Zeile in
   `sim/codex.ts`.
+- **Dürfen Einschläge Krater in die Landschaft graben?** Annahme: ja, aber nur in unberührter Natur und nur, wenn
+  «Sprengschäden» an ist. Sonst liegt der Brocken einfach auf dem Boden.
 
 ## Probleme
 

@@ -233,6 +233,8 @@ export class Sound {
       case MobType.Schlickling:
         this.burst('water', 0.4, x, y, z, 0.45);
         return v(95, 'sine', [260, 180], { wobble: 9, noise: 0.3, vol: 0.6 });
+      case MobType.Irrlicht:
+        return;
       case MobType.Glutfalter:
         if (kind !== 'idle') this.tone(1900, 1200, 0.12, 0.08, 'sine', x, y, z);
         return;
@@ -435,6 +437,11 @@ export class Sound {
       case 'splash':
         this.burst('water', 0.5, x, y, z);
         break;
+      case 'wisp':
+        // Zwei gläserne Töne, die ineinander übergehen
+        this.tone(1250 * (pitch ?? 1), 1560 * (pitch ?? 1), 0.5, 0.1, 'sine', x, y, z);
+        setTimeout(() => this.tone(1870 * (pitch ?? 1), 1660 * (pitch ?? 1), 0.6, 0.07, 'sine', x, y, z), 180);
+        break;
       case 'simmer':
         // Blubbern im Topf
         for (let i = 0; i < 3; i++) setTimeout(() => this.tone(150 + Math.random() * 130, 260 + Math.random() * 120, 0.07, 0.07, 'sine', x, y, z), i * 130 + Math.random() * 60);
@@ -452,9 +459,43 @@ export class Sound {
   }
 
   private rainSrc: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private windSrc: { src: AudioBufferSourceNode; gain: GainNode; f: BiquadFilterNode } | null = null;
   private nextCave = 25;
 
   /** Regenrauschen als Dauerklang, Lautstärke folgt der Regenstärke. */
+  /** Heulender Wind: gefiltertes Rauschen, dessen Tonhöhe langsam wandert. */
+  private windLevel(v: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.fx || !this.noise) return;
+    if (v < 0.02) {
+      this.windSrc?.src.stop();
+      this.windSrc = null;
+      return;
+    }
+    if (!this.windSrc) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise;
+      src.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.Q.value = 2.4;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(f).connect(gain).connect(this.fx);
+      src.start();
+      this.windSrc = { src, gain, f };
+    }
+    const t = this.elapsed;
+    this.windSrc.f.frequency.setTargetAtTime(420 + Math.sin(t * 0.7) * 160 + Math.sin(t * 1.9) * 90, ctx.currentTime, 0.2);
+    this.windSrc.gain.gain.setTargetAtTime(v * (0.24 + Math.sin(t * 0.9) * 0.08), ctx.currentTime, 0.4);
+  }
+
+  /** Ein Brocken rauscht heran: tiefer werdendes Zischen bis zum Einschlag. */
+  starfall(seconds: number): void {
+    this.tone(1500, 160, seconds, 0.14, 'sawtooth');
+    this.tone(720, 70, seconds, 0.2, 'triangle');
+  }
+
   private rainLevel(v: number): void {
     const ctx = this.ctx;
     if (!ctx || !this.fx || !this.noise) return;
@@ -483,8 +524,9 @@ export class Sound {
   }
 
   /** Generative Ambient-Musik (pentatonische Motive über weichen Flächen), Regen und Höhlenklänge. */
-  update(dt: number, daylight: number, rain = 0, cave = 0): void {
+  update(dt: number, daylight: number, rain = 0, cave = 0, wind = 0): void {
     if (!this.ctx || !this.music) return;
+    this.windLevel(wind);
     this.rainLevel(rain * (cave ? 0 : 1));
     this.elapsed += dt;
     if (cave) {
@@ -535,7 +577,7 @@ export class Sound {
 
   dispose(): void {
     this.unsub?.();
-    this.rainSrc = null;
+    this.rainSrc = this.windSrc = null;
     void this.ctx?.close();
     this.ctx = null;
   }

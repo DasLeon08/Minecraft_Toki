@@ -11,6 +11,7 @@ import { thinkMoth, thinkPale } from './air';
 import { thinkFox } from './fox';
 import { thinkHopper } from './hopper';
 import { isSwimmer, thinkWater } from './water';
+import { thinkWisp } from './wisp';
 
 /** Freie Sichtlinie (nur undurchsichtige Blöcke stören). */
 export function lineOfSight(world: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
@@ -318,7 +319,8 @@ export function acquire(sim: Sim, m: Mob, range: number): PlayerState | null {
   }
   m.target = 0;
   if (sim.tickCount % 10 !== m.id % 10) return null;
-  // Schleichende Spieler werden später bemerkt
+  // Schleichende Spieler werden später bemerkt, im Nebel alle
+  range *= 1 - 0.45 * sim.sky.now.fog;
   p = nearestPlayer(sim, m, range, (q) => targetable(q) && dist(m, q) < (q.sneaking ? range * 0.6 : range) && (sees(sim, m, q) || dist(m, q) < 4)) ?? undefined;
   if (p) {
     m.target = p.id;
@@ -490,6 +492,7 @@ export function think(sim: Sim, m: Mob): void {
   else if (m.def.brain === 'falter') thinkMoth(sim, m);
   else if (m.def.brain === 'fahlfalter') thinkPale(sim, m);
   else if (m.def.brain === 'motte') sim.rim.thinkMoth(m);
+  else if (m.def.brain === 'irrlicht') thinkWisp(sim, m);
   else if (m.def.brain === 'begleiter') thinkFox(sim, m);
   else if (m.def.brain === 'huepfer') thinkHopper(sim, m);
   else if (m.def.brain === 'tier') thinkAnimal(sim, m);

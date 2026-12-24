@@ -16,6 +16,22 @@ const potTop = (broth: number[] | null, bits: readonly number[] = []): Painter =
     c.set(x + 1, y, b);
   });
 };
+const starRock = (hot: boolean): Painter => (c, rng) => {
+  patches(c, rng, [0x3a3450, 0x4a4266, 0x2c2840], 4, 0.5);
+  // Schmelzrinnen und eingeschlossene Splitter
+  for (const [x0, y0] of [[1, 3], [9, 1], [3, 10], [11, 11]]) {
+    let [x, y] = [x0, y0];
+    for (let i = 0; i < 6; i++) {
+      c.set(x, y, hot ? (i % 3 === 1 ? 0xfff0a0 : 0xff9a3a) : 0x5e5680);
+      if (rng.next() < 0.5) x = (x + 1) % S;
+      else y = (y + 1) % S;
+    }
+  }
+  for (const [x, y] of [[6, 6], [13, 5], [8, 13], [2, 8]]) {
+    c.set(x, y, hot ? 0xe8f6ff : 0xa8b8e8);
+    c.set((x + 1) % S, y, hot ? 0xa0d0ff : 0x7080b8);
+  }
+};
 const logs = (glow: boolean): Painter => (c, rng) => {
   patches(c, rng, [0x3e2a1a, 0x4e3622, 0x5e442c], 4, 0.45);
   for (let i = 0; i < 26; i++) c.set(rng.int(0, 15), rng.int(0, 15), glow ? [0xff8a2a, 0xffc84a, 0xe0481c][i % 3] : [0x2a1c12, 0x6e5236, 0x241810][i % 3]);
@@ -33,6 +49,22 @@ export const NACHT_BLOCK_PAINTERS: Partial<Record<TextureName, Painter>> = {
       c.set(x, 1, 0x5e5a68);
       c.set(x, 15, 0x26232c);
     }
+  },
+  sternenbrocken: starRock(true),
+  sternenbrocken_kalt: starRock(false),
+  fundstelle: (c, rng) => {
+    patches(c, rng, [0x5a3e26, 0x6e4e30, 0x82603c], 3, 0.5);
+    for (let i = 0; i < 16; i++) c.set(rng.int(0, 15), rng.int(0, 15), [0x3e2a18, 0x96764c][i % 2]);
+    // Etwas blinkt hervor
+    for (const [x, y] of [[4, 5], [11, 9], [7, 12]]) {
+      c.set(x, y, 0x7ff0e0);
+      c.set(x + 1, y, 0xd8fff8);
+    }
+  },
+  verwehung: (c, rng) => {
+    patches(c, rng, [0xdcc486, 0xe8d49a, 0xd0b674], 4, 0.4);
+    for (let y = 2; y < S; y += 4) for (let x = 0; x < S; x++) c.set(x, (y + Math.round(Math.sin(x * 0.8) * 1.2) + S) % S, 0xc4a864);
+    for (const [x, y] of [[6, 6], [9, 7], [8, 10]]) c.set(x, y, 0x8a7040);
   },
   scheite: logs(false),
   scheite_glut: logs(true),

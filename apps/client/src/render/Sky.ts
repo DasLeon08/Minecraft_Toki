@@ -64,6 +64,11 @@ export class Sky {
   /** 0–1: tief in einer Höhle (Himmel schwarz). */
   cave = 0;
   flash = 0;
+  /** 0–1: Nebel bzw. Flugsand vor dem Himmel, dazu die Farbe bei Tageslicht. */
+  haze = 0;
+  /** 0–1: ganz klarer Himmel ohne Wolken (Sternschnuppen, Polarlicht). */
+  clear = 0;
+  readonly hazeColor = new THREE.Color(0xc4d0d8);
   /** Am Sternenrand: ewige Nacht, Sterne auch unter den Füssen, ein grosser Mond. */
   rim = false;
   readonly state: SkyState = {
@@ -215,6 +220,11 @@ export class Sky {
     const grey = STORM.clone().multiplyScalar(0.18 + 0.82 * dayAmount);
     top.lerp(grey, wet * 0.85);
     low.lerp(grey, wet * 0.8);
+    if (this.haze > 0) {
+      const veil = this.hazeColor.clone().multiplyScalar(0.16 + 0.84 * dayAmount);
+      top.lerp(veil, this.haze * 0.92);
+      low.lerp(veil, this.haze);
+    }
     if (this.flash > 0) {
       top.lerp(DAY_TINT, this.flash * 0.6);
       low.lerp(DAY_TINT, this.flash * 0.6);
@@ -223,9 +233,10 @@ export class Sky {
     top.multiplyScalar(open);
     low.multiplyScalar(open);
     u.uSkyGlow.value.copy(DUSK_LOW);
-    u.uSkyGlowAmount.value = dusk * (1 - wet) * open;
+    u.uSkyGlowAmount.value = dusk * (1 - wet) * (1 - this.haze * 0.8) * open;
     u.uSkyGlowDir.value.set(Math.cos(angle), 0, 0.25).normalize();
     this.sun.visible = this.moon.visible = this.stars.visible = this.clouds.visible = open > 0.5;
+    if (this.haze > 0.6 || this.clear > 0.5) this.clouds.visible = false;
     // Der Nebel verschmilzt mit dem Horizont
     this.state.fogColor.copy(low);
     this.state.skyColor.copy(low);
@@ -239,11 +250,12 @@ export class Sky {
     this.moon.position.copy(cam).addScaledVector(dir, -380);
     this.moon.lookAt(cam);
     this.moonMat.uniforms.uPhase.value = (((day % 8) + 8) % 8) / 8;
-    this.moonMat.uniforms.uAlpha.value = 1 - wet;
-    (this.sun.material as THREE.ShaderMaterial).uniforms.uAlpha.value = 1 - wet;
+    const clear = (1 - wet) * (1 - this.haze * 0.85);
+    this.moonMat.uniforms.uAlpha.value = clear;
+    (this.sun.material as THREE.ShaderMaterial).uniforms.uAlpha.value = clear;
     this.stars.position.copy(cam);
     this.stars.rotation.z = angle;
-    this.starMat.uniforms.uAlpha.value = THREE.MathUtils.clamp(1 - dayAmount * 1.6, 0, 1) * (1 - wet);
+    this.starMat.uniforms.uAlpha.value = THREE.MathUtils.clamp(1 - dayAmount * 1.6, 0, 1) * clear;
 
     const size = CLOUD_CELL * CLOUD_CELLS;
     const drift = totalSeconds * 0.9;

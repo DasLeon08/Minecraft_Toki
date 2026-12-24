@@ -7,6 +7,7 @@
 - [x] Steppenhüpfer: Flucht, Anlocken, Vertrauen, Sattel, Reiten, Riesensatz über vier Blöcke, Schwimmen, Tod, Nachwuchs, Speichern
 - [x] Kochstelle: alle 13 Gerichte erreichbar, Portionen, Wirkung, Feuer, Abbauen, Speichern, Stapeln nur gleicher Gerichte
 - [x] Fischarten: jede Art fangbar, Ort/Zeit/Wetter, Rekord, Buch, Braten und Kochen, Handel, Speichern
+- [x] Himmelsereignisse: Fahrplan fest je Welt, Einschläge verschonen Gebautes, Irrlicht wartet und führt, Verwehungen verschwinden, beide Spieler sehen dasselbe
 
 ## Manuell
 

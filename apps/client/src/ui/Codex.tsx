@@ -27,11 +27,13 @@ import { currentGame } from './controller';
 import { itemIcon } from './icons';
 import { PixelText } from './PixelText';
 import { drawPortrait } from './portrait';
+import { skyIcon } from './skyIcons';
 import { catchToast, chapterToast, codex, fishRecords, foundToasts, screen, textureVersion } from './state';
 
 const firstBlock = (e: CodexEntry): number => defs.find((d) => d?.key === `bc:${e.blocks?.[0]}`)?.id ?? 0;
 /** Bild eines Eintrags als Item-ID (Kreaturen haben eigene Bilder). */
 const iconOf = (e: CodexEntry): number => (e.icon ? (getItemByKey(e.icon)?.id ?? 0) : (getBlock(firstBlock(e)).item ?? firstBlock(e)));
+const imageOf = (e: CodexEntry): string => (e.sky ? skyIcon(e.sky) : itemIcon(iconOf(e)));
 
 /** Schräg von vorn, die Nase zeigt nach links unten. */
 const FRONT = Math.PI - 0.65;
@@ -184,7 +186,7 @@ function Detail({ entry }: { entry: CodexEntry }) {
   const known = codex.value.has(entry.id);
   return (
     <div class="codex-detail">
-      {entry.mob !== undefined ? <Portrait key={entry.id} entry={entry} size={168} alive known={known} /> : <img class={`codex-big ${known ? '' : 'unknown'}`} src={itemIcon(iconOf(entry))} alt="" />}
+      {entry.mob !== undefined ? <Portrait key={entry.id} entry={entry} size={168} alive known={known} /> : <img class={`codex-big ${known ? '' : 'unknown'}`} src={imageOf(entry)} alt="" />}
       <div class="codex-text">
         <h3>{known ? entry.name : '???'}</h3>
         <p>{known ? entry.text : entry.hint}</p>
@@ -260,7 +262,7 @@ export function CodexScreen() {
               const has = known.has(e.id);
               return (
                 <button key={e.id} type="button" class={`codex-card ${has ? '' : 'unknown'} ${entry?.id === e.id ? 'active' : ''}`} title={has ? e.name : '???'} onClick={() => setPicked(e.id)}>
-                  {e.mob !== undefined ? <Portrait entry={e} size={48} known={has} /> : <img src={itemIcon(iconOf(e))} alt="" />}
+                  {e.mob !== undefined ? <Portrait entry={e} size={48} known={has} /> : <img src={imageOf(e)} alt="" />}
                   {has && known.has(knows(e.id)) && <b class="star" title="Gut bekannt" />}
                 </button>
               );
@@ -325,7 +327,7 @@ export function CodexToasts() {
           if (!e) return null;
           return (
             <div class="found-toast" key={id}>
-              {e.mob !== undefined ? <Portrait entry={e} size={30} known /> : <img src={itemIcon(iconOf(e))} alt="" />}
+              {e.mob !== undefined ? <Portrait entry={e} size={30} known /> : <img src={imageOf(e)} alt="" />}
               <span>
                 <small>Neu im Buch</small>
                 {e.name}

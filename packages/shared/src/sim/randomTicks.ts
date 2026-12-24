@@ -23,6 +23,7 @@ import {
   VINE,
   WHEAT,
 } from '../registry/blocks';
+import { STAR_ROCK } from '../registry/blocksNacht';
 import { isLeaves } from '../registry/mining';
 import { buildTree, SAPLING_TREES } from '../gen/trees';
 import { Rng } from '../util/hash';
@@ -82,6 +83,14 @@ export function randomTick(sim: Sim, x: number, y: number, z: number, id: number
       else if (defs[w.getBlock(x, y + 1, z)]?.kind !== 'crop') sim.setBlock(x, y, z, DIRT);
       return;
     }
+    case 'sternenbrocken':
+      // Bei Tag kühlen die Brocken aus
+      if (!sim.isNight() && sim.random() < 0.5) sim.setBlock(x, y, z, STAR_ROCK[1]);
+      return;
+    case 'fundstelle':
+      // Nach dem Sturm trägt der Wind die Verwehungen wieder ab
+      if (sim.sky.now.storm === 0 && sim.random() < 0.2) sim.setBlock(x, y, z, AIR);
+      return;
     case 'ranke': {
       const under = w.getBlock(x, y - 1, z);
       const tip = (d.state & 1) === 1;

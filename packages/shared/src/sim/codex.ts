@@ -5,7 +5,7 @@ import { BIOME_NAMES } from '../gen/biomes';
 import type { MobType } from '../mobs/registry';
 import { PLAYER_EYE, PLAYER_SNEAK_EYE } from '../physics/player';
 import { defs } from '../registry/blocks';
-import { getItem, GOLD_APPLE, GOLD_COIN, LUMIT, RUNE_CRYSTAL, SKETCH, SPYGLASS } from '../registry/items';
+import { getItem, GOLD_APPLE, GOLD_COIN, LUMIT, RUNE_CRYSTAL, SKETCH, SPYGLASS, STAR_SHARD } from '../registry/items';
 import { rayBox, raycast } from '../world/raycast';
 import { CHAPTERS, CODEX, type ChapterId, type CodexEntry } from './codexEntries';
 import type { ItemStack } from './inventory';
@@ -47,6 +47,7 @@ const LAST: Record<ChapterId, ItemStack> = {
   orte: { id: SKETCH, count: 3 },
   kueche: { id: GOLD_APPLE, count: 2 },
   fische: { id: RUNE_CRYSTAL, count: 10 },
+  himmel: { id: STAR_SHARD, count: 6 },
 };
 export function codexReward(chapter: ChapterId, step: number): CodexReward {
   if (step === 0) return { xp: 20, items: [{ id: GOLD_COIN, count: 4 }] };

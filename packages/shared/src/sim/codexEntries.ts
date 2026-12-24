@@ -6,7 +6,10 @@ import { MobType } from '../mobs/registry';
 import type { DishKey } from '../registry/items';
 import type { FishId } from './fish';
 
-export type ChapterId = 'kreaturen' | 'pflanzen' | 'gestein' | 'orte' | 'kueche' | 'fische';
+export type ChapterId = 'kreaturen' | 'pflanzen' | 'gestein' | 'orte' | 'kueche' | 'fische' | 'himmel';
+
+/** Himmelserscheinungen mit eigenem Bild (siehe `ui/skyIcons.ts`). */
+export type SkySight = 'regen' | 'gewitter' | 'schnee' | 'regenbogen' | 'vollmond' | 'polarlicht' | 'sternschnuppen' | 'nebel' | 'sandsturm';
 
 export interface CodexEntry {
   id: string;
@@ -24,6 +27,7 @@ export interface CodexEntry {
   biome?: Biome;
   cave?: CaveZone;
   landmark?: LandmarkKind;
+  sky?: SkySight;
   /** Fischart (siehe `fish.ts`). */
   fish?: FishId;
   /** Wird im Spiel ausdrücklich gemeldet (Dorf, Verlies …). */
@@ -45,6 +49,7 @@ export const CHAPTERS: readonly Chapter[] = [
   { id: 'gestein', name: 'Gestein', intro: 'Was unter deinen Füssen liegt, von Lehm bis Lumit.', icon: 'kohleerz' },
   { id: 'orte', name: 'Orte', intro: 'Landschaften und Bauwerke, die du betreten hast.', icon: 'kompass' },
   { id: 'fische', name: 'Fische', intro: 'Jede Art hat ihren Ort und ihre Zeit. Zieh die Angel ein, sobald der Schwimmer untertaucht: Wer schnell ist, fängt die Grossen.', icon: 'goldbarsch_roh' },
+  { id: 'himmel', name: 'Himmel', intro: 'Wetter und seltene Erscheinungen. Sei draussen, wenn es passiert.', icon: 'sternsplitter' },
   { id: 'kueche', name: 'Küche', intro: 'Wirf an einer Kochstelle Zutaten in den Topf und schöpfe mit einer Schale. Was hineinkommt, bestimmt das Gericht.', icon: 'kochstelle' },
 ];
 
@@ -52,6 +57,7 @@ const mob = (type: MobType, id: string, name: string, hint: string, text: string
 const plant = (id: string, name: string, blocks: string[], hint: string, text: string, gen?: number): CodexEntry => ({ id: `p:${id}`, chapter: 'pflanzen', name, blocks, hint, text, gen });
 const rock = (id: string, name: string, blocks: string[], hint: string, text: string, gen?: number): CodexEntry => ({ id: `g:${id}`, chapter: 'gestein', name, blocks, hint, text, gen });
 const fish = (id: FishId, name: string, icon: string, hint: string, text: string, gen?: number): CodexEntry => ({ id: `f:${id}`, chapter: 'fische', name, icon, fish: id, hint, text, gen });
+const sight = (id: SkySight, name: string, hint: string, text: string): CodexEntry => ({ id: `h:${id}`, chapter: 'himmel', name, sky: id, hint, text });
 const dish = (id: DishKey, name: string, hint: string, text: string): CodexEntry => ({ id: `e:${id}`, chapter: 'kueche', name, icon: id, hint, text });
 const place = (id: string, name: string, icon: string, hint: string, text: string, where: Partial<CodexEntry>): CodexEntry => ({ id: `o:${id}`, chapter: 'orte', name, icon, hint, text, ...where });
 
@@ -74,6 +80,7 @@ export const CODEX: readonly CodexEntry[] = [
   mob(MobType.Sandlaeufer, 'sandlaeufer', 'Sandläufer', 'Hetzt nachts durch die Wüste.', 'Hoch gestellte Beine unter drei Sandsteinplatten. Er schlägt blitzschnell zu und ist schon wieder weg, bevor man ausholt.'),
   mob(MobType.Schlickling, 'schlickling', 'Schlickling', 'Liegt im Sumpf und sieht aus wie Schlamm.', 'Er wartet flach am Boden, bis jemand auf ihn tritt. Seine Treffer kleben und machen langsam.'),
   mob(MobType.Glutfalter, 'glutfalter', 'Glutfalter', 'Tanzt nachts um Laternen.', 'Sein Hinterleib glimmt wie ein Stück Kohle. Er passt in eine Glasflasche und leuchtet darin weiter.'),
+  mob(MobType.Irrlicht, 'irrlicht', 'Irrlicht', 'Flackert an Nebelmorgen zwischen den Bäumen.', 'Niemand weiss, was es ist. Es schwebt voraus, wartet und schwebt weiter. Wer ihm geduldig folgt, findet etwas Vergrabenes. Wer danach schlägt, findet nichts.'),
   mob(MobType.Fahlfalter, 'fahlfalter', 'Fahlfalter', 'Flattert am Sternenrand.', 'Brut der Fahlmotte. Die Zeichnung auf dem Rücken sieht aus wie ein Schädel. Er steigt hoch und stösst im Sturzflug herab.'),
   mob(MobType.Fahlmotte, 'fahlmotte', 'Fahlmotte', 'Schläft in einem Kokon, weit hinter dem Horizont.', 'Sie frisst Licht. Nur wenn genug Sternlaternen brennen, ist sie geblendet und verwundbar, darum löscht sie eine nach der anderen.'),
   mob(MobType.Grottling, 'grottling', 'Grottling', 'Schwimmt in den Teichen der Moosgrotten.', 'Ein bleicher Molch mit Kiemen wie Federn. Er hat nie die Sonne gesehen. Leuchtbeeren sind für ihn das Grösste.', 5),
@@ -130,6 +137,7 @@ export const CODEX: readonly CodexEntry[] = [
   rock('tropfstein', 'Tropfstein', ['tropfstein', 'zapfen'], 'Hängt lose über deinem Kopf.', 'Wächst in hundert Jahren kaum einen Finger breit. Ein lautes Geräusch genügt, und der Zapfen fällt.', 5),
   rock('kristall', 'Grottenkristall', ['kristall_violett', 'kristall_tuerkis', 'kristall_rosa', 'druse_violett', 'druse_tuerkis', 'druse_rosa'], 'Wächst in schillernden Grotten.', 'Es gibt ihn in Violett, Türkis und Rosa. Drusen wachsen nach, wenn man den Kristall dahinter stehen lässt.', 5),
   rock('glitzerfels', 'Glitzerfels', ['glitzerfels'], 'Umhüllt die Kristallgrotten.', 'Heller Fels voller winziger Splitter. Wer ihn findet, ist kurz vor etwas Schönem.', 5),
+  rock('sternenbrocken', 'Sternenbrocken', ['sternenbrocken'], 'Fällt in Sternschnuppennächten vom Himmel.', 'Glüht bis zum Morgen. In seinem Inneren stecken Splitter, die es sonst nur am Sternenrand gibt.'),
   rock('randstein', 'Randstein', ['randstein'], 'Woraus schwebende Inseln bestehen.', 'Leichter als er aussieht. Vielleicht schwebt er deshalb.'),
   rock('sternglas', 'Sternglas', ['sternglas'], 'Hält das Licht der Sterne fest.', 'Schaut man hindurch, sieht man den Himmel, auch wenn eine Decke darüber ist.'),
 
@@ -190,4 +198,15 @@ export const CODEX: readonly CodexEntry[] = [
   fish('sturmmakrele', 'Sturmmakrele', 'sturmmakrele', 'Nur für Leute, die bei Gewitter am Meer stehen.', 'Je höher die Wellen, desto wilder springt sie. Danach riecht alles nach Salz und Donner.'),
   fish('blindling', 'Höhlenblindling', 'blindling', 'Lebt, wo nie die Sonne hinkommt.', 'Augen braucht er keine. Er spürt jede Bewegung im Wasser, auch die der Schnur.'),
   fish('bartkoenig', 'Bartkönig', 'bartkoenig', 'Alte Angler sprechen leise von ihm. Bei Sonnenaufgang.', 'Man sagt, es gebe nur einen. Man sagt auch, er lasse sich nur fangen, wenn er gerade Lust dazu hat.', 3),
+
+  // --- Himmel --------------------------------------------------------------
+  sight('regen', 'Regen', 'Nimm keinen Schirm mit.', 'Löscht Feuer, tränkt Äcker und lockt die Fische. Nur in Wüste und Savanne wartet man vergeblich.'),
+  sight('gewitter', 'Gewitter', 'Erst hell, dann laut.', 'Es wird so dunkel, dass sich Gegner auch am Tag hervorwagen. Wer müde ist, darf das Gewitter verschlafen.'),
+  sight('schnee', 'Schneefall', 'Was im Norden vom Himmel fällt.', 'Leiser als Regen und viel hübscher. Spuren verschwinden darin schneller, als man sie macht.'),
+  sight('regenbogen', 'Regenbogen', 'Schau nach dem Regen noch einmal hoch.', 'Er steht immer der Sonne gegenüber. Am Ende soll etwas vergraben liegen, aber das Ende geht jedes Mal weiter weg.'),
+  sight('vollmond', 'Vollmond', 'Alle acht Nächte ganz rund.', 'Dann sieht man die drei grossen Krater am besten. Die Siedler nennen sie die zwei Brüder und ihr Hund.'),
+  sight('polarlicht', 'Polarlicht', 'Klare Nächte im hohen Schnee.', 'Grüne Vorhänge, die lautlos über den Himmel wehen. Es heisst, der Sternenrand schimmere hindurch.'),
+  sight('sternschnuppen', 'Sternschnuppennacht', 'Manche Nächte sind heller als andere.', 'Hunderte verglühen, einige kommen an. Wer den Einschlag sieht und schnell ist, findet glühende Brocken voller Sternsplitter.'),
+  sight('nebel', 'Nebelmorgen', 'Steh vor der Sonne auf.', 'Gegner sehen kaum weiter als du. Und wenn ein kleines Licht vor dir tanzt: Geh ihm nach, aber erschreck es nicht.'),
+  sight('sandsturm', 'Sandsturm', 'Mittags in der Wüste.', 'Der Wind schiebt und zerrt. Er deckt Wege zu und legt dafür frei, was andere vor langer Zeit verloren haben.'),
 ];

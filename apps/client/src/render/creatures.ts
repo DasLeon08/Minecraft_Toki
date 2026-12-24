@@ -469,6 +469,19 @@ MODELS[MobType.Glutfalter] = [
   ]),
 ];
 
+/** Irrlicht: ein heller Kern, um den gebrochene Ringe und drei Funken kreisen. */
+MODELS[MobType.Irrlicht] = [
+  { size: [3, 3, 3], pivot: [0, 5, 0], at: [0, 0, 0], side: s('irrlicht_kern'), rot: (p) => [p.time * 0.9, p.time * 1.3, 0], grow: (p) => Math.sin(p.time * 4) * 0.35 },
+  ...([0, 1] as const).flatMap((k): Limb[] =>
+    [0, 1, 2, 3].map((i): Limb => {
+      const a = (i / 4) * Math.PI * 2;
+      const turn = (p: Pose): V3 => (k ? [0.9, p.time * -1.6 + a, 0.4] : [-0.5, p.time * 1.9 + a, -0.3]);
+      return { size: [2.2 - k * 0.5, 0.7, 0.7], pivot: [0, 5, 0], at: [0, 0, 3.6 + k * 1.5], side: s(k ? 'irrlicht_rand' : 'irrlicht'), rot: turn };
+    }),
+  ),
+  ...[0, 1, 2].map((i): Limb => ({ size: [0.9, 0.9, 0.9], pivot: [0, 5, 0], at: [0, 2.4 - i * 2.4, 5.4], side: s('irrlicht'), rot: (p) => [Math.sin(p.time * 1.7 + i * 2) * 0.4, p.time * (2.2 + i * 0.5) + i * 2.1, 0] })),
+];
+
 /** Fahlfalter: Schädelzeichnung auf dem Rücken, gefiederte Fühler, lange Hinterflügel. */
 const pale = (d: 1 | -1, slow: number, lag: number) => (p: Pose): V3 => [0, d * -0.12, d * (0.2 + Math.sin(p.time * slow - lag) * (p.grazing ? 0.25 : 0.75))];
 MODELS[MobType.Fahlfalter] = [

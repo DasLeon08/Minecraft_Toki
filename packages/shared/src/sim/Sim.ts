@@ -10,6 +10,7 @@ import { TICKS_PER_SECOND, WORLD_HEIGHT } from '../constants';
 import type { ItemEntity, ItemEntitySnapshot } from '../entity/ItemEntity';
 import type { Biome } from '../gen/biomes';
 import type { WorldGenerator } from '../gen/generator';
+import { SkyEvents } from './skyEvents';
 import { roomAt, standHeight } from '../world/stand';
 import { inRim } from '../gen/rim';
 import type { LightEngine } from '../light/light';
@@ -182,6 +183,7 @@ export class Sim {
   readonly orders: Orders;
   /** Naturkundebuch. */
   readonly codex = new Codex(this);
+  readonly sky = new SkyEvents(this);
   /** Geräusche der letzten Sekunden (Lauscher, Horchsteine). */
   readonly noises: Noise[] = [];
   readonly itemManager: ItemManager;
@@ -377,6 +379,7 @@ export class Sim {
   }
 
   setWeather(kind: WeatherKind, ticks?: number): void {
+    if (this.weather && kind === 0) this.sky.cleared();
     this.weather = kind;
     this.weatherTimer = ticks ?? (kind === 0 ? 14000 + this.rand(80000) : 6000 + this.rand(9000));
     this.emit({ t: 'weather', kind });
@@ -384,7 +387,8 @@ export class Sim {
 
   private tickWeather(): void {
     if (--this.weatherTimer > 0) return;
-    if (this.weather === 0) this.setWeather(this.random() < 0.3 ? 2 : 1);
+    if (this.weather === 0 && this.sky.now.meteors > 0) this.weatherTimer = 1200; // klarer Himmel für die Sternschnuppen
+    else if (this.weather === 0) this.setWeather(this.random() < 0.3 ? 2 : 1);
     else this.setWeather(0);
   }
 
@@ -1365,6 +1369,7 @@ export class Sim {
     this.rim.tick();
     this.orders.tick();
     this.codex.tick();
+    this.sky.tick();
     while (this.noises.length && this.tickCount - this.noises[0].tick > 40) this.noises.shift();
     this.tickStructures();
     this.tickSleep();

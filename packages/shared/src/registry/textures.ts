@@ -422,6 +422,10 @@ export const TEXTURE_NAMES = [
   'blindling',
   'bartkoenig',
   'fisch_gebraten',
+  'sternenbrocken',
+  'sternenbrocken_kalt',
+  'fundstelle',
+  'verwehung',
 ] as const;
 
 export type TextureName = (typeof TEXTURE_NAMES)[number];

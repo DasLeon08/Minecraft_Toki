@@ -55,6 +55,10 @@ import {
   type Transport,
   HopperBody,
   COOK_TICKS,
+  CALM,
+  skyAt,
+  windAt,
+  RAINBOW_TICKS,
 } from '@blockcraft/shared';
 import * as THREE from 'three';
 import type { BinaryFrame, WsTransport } from '../net/WsTransport';
@@ -189,6 +193,10 @@ export class Game {
   private stepDistance = 0;
   /** Aktuelles Wetter (0 klar, 1 Regen, 2 Gewitter). */
   private weather: 0 | 1 | 2 = 0;
+  /** Himmelsereignisse, weich ein- und ausgeblendet. */
+  private readonly skyNow = { meteors: 0, fog: 0, storm: 0, aurora: 0, rainbow: 0 };
+  private rainbowUntil = 0;
+  private windNoise = 0;
   private biome = 0;
   private biomeKey = '';
   /** Kamera: 0 = Ich-Ansicht, 1 = von hinten, 2 = von vorn. */
@@ -256,7 +264,7 @@ export class Game {
     chapterToast.value = null;
     catchToast.value = null;
     fishRecords.value = {};
-    if (options.bench || options.daily !== undefined) this.sim.codex.enabled = false;
+    if (options.bench || options.daily !== undefined) this.sim.codex.enabled = this.sim.sky.enabled = false;
     this.player.onSwing = () => {
       this.swings++;
       this.renderer.hand.swing();
@@ -610,7 +618,12 @@ export class Game {
       case 'explosion':
         this.renderer.particles.emit('explosion', ev.x, ev.y, ev.z, 40);
         break;
+      case 'star':
+        this.renderer.show.star(ev.x, ev.y, ev.z, ev.dx, ev.dz, ev.ticks * TICK_SECONDS);
+        if (Math.hypot(ev.x - this.player.body.x, ev.z - this.player.body.z) < 90) this.sound.starfall(ev.ticks * TICK_SECONDS);
+        break;
       case 'weather':
+        if (this.weather && ev.kind === 0) this.rainbowUntil = this.time + RAINBOW_TICKS;
         this.weather = ev.kind;
         break;
       case 'rules':
@@ -1155,7 +1168,8 @@ export class Game {
     this.sound.setListener(cam.x, cam.y, cam.z, this.player.yaw);
     const cave = this.caveDepth();
     this.renderer.cave += (cave - this.renderer.cave) * Math.min(1, dt * 1.5);
-    this.sound.update(dt, this.renderer.sky.state.daylight, this.renderer.weather.strength, cave);
+    this.updateSky(paused ? 0 : dt, inRim(body.x), cave);
+    this.sound.update(dt, this.renderer.sky.state.daylight, this.renderer.weather.strength, cave, this.windNoise);
     this.renderer.render(this.dayFraction(alpha), this.seconds, Math.floor(this.time / this.dayLengthTicks));
 
     if (this.options.bench) this.benchFrame(dt);
@@ -1169,6 +1183,35 @@ export class Game {
     this.prevScreen = screen.value;
     this.input.endFrame();
   };
+
+  /** Nebel, Sandsturm, Sternschnuppen, Regenbogen und Polarlicht am Standort. */
+  private updateSky(dt: number, rim: boolean, cave: number): void {
+    const r = this.renderer;
+    const now = !this.sim.sky.enabled || rim ? CALM : this.remote ? skyAt(this.meta.seed, this.time, this.dayLengthTicks) : this.sim.sky.now;
+    const clear = this.weather === 0 ? 1 : 0;
+    const dry = isDry(this.biome);
+    const snowy = isSnowy(this.biome, r.camera.position.y);
+    const day = this.dayFraction(0);
+    const f = Math.min(1, dt * 0.6);
+    const ease = (k: keyof typeof this.skyNow, v: number): number => (this.skyNow[k] += (v - this.skyNow[k]) * f);
+    const fog = ease('fog', now.fog);
+    const storm = ease('storm', dry ? now.storm : 0);
+    ease('meteors', now.meteors * clear);
+    ease('aurora', snowy ? now.aurora * clear : 0);
+    ease('rainbow', !rim && !dry && !snowy && clear && this.time < this.rainbowUntil && day > 0.01 && day < 0.49 ? 1 : 0);
+    r.sky.haze = Math.max(fog * 0.96, storm * 0.94) * (rim ? 0 : 1);
+    r.sky.hazeColor.setHex(storm > fog ? 0xcfa564 : 0xc4d0d8);
+    r.hazeRange = storm > fog ? 24 : 36;
+    r.sky.clear = Math.max(this.skyNow.meteors, this.skyNow.aurora);
+    const wind = windAt(this.meta.seed, this.time, this.dayLengthTicks);
+    r.show.update(dt, this.seconds, r.camera.position, this.world, { ...this.skyNow, day, wind });
+    r.show.glow(r.mobs.glows, r.camera.position, this.seconds);
+    // Der Sturm schiebt, wer im Freien steht
+    const b = this.player.body;
+    const open = this.world.getLight(Math.floor(b.x), Math.floor(b.y + 1), Math.floor(b.z)) >> 4 >= 14;
+    this.player.wind = storm > 0.2 && open ? [wind[0] * storm, wind[1] * storm] : null;
+    this.windNoise = storm * (cave ? 0.2 : open ? 1 : 0.45);
+  }
 
   /** Umriss des anvisierten Blocks (umschliesst alle Quader seiner Form). */
   private outline(t: { x: number; y: number; z: number; id: number }): number[] {
