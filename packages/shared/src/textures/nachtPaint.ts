@@ -1,8 +1,75 @@
 /** Texturen für die Neuheiten aus Version 0.7. */
 import type { TextureName } from '../registry/textures';
-import { sprite, type Painter } from './canvas';
+import { patches, S, sprite, type Painter } from './canvas';
+
+/** Blick von oben in den Topf: eiserner Rand, darin Brühe mit schwimmenden Stücken (oder leer). */
+const potTop = (broth: number[] | null, bits: readonly number[] = []): Painter => (c, rng) => {
+  c.fill((x, y) => ((x + y) % 5 === 0 ? 0x5a5662 : 0x4a4652));
+  for (let y = 3; y < 13; y++)
+    for (let x = 3; x < 13; x++) {
+      const edge = x === 3 || y === 3 || x === 12 || y === 12;
+      c.set(x, y, edge ? 0x26232c : broth ? broth[(x * 3 + y * 5) % broth.length] : (x + y) % 3 ? 0x1c1a22 : 0x24212a);
+    }
+  bits.forEach((b, i) => {
+    const [x, y] = [4 + ((i * 5 + rng.int(0, 1)) % 7), 4 + ((i * 3 + rng.int(0, 1)) % 7)];
+    c.set(x, y, b);
+    c.set(x + 1, y, b);
+  });
+};
+const logs = (glow: boolean): Painter => (c, rng) => {
+  patches(c, rng, [0x3e2a1a, 0x4e3622, 0x5e442c], 4, 0.45);
+  for (let i = 0; i < 26; i++) c.set(rng.int(0, 15), rng.int(0, 15), glow ? [0xff8a2a, 0xffc84a, 0xe0481c][i % 3] : [0x2a1c12, 0x6e5236, 0x241810][i % 3]);
+  if (glow) for (let x = 0; x < S; x += 3) c.set(x, (x * 5) % 16, 0xfff0a0);
+};
+
+export const NACHT_BLOCK_PAINTERS: Partial<Record<TextureName, Painter>> = {
+  topf_leer: potTop(null),
+  topf_roh: potTop([0x6a90a8, 0x7aa0b8, 0x5c8098], [0xe0862c, 0x9a4a3a, 0x6a9a3a, 0xe8d8a0]),
+  topf_fertig: potTop([0xb8742c, 0xc8863a, 0xa86424], [0xf0c65a, 0xe05a3a, 0x7ab04a, 0xf6e6b8, 0xe0862c]),
+  topf_seite: (c, rng) => {
+    patches(c, rng, [0x3a3742, 0x46424e, 0x524e5a], 4, 0.4);
+    for (let x = 0; x < S; x++) {
+      c.set(x, 0, 0x6e6a78);
+      c.set(x, 1, 0x5e5a68);
+      c.set(x, 15, 0x26232c);
+    }
+  },
+  scheite: logs(false),
+  scheite_glut: logs(true),
+};
+
+/** Schale mit Inhalt: `b`/`B` Grundfarbe, dazu Einlagen als Punkte [x, y, Farbe]. */
+const bowl = (b: number, B: number, bits: readonly [number, number, number][]): Painter => (c, rng) => {
+  sprite(
+    ['', '', '', '', '', '.....BBBBBB.....', '...BBbbbbbbBB...', '..BbbbbbbbbbbB..', '.kBbbbbbbbbbbBk.', '.kmmmmmmmmmmmmk.', '..kmlmmmmmmmdk..', '..kkmlmmmmmdkk..', '...kkmmmmddkk...', '....kkkkkkkk....'],
+    { b, B, k: 0x3a2414, m: 0x9a6c40, l: 0xc8976a, d: 0x7a5030 },
+  )(c, rng);
+  for (const [x, y, col] of bits) {
+    c.set(x, y, col);
+    c.set(x + 1, y, col);
+  }
+};
+const CARROT = 0xf08a2c;
+const GREEN = 0x6aa83c;
+const MEAT = 0x9a5230;
+const FISH = 0xd8e0ea;
+const SHROOM = 0xd8b890;
+const RED = 0xd23a34;
 
 export const NACHT_ITEM_PAINTERS: Partial<Record<TextureName, Painter>> = {
+  gemuesesuppe: bowl(0xe0a83c, 0xf0c668, [[5, 6, CARROT], [9, 7, GREEN], [4, 8, GREEN], [7, 8, CARROT], [10, 6, CARROT]]),
+  bauerntopf: bowl(0x9a5a28, 0xb8743c, [[5, 6, MEAT], [8, 7, CARROT], [4, 7, 0xf0dca0], [10, 7, MEAT], [7, 8, GREEN]]),
+  jaegertopf: bowl(0x7a4a26, 0x96623a, [[5, 6, SHROOM], [9, 6, MEAT], [4, 8, MEAT], [8, 8, SHROOM], [10, 8, RED]]),
+  grillplatte: sprite(['', '', '', '......kk........', '....kkmMk.kkk...', '...kmmMMmkmMmk..', '...kmMmmmkMMmmk.', '..kkkmmkkkmmmmk.', '.wwwwkkwwwkkkkw.', '.wwwwwwgGgwwwww.', '..swwwwwwwwwws..', '....ssssssss....'], { k: 0x3e2012, m: 0x8a4a28, M: 0xb8703c, w: 0xe8e4dc, s: 0xb0aca4, g: 0x5a9a34, G: 0x86c44e }),
+  fischsuppe: bowl(0xd8c890, 0xeadfb0, [[4, 7, FISH], [6, 6, 0x9ab0c8], [9, 7, FISH], [7, 8, GREEN], [11, 7, 0x9ab0c8]]),
+  meeresallerlei: bowl(0x5a98b8, 0x7ab8d4, [[4, 7, FISH], [6, 6, 0xf0b83a], [9, 6, 0xf0b83a], [8, 8, FISH], [11, 7, 0xe88a6a], [5, 8, GREEN]]),
+  pilzpfanne: bowl(0xb89868, 0xceb288, [[4, 7, SHROOM], [7, 6, RED], [9, 7, 0xa87850], [6, 8, 0xa87850], [10, 8, SHROOM]]),
+  kornbrei: bowl(0xe8d49a, 0xf6e8be, [[5, 7, 0xd0b468], [8, 6, 0xd0b468], [10, 7, 0xc8a858], [7, 8, 0xd0b468]]),
+  suesserbrei: bowl(0xf0dcb0, 0xfaeed0, [[5, 6, RED], [9, 7, RED], [6, 8, 0xe8b04a], [8, 6, 0xc02c50]]),
+  beerengruetze: bowl(0xa81c44, 0xc83a60, [[5, 6, 0xe85a80], [9, 7, 0x7a1030], [7, 8, 0xe85a80], [10, 6, 0xffa8c0]]),
+  kraeutertee: sprite(['', '....w...w.......', '...w...w........', '....w...w.......', '', '..kkkkkkkkkk....', '..kgGgggGggkkk..', '..kwggggggwk.k..', '..kwwwwwwwwk.k..', '..kwwwwwwsskkk..', '..kwwwwwwssk....', '...kwwwwssk.....', '...kkkkkkkk.....', '.ssssssssssss...'], { k: 0x4a6a7a, w: 0xe8f0f2, s: 0xb4c4cc, g: 0x8aa83a, G: 0xb8d060 }),
+  festmahl: bowl(0xc8742c, 0xe8a048, [[4, 7, CARROT], [6, 5, MEAT], [8, 5, 0xf6e6b8], [9, 6, GREEN], [6, 7, RED], [10, 7, FISH], [5, 8, GREEN], [8, 8, 0xffe27a], [11, 8, CARROT]]),
+  bruehe: bowl(0x6a7a3a, 0x86964a, [[5, 6, 0x9a4a8a], [9, 7, 0x3a4a20], [7, 8, 0xb0c060], [10, 6, 0x3a4a20], [4, 8, 0x9a4a8a]]),
   // Messingrohr in zwei Auszügen, vorn die Linse
   fernglas: sprite(
     ['', '............kk..', '...........kbwk.', '..........kbbbwk', '.........kmkbbk.', '........kmlmkk..', '.......kmlmdk...', '......kklmdk....', '.....kclkdk.....', '....kcokkk......', '...kcockk.......', '..kcocdk........', '.kkocdk.........', '.kgkdk..........', '..kkk...........'],

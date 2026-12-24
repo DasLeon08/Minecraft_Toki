@@ -150,7 +150,8 @@ export type SoundName =
   | 'order'
   | 'roll'
   | 'bell'
-  | 'drink';
+  | 'drink'
+  | 'simmer';
 
 export type ParticleKind = 'break' | 'hit' | 'crit' | 'smoke' | 'spores' | 'heart' | 'splash' | 'flame' | 'crumble' | 'rune' | 'land' | 'growth' | 'explosion' | 'note';
 
@@ -191,6 +192,8 @@ export type ServerEvent =
   | { t: 'chapter'; chapter: ChapterId; step: number }
   /** Truhendeckel geht auf bzw. zu. */
   | { t: 'lid'; x: number; y: number; z: number; open: boolean }
+  /** Inhalt und Zustand einer Kochstelle. */
+  | { t: 'pot'; x: number; y: number; z: number; items: number[]; cook: number; burn: number; ready: boolean; served: number }
   /** Text einer Schrifttafel hat sich geändert. */
   | { t: 'text'; x: number; y: number; z: number; lines: string[] }
   /** Eigene Tafel gesetzt oder angeklickt: Eingabefenster öffnen. */

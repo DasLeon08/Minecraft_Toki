@@ -125,6 +125,8 @@ export const goalToast = signal<string | null>(null);
 export const codex = signal<ReadonlySet<string>>(new Set());
 export const foundToasts = signal<string[]>([]);
 export const chapterToast = signal<{ chapter: ChapterId; step: number } | null>(null);
+/** Anvisierte Kochstelle: Zutaten, Feuer, Restzeit in Sekunden. */
+export const potInfo = signal<{ items: number[]; burning: boolean; ready: boolean; served: number; left: number } | null>(null);
 /** Blick durch das Fernglas. */
 export const zooming = signal(false);
 export const burning = signal(false);

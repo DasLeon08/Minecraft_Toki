@@ -53,6 +53,7 @@ import {
   JUNGLE_LOG,
   JUNGLE_PLANKS,
   KETTLE,
+  KITCHEN,
   LADDER,
   LANTERN,
   LAVENDER,
@@ -403,6 +404,7 @@ shapeless([MOTH_DUST, MOTH_DUST, WATER_BOTTLE], ELIXIRS.federleicht.normal!);
 shaped([' gl', 'kgk', 'ppp'], { g: GOLD_INGOT, l: LUMIT, k: COPPER_INGOT, p: POLISHED_DEEPSTONE }, STAR_LENS[0]);
 // Version 0.7
 shaped(['G', 'C', 'G'], { G: GLASS, C: COPPER_INGOT }, SPYGLASS);
+shaped(['C C', 'CCC', 'SHS'], { C: COPPER_INGOT, S: STONES, H: LOGS }, KITCHEN[0]);
 shaped(['LLL', 'FIF'], { L: LEATHER, F: THREAD, I: IRON_INGOT }, SADDLE);
 
 /** Sucht ein passendes Rezept für ein w×h-Raster (Zeilen nacheinander). */

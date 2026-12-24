@@ -13,6 +13,7 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 - *Naturkundebuch* (N): rund 100 Einträge über Kreaturen, Pflanzen, Gestein und Orte. Ansehen genügt; Belohnungen für jedes Drittel eines Kapitels
 - *Fernglas*: holt Entferntes heran (Kupfer und Glas)
 - *Steppenhüpfer*: scheues Reittier der Savanne. Anschleichen, mit Weizen zähmen, satteln; Springen halten lädt einen Riesensatz auf
+- *Kochstelle*: Zutaten direkt in den Topf werfen, Feuer machen, mit der Schale schöpfen. Die Mischung bestimmt eines von 13 Gerichten, Abwechslung macht satter, Blüten geben eine Wirkung
 
 **Neu in 0.6.1: Bewegungen**
 - Schlagen, Abbauen, Essen, Bogenspannen, Laufen, Schleichen, Treffer und Umfallen neu animiert, für Hand, Figuren und Kreaturen

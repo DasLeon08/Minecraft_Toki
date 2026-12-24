@@ -5,7 +5,6 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 
 ## Ideenliste (nach Nutzen sortiert)
 
-4. **Kochstelle** – Zutaten frei zu Gerichten mit Wirkung kombinieren
 5. **Fischarten** – je nach Biom, Tageszeit und Wetter, mit Grösse und Rekord
 6. **Himmelsereignisse** – Sternschnuppennacht mit Einschlägen, Nebelmorgen, Sandsturm
 7. **Kletterseil und Seilrutsche** – neue Fortbewegung über Schluchten und in Höhlen
@@ -34,6 +33,10 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
    aufrecht gehen. Schleichend mit Weizen kommt man heran, nach drei Garben vertraut sie. Sattel: 3 Leder, 2 Faden,
    1 Eisenbarren. Beim Reiten Leertaste halten und loslassen: Sprung über fünf Blöcke hohe Hindernisse, kein Fallschaden.
    *Testen:* Savanne suchen (im Kreativmodus Sattel und Weizengarben aus dem Katalog).
+4. **Kochstelle** – Kochen ohne Fenster: Zutaten in den Topf werfen (man sieht sie schwimmen), Holz oder Kohle ins
+   Feuer, warten, mit der Schale schöpfen. 13 Gerichte je nach Mischung, eigenes Kapitel im Naturkundebuch.
+   Rezept: 5 Kupferbarren, 2 Bruchstein, 1 Stamm.
+   *Testen:* fünf ganz verschiedene Zutaten kochen, das gibt ein Festmahl. Mit einer Blüte würzen.
 
 ## Fragen an Leon
 

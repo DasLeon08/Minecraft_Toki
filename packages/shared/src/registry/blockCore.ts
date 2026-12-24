@@ -89,7 +89,9 @@ export type BlockKind =
   | 'grottenpflanze'
   | 'druse'
   | 'zapfen'
-  | 'horchstein';
+  | 'horchstein'
+  // Version 0.7
+  | 'kochstelle';
 
 /** Einfärbung nach Biom: 0 = keine, 1 = Gras, 2 = Laub. */
 export type TintKind = 0 | 1 | 2;

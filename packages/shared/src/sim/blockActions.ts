@@ -1,4 +1,5 @@
 /** Was Spieler mit Blöcken tun: abbauen, platzieren, benutzen, Items auf Blöcke anwenden. */
+import { useKitchen } from './cooking';
 import { REACH_CREATIVE, REACH_SURVIVAL, WORLD_HEIGHT } from '../constants';
 import {
   AIR,
@@ -131,6 +132,8 @@ export class BlockActions {
     const def = getBlock(id);
     // Inhalt von Truhe/Schmelze fällt heraus
     const be = sim.getBlockEntity(x, y, z);
+    // Fertiges Essen ist keine Zutat mehr: beim Abbauen geht es verloren
+    if (be?.type === 'kochstelle' && be.ready) be.container.slots.fill(null);
     if (be) {
       for (const s of be.container.slots) if (s) sim.spawnItem(s, x + 0.5, y + 0.5, z + 0.5);
       if (be.type === 'furnace' && be.xp >= 1 && !creative) sim.dropXp(Math.floor(be.xp), x + 0.5, y + 0.5, z + 0.5);
@@ -198,6 +201,11 @@ export class BlockActions {
     if (![x, y, z].every(Number.isInteger) || !inReach(p, x, y, z)) return;
     const id = sim.world.getBlock(x, y, z);
     const d = getBlock(id);
+    if (d.kind === 'kochstelle') {
+      const k = sim.ensureBlockEntity(x, y, z, id);
+      if (k?.type === 'kochstelle') useKitchen(sim, p, k, x, y, z);
+      return;
+    }
     if (sim.windows.openBlock(p, x, y, z)) return;
     if (d.kind === 'door') {
       if (d.interactive) sim.toggleDoor(x, y, z);

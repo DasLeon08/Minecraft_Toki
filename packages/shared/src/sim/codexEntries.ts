@@ -3,8 +3,9 @@ import { CaveZone } from '../gen/caves';
 import { Biome } from '../gen/biomes';
 import type { LandmarkKind } from '../gen/landmarks';
 import { MobType } from '../mobs/registry';
+import type { DishKey } from '../registry/items';
 
-export type ChapterId = 'kreaturen' | 'pflanzen' | 'gestein' | 'orte';
+export type ChapterId = 'kreaturen' | 'pflanzen' | 'gestein' | 'orte' | 'kueche';
 
 export interface CodexEntry {
   id: string;
@@ -40,11 +41,13 @@ export const CHAPTERS: readonly Chapter[] = [
   { id: 'pflanzen', name: 'Pflanzen', intro: 'Alles, was wächst. Ansehen genügt, abbauen geht auch.', icon: 'sonnenkelch' },
   { id: 'gestein', name: 'Gestein', intro: 'Was unter deinen Füssen liegt, von Lehm bis Lumit.', icon: 'kohleerz' },
   { id: 'orte', name: 'Orte', intro: 'Landschaften und Bauwerke, die du betreten hast.', icon: 'kompass' },
+  { id: 'kueche', name: 'Küche', intro: 'Wirf an einer Kochstelle Zutaten in den Topf und schöpfe mit einer Schale. Was hineinkommt, bestimmt das Gericht.', icon: 'kochstelle' },
 ];
 
 const mob = (type: MobType, id: string, name: string, hint: string, text: string, gen?: number): CodexEntry => ({ id: `k:${id}`, chapter: 'kreaturen', name, mob: type, hint, text, gen });
 const plant = (id: string, name: string, blocks: string[], hint: string, text: string, gen?: number): CodexEntry => ({ id: `p:${id}`, chapter: 'pflanzen', name, blocks, hint, text, gen });
 const rock = (id: string, name: string, blocks: string[], hint: string, text: string, gen?: number): CodexEntry => ({ id: `g:${id}`, chapter: 'gestein', name, blocks, hint, text, gen });
+const dish = (id: DishKey, name: string, hint: string, text: string): CodexEntry => ({ id: `e:${id}`, chapter: 'kueche', name, icon: id, hint, text });
 const place = (id: string, name: string, icon: string, hint: string, text: string, where: Partial<CodexEntry>): CodexEntry => ({ id: `o:${id}`, chapter: 'orte', name, icon, hint, text, ...where });
 
 export const CODEX: readonly CodexEntry[] = [
@@ -152,4 +155,19 @@ export const CODEX: readonly CodexEntry[] = [
   place('kristallgrotte', 'Kristallgrotte', 'kristall_violett', 'Funkelt schon von Weitem.', 'Jeder Schritt klingt nach. Das Licht einer Fackel kommt hier tausendfach zurück.', { cave: CaveZone.Kristallgrotte, gen: 5 }),
   place('tropfsteinhoehle', 'Tropfsteinhöhle', 'tropfstein', 'Es tropft. Leise sein!', 'Zapfen an der Decke, Lauscher im Dunkeln. Der falsche Ort, um einen Block fallen zu lassen.', { cave: CaveZone.Tropfsteinhoehle, gen: 5 }),
   place('sternenrand', 'Sternenrand', 'sternlaterne', 'Hinter dem Horizont geht es weiter.', 'Schwebende Inseln unter ewigen Sternen. Man springt höher, fällt sanfter und möchte eigentlich nicht mehr zurück.', { biome: Biome.Rim }),
+
+  // --- Küche ---------------------------------------------------------------
+  dish('gemuesesuppe', 'Gemüsesuppe', 'Nur Gemüse in den Topf.', 'Karotten oder Kürbis, langsam gekocht. Wärmt nach einem langen Tag unter der Erde.'),
+  dish('bauerntopf', 'Bauerntopf', 'Fleisch und etwas vom Feld.', 'Das Lieblingsessen in jedem Dorf. Jeder behauptet, das Rezept der eigenen Grossmutter sei das richtige.'),
+  dish('jaegertopf', 'Jägertopf', 'Fleisch und Pilze.', 'Was der Wald hergibt, kommt hinein. Mit einem Fleckenpilz darin schlägt man danach kräftiger zu.'),
+  dish('grillplatte', 'Grillplatte', 'Nur Fleisch.', 'Viel, deftig und ohne Schnickschnack. Verschiedene Sorten machen satter als dreimal dieselbe.'),
+  dish('fischsuppe', 'Fischsuppe', 'Ein Fisch, was dazu passt.', 'Schmeckt am besten in einem Kahn, zubereitet aus dem Fang des Morgens.'),
+  dish('meeresallerlei', 'Meeresallerlei', 'Zwei verschiedene Fische.', 'Wer lange genug angelt, bekommt genug Sorten für diesen Topf zusammen.'),
+  dish('pilzpfanne', 'Pilzpfanne', 'Pilze, gern mit Gemüse.', 'Duftet nach Waldboden. Die roten Pilze mit den Punkten verlieren beim Kochen ihre Tücken.'),
+  dish('kornbrei', 'Kornbrei', 'Weizen ist die Grundlage.', 'Einfach, billig und zuverlässig. Damit sind ganze Expeditionen satt geworden.'),
+  dish('suesserbrei', 'Süsser Brei', 'Korn trifft Obst.', 'Frühstück für alle, die gern noch etwas länger im Bett bleiben würden.'),
+  dish('beerengruetze', 'Beerengrütze', 'Nur Früchte.', 'Tiefrot und süss. Mit Leuchtbeeren darin sieht man danach auch im Dunkeln, wohin man kleckert.'),
+  dish('kraeutertee', 'Kräutertee', 'Nur Blüten und Kräuter.', 'Macht nicht satt, aber die Wirkung der Blüten hält doppelt so lange wie in einer Mahlzeit.'),
+  dish('festmahl', 'Festmahl', 'Von allem etwas: mindestens fünf verschiedene Zutaten.', 'Ein Topf, für den man die halbe Welt bereist hat. Er macht satt und heilt.'),
+  dish('bruehe', 'Zweifelhafte Brühe', 'Dorn, Sporen und Moos gehören eigentlich nicht ins Essen.', 'Man kann es essen. Man sollte es nicht. Aber jetzt weiss man es wenigstens.'),
 ];

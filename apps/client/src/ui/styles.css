@@ -2959,3 +2959,33 @@ button.plan-card:focus-visible {
   top: calc(64px + env(safe-area-inset-top, 0px));
   right: calc(12px + env(safe-area-inset-right, 0px));
 }
+
+/* ---------------- Kochstelle ---------------- */
+.pot-info {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 40px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  padding: 7px 12px;
+  background: rgba(18, 26, 38, 0.86);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.45);
+}
+
+.pot-info small {
+  display: block;
+  color: var(--accent-light);
+}
+
+.pot-info .big {
+  width: 34px;
+  height: 34px;
+  image-rendering: pixelated;
+}
+
+.codex-tabs {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}

@@ -54,6 +54,7 @@ import {
   type ServerEvent,
   type Transport,
   HopperBody,
+  COOK_TICKS,
 } from '@blockcraft/shared';
 import * as THREE from 'three';
 import type { BinaryFrame, WsTransport } from '../net/WsTransport';
@@ -110,6 +111,7 @@ import {
   codex,
   foundToasts,
   zooming,
+  potInfo,
 } from '../ui/state';
 import { ChunkStreamer } from '../world/ChunkStreamer';
 import { WorkerPool } from '../workers/WorkerPool';
@@ -642,6 +644,9 @@ export class Game {
       case 'teleport':
         this.player.body.setPosition(ev.x, ev.y, ev.z);
         break;
+      case 'pot':
+        if (this.remote) this.setPot(ev);
+        break;
       case 'lid':
         this.renderer.lids.set(ev.x, ev.y, ev.z, ev.open, this.world);
         break;
@@ -731,6 +736,31 @@ export class Game {
 
   recipe(index: number, all: boolean): void {
     this.transport.send({ t: 'recipe', index, all });
+  }
+
+  /** Mehrspieler: Inhalt einer Kochstelle in der eigenen Kopie der Welt nachführen. */
+  private setPot(ev: Extract<ServerEvent, { t: 'pot' }>): void {
+    const col = this.world.getColumn(ev.x >> 4, ev.z >> 4);
+    if (!col) return;
+    const be = createBlockEntity('kochstelle');
+    if (be.type !== 'kochstelle') return;
+    ev.items.slice(0, be.container.size).forEach((id, i) => (be.container.slots[i] = { id, count: 1 }));
+    [be.cook, be.burn, be.ready, be.served] = [ev.cook, ev.burn, ev.ready, ev.served];
+    col.blockEntities.set(columnIndex(ev.x & 15, ev.y, ev.z & 15), be);
+  }
+
+  /** Zeigt, was in der anvisierten Kochstelle steckt. */
+  private showPot(): void {
+    const t = screen.value === 'playing' && !this.player.entity ? this.player.target : null;
+    const be = t && getBlock(t.id).kind === 'kochstelle' ? this.world.getColumn(t.x >> 4, t.z >> 4)?.blockEntities.get(columnIndex(t.x & 15, t.y, t.z & 15)) : null;
+    if (!t || (be && be.type !== 'kochstelle') || getBlock(t.id).kind !== 'kochstelle') {
+      if (potInfo.value) potInfo.value = null;
+      return;
+    }
+    const items = be?.container.slots.map((s) => s?.id ?? 0).filter(Boolean) ?? [];
+    const left = Math.ceil((COOK_TICKS - (be?.cook ?? 0)) / TICKS_PER_SECOND);
+    const next = { items, burning: (be?.burn ?? 0) > 0, ready: be?.ready ?? false, served: be?.served ?? 0, left };
+    if (JSON.stringify(next) !== JSON.stringify(potInfo.value)) potInfo.value = next;
   }
 
   /** Mehrspieler: Text einer Tafel in der eigenen Kopie der Welt nachführen. */
@@ -1096,6 +1126,7 @@ export class Game {
     this.renderer.setHighlight(t && looking && !planning ? t : null, outline);
     this.renderer.breakOverlay.update(t, this.player.breakProgress, outline);
     aiming.value = !!this.player.entity;
+    this.showPot();
     attackCharge.value = Math.round(this.player.attackCharge * 20) / 20;
     this.renderer.setFov(settings.value.fov * this.player.fovScale);
 
@@ -1154,6 +1185,7 @@ export class Game {
     r.objects.drawBobbers(r.figures, dt, this.seconds, this.world, env);
     r.figures.end();
     r.lids.update(dt, this.world, env);
+    r.kitchens.update(dt, this.seconds, b.x, b.z, this.world, env);
     r.items.update(dt, this.seconds, this.world, env, cam, this.chest);
     r.objects.update(dt, this.seconds, this.world, env);
     r.signs.update(dt, b.x, b.z, this.world, env);

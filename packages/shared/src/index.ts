@@ -67,3 +67,4 @@ export * from './sim/codex';
 export * from './sim/codexEntries';
 export * from './physics/hopper';
 export * from './mobs/hopper';
+export * from './sim/cooking';

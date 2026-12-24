@@ -1,12 +1,13 @@
 /** Fenster für Inventar, Werktisch, Schmelze und Truhe sowie der Kreativ-Katalog. */
 import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { BREW_TICKS, CATALOG_ITEMS, getItem, maxDurability, EFFECTS, runeLabel, SMELT_TICKS, TIER_NAMES, type Slot, type WindowSnapshot } from '@blockcraft/shared';
+import { BREW_TICKS, CATALOG_ITEMS, getItem, maxDurability, EFFECTS, runeLabel, SMELT_TICKS, TIER_NAMES, unpackMeal, type Slot, type WindowSnapshot } from '@blockcraft/shared';
 import { effectTime } from './Effects';
 import { currentGame } from './controller';
 import { itemIcon } from './icons';
 import { PixelIcon } from './PixelIcon';
 import { PixelText } from './PixelText';
+import { mealText } from './PotInfo';
 import { RecipeBook } from './RecipeBook';
 import { AnvilInfo, KettleHelp, RuneOffers, OrderCard, TradeList } from './SpecialWindows';
 import { byInput, playerState, selectedSlot, textureVersion, touchMode, windowState } from './state';
@@ -44,6 +45,7 @@ export function tooltipFor(stack: Slot): string {
   if (def.tool && def.tool.attack > 1) t += ` · Schaden ${def.tool.attack}`;
   if (def.armor) t += ` · Rüstung +${def.armor.points}`;
   if (def.elixir) t += def.elixir.effect < 0 ? ` · heilt ${def.elixir.level * 3} Herzen` : ` · ${EFFECTS[def.elixir.effect].info} · ${effectTime(def.elixir.ticks)}`;
+  else if (stack.meal !== undefined) t += mealText(unpackMeal(stack.meal));
   else if (def.food) t += ` · Nahrung +${def.food.hunger}`;
   const max = maxDurability(stack.id);
   if (max) t += ` · ${max - (stack.damage ?? 0)}/${max}`;

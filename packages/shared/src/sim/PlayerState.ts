@@ -3,6 +3,7 @@ import { getItem, maxDurability } from '../registry/items';
 import { addToSlots, cloneStack, PlayerInventory, type ItemStack, type Slot, type Window, Container } from './inventory';
 import { Effect, EFFECTS, type ActiveEffect } from './effects';
 import { isCodexId } from './codex';
+import { unpackMeal } from './cooking';
 import { GOALS } from './goals';
 import { cleanOrders, orderView, type ActiveOrder, type OrderView } from './orders';
 import { Rune, runeLevel } from './runes';
@@ -447,8 +448,17 @@ export class PlayerState {
       if (elixir.effect < 0) this.heal(elixir.level * 6);
       else this.addEffect(elixir.effect, elixir.level, elixir.ticks);
     }
-    this.hunger = Math.min(MAX_HUNGER, this.hunger + food.hunger);
-    this.saturation = Math.min(this.hunger, this.saturation + food.saturation);
+    let { hunger, saturation } = food;
+    if (s.meal !== undefined) {
+      const m = unpackMeal(s.meal);
+      hunger = m.hunger;
+      saturation = m.hunger * 0.8;
+      if (m.effect >= 0 && m.ticks > 0) this.addEffect(m.effect as Effect, 1, m.ticks);
+      if (getItem(s.id)?.key === 'bc:festmahl') this.regen = Math.max(this.regen, 200);
+      if (getItem(s.id)?.key === 'bc:bruehe') this.slow = Math.max(this.slow, 160);
+    }
+    this.hunger = Math.min(MAX_HUNGER, this.hunger + hunger);
+    this.saturation = Math.min(this.hunger, this.saturation + saturation);
     const leftover = food.leftover;
     this.consumeHeld(1, off);
     if (leftover !== undefined && this.mode !== 'creative') {

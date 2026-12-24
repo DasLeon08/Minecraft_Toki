@@ -2,6 +2,7 @@
 import { maxStack } from '../registry/items';
 import { KETTLE } from '../registry/blocks';
 import { furnaceLit, type FurnaceEntity, type KettleEntity } from './blockEntities';
+import { tickKitchen } from './cooking';
 import { BREW_TICKS, brewResult } from './effects';
 import { fuelTicks, smeltResult, SMELT_TICKS, smeltXp } from './recipes';
 import { getItem } from '../registry/items';
@@ -16,6 +17,10 @@ export function tickFurnaces(sim: Sim): void {
       const y = key >> 8;
       if (be.type === 'kessel') {
         tickKettle(sim, be, x, y, z);
+        continue;
+      }
+      if (be.type === 'kochstelle') {
+        tickKitchen(sim, be, x, y, z);
         continue;
       }
       if (be.type !== 'furnace' || !tickFurnace(be)) continue;

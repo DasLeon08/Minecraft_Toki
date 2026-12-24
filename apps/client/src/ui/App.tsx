@@ -33,6 +33,7 @@ import { Button } from './Button';
 import { DailyEnd, DailyHud, DailyScreen } from './DailyScreens';
 import { CodexScreen, CodexToasts } from './Codex';
 import { PixelText } from './PixelText';
+import { PotInfo } from './PotInfo';
 import { TouchControls } from './TouchControls';
 import { Hotbar, InventoryScreen } from './Inventory';
 import {
@@ -585,6 +586,7 @@ function Hud() {
       <SleepOverlay />
       <CompassBar />
       <EffectList />
+      {playing && <PotInfo />}
       <GoalToast />
       <CodexToasts />
       {buildInfo.value && <BuildBar info={buildInfo.value} />}

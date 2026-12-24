@@ -66,7 +66,7 @@ export class WindowManager {
       return true;
     } else if (blockEntityTypeFor(id)) {
       const be = this.sim.getBlockEntity(x, y, z) ?? this.sim.ensureBlockEntity(x, y, z, id);
-      if (!be || be.type === 'tafel') return false;
+      if (!be || be.type === 'tafel' || be.type === 'kochstelle') return false;
       if (id === LOOT_CHEST) this.sim.goal(p, 'schatz');
       const win = new Window(be.type, this.nextId++);
       if (be.type === 'kessel') (['plant', 'agent', 'fuel', 'bottle', 'bottle', 'bottle'] as const).forEach((kind, i) => win.add(be.container, i, kind, 'other'));

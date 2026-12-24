@@ -435,6 +435,10 @@ export class Sound {
       case 'splash':
         this.burst('water', 0.5, x, y, z);
         break;
+      case 'simmer':
+        // Blubbern im Topf
+        for (let i = 0; i < 3; i++) setTimeout(() => this.tone(150 + Math.random() * 130, 260 + Math.random() * 120, 0.07, 0.07, 'sine', x, y, z), i * 130 + Math.random() * 60);
+        break;
       case 'open':
         // `pitch` 0 = Deckel fällt zu
         if (pitch === 0) this.tone(130, 80, 0.12, 0.22, 'sawtooth', x, y, z);

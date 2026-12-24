@@ -12,6 +12,8 @@ export interface ItemStack {
   damage?: number;
   /** Runen (siehe `runes.ts`). */
   runes?: RuneList;
+  /** Selbst Gekochtes: Hunger, Wirkung und Dauer in einer Zahl (siehe `cooking.ts`). */
+  meal?: number;
 }
 
 export type Slot = ItemStack | null;
@@ -21,7 +23,7 @@ export function cloneStack(s: Slot): Slot {
 }
 
 export function sameItem(a: Slot, b: Slot): boolean {
-  return !!a && !!b && a.id === b.id && (a.damage ?? 0) === (b.damage ?? 0) && sameRunes(a.runes, b.runes);
+  return !!a && !!b && a.id === b.id && (a.damage ?? 0) === (b.damage ?? 0) && (a.meal ?? 0) === (b.meal ?? 0) && sameRunes(a.runes, b.runes);
 }
 
 export function sameRunes(a: RuneList | undefined, b: RuneList | undefined): boolean {
@@ -39,6 +41,7 @@ export function cleanStack(s: ItemStack | null | undefined): Slot {
   if (s.damage && max) out.damage = Math.max(0, Math.min(max - 1, Math.floor(s.damage)));
   const runes = cleanRunes(s.runes);
   if (runes) out.runes = runes;
+  if (getItem(s.id)?.dish && Number.isInteger(s.meal) && s.meal! >= 0 && s.meal! < 32768) out.meal = s.meal;
   return out;
 }
 

@@ -45,6 +45,7 @@ const LAST: Record<ChapterId, ItemStack> = {
   pflanzen: { id: RUNE_CRYSTAL, count: 8 },
   gestein: { id: LUMIT, count: 4 },
   orte: { id: SKETCH, count: 3 },
+  kueche: { id: GOLD_APPLE, count: 2 },
 };
 export function codexReward(chapter: ChapterId, step: number): CodexReward {
   if (step === 0) return { xp: 20, items: [{ id: GOLD_COIN, count: 4 }] };

@@ -132,6 +132,8 @@ export interface ItemDef {
   rod?: boolean;
   /** Rechtsklick halten: blockt Angriffe von vorn. */
   shield?: boolean;
+  /** Selbst gekochtes Gericht (Werte stehen am Stapel). */
+  dish?: boolean;
   /** Rechtsklick halten: vergrössert die Sicht. */
   zoom?: boolean;
   /** Bauplan-Werkzeug: Ecken markieren und Pläne einsetzen. */
@@ -363,6 +365,27 @@ export const MINER_HELMET = item('grubenhelm', 'Grubenhelm', 'armor', 'grubenhel
 /** Holt Entferntes heran; damit lassen sich auch scheue Wesen fürs Naturkundebuch beobachten. */
 export const SPYGLASS = mat('fernglas', 'Fernglas', { maxStack: 1, zoom: true });
 export const SADDLE = mat('sattel', 'Sattel', { maxStack: 1 });
+
+/** Gerichte von der Kochstelle. Sättigung und Wirkung stehen am Stapel (`meal`), hier nur Durchschnittswerte. */
+const DISH_NAMES = {
+  gemuesesuppe: 'Gemüsesuppe',
+  bauerntopf: 'Bauerntopf',
+  jaegertopf: 'Jägertopf',
+  grillplatte: 'Grillplatte',
+  fischsuppe: 'Fischsuppe',
+  meeresallerlei: 'Meeresallerlei',
+  pilzpfanne: 'Pilzpfanne',
+  kornbrei: 'Kornbrei',
+  suesserbrei: 'Süsser Brei',
+  beerengruetze: 'Beerengrütze',
+  kraeutertee: 'Kräutertee',
+  festmahl: 'Festmahl',
+  bruehe: 'Zweifelhafte Brühe',
+} as const;
+export type DishKey = keyof typeof DISH_NAMES;
+export const DISHES = {} as Record<DishKey, number>;
+for (const key of Object.keys(DISH_NAMES) as DishKey[])
+  DISHES[key] = food(key, DISH_NAMES[key], key === 'kraeutertee' ? 0 : 6, 4, { leftover: BOWL, always: key === 'kraeutertee' }, { maxStack: 16, dish: true, inCatalog: false });
 
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [

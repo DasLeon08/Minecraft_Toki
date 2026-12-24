@@ -38,7 +38,22 @@ export interface SignEntity {
   lines: string[];
 }
 
-export type BlockEntity = ChestEntity | FurnaceEntity | KettleEntity | SignEntity;
+export interface KitchenEntity {
+  type: 'kochstelle';
+  /** Bis zu sechs Zutaten, je ein Stück. */
+  container: Container;
+  /** Verbleibende Brenndauer (nur beim Köcheln verbraucht). */
+  burn: number;
+  /** Garzeit seit der letzten Zutat. */
+  cook: number;
+  ready: boolean;
+  /** Schon geschöpfte Portionen. */
+  served: number;
+  /** Muss den Clients gemeldet werden. */
+  changed: boolean;
+}
+
+export type BlockEntity = ChestEntity | FurnaceEntity | KettleEntity | SignEntity | KitchenEntity;
 
 export const SIGN_LINES = 4;
 export const SIGN_CHARS = 18;
@@ -64,13 +79,15 @@ export interface BlockEntityData {
   cook?: number;
   xp?: number;
   lines?: string[];
+  ready?: boolean;
+  served?: number;
 }
 
 export function blockEntityTypeFor(blockId: number): BlockEntity['type'] | null {
   if (blockId === CHEST || blockId === LOOT_CHEST) return 'chest';
   if (blockId === FURNACE || blockId === FURNACE_LIT) return 'furnace';
   const kind = defs[blockId]?.kind;
-  return kind === 'chest' || kind === 'furnace' || kind === 'werfer' || kind === 'trichter' || kind === 'kessel' || kind === 'tafel' ? kind : null;
+  return kind === 'chest' || kind === 'furnace' || kind === 'werfer' || kind === 'trichter' || kind === 'kessel' || kind === 'tafel' || kind === 'kochstelle' ? kind : null;
 }
 
 /** Block-ID derselben Schmelze im brennenden bzw. kalten Zustand. */
@@ -80,10 +97,14 @@ export function furnaceLit(id: number, lit: boolean): number {
   return i < 0 ? id : FURNACES[(i & 3) + (lit ? 4 : 0)];
 }
 
+/** Plätze im Topf der Kochstelle. */
+export const POT_SLOTS = 6;
+
 const SIZE = { chest: 27, werfer: 9, trichter: 5 } as const;
 
 export function createBlockEntity(type: BlockEntity['type']): BlockEntity {
   if (type === 'kessel') return { type, container: new Container(6), burn: 0, burnMax: 0, cook: 0 };
+  if (type === 'kochstelle') return { type, container: new Container(POT_SLOTS), burn: 0, cook: 0, ready: false, served: 0, changed: false };
   if (type === 'tafel') return { type, container: new Container(0), lines: cleanSign([]) };
   return type === 'furnace' ? { type, container: new Container(3), burn: 0, burnMax: 0, cook: 0, xp: 0 } : { type, container: new Container(SIZE[type]) };
 }
@@ -91,6 +112,7 @@ export function createBlockEntity(type: BlockEntity['type']): BlockEntity {
 export function serializeBlockEntity(i: number, be: BlockEntity): BlockEntityData {
   const d: BlockEntityData = { i, type: be.type, items: be.container.toJSON() };
   if (be.type === 'tafel') d.lines = be.lines;
+  if (be.type === 'kochstelle') Object.assign(d, { burn: be.burn, cook: be.cook, ready: be.ready || undefined, served: be.served || undefined });
   if (be.type === 'furnace' || be.type === 'kessel') {
     d.burn = be.burn;
     d.burnMax = be.burnMax;
@@ -104,6 +126,12 @@ export function deserializeBlockEntity(d: BlockEntityData): BlockEntity {
   const be = createBlockEntity(d.type);
   be.container.load(d.items);
   if (be.type === 'tafel') be.lines = cleanSign(d.lines);
+  if (be.type === 'kochstelle') {
+    be.burn = Math.max(0, Number(d.burn) || 0);
+    be.cook = Math.max(0, Number(d.cook) || 0);
+    be.served = Math.max(0, Number(d.served) || 0);
+    be.ready = !!d.ready;
+  }
   if (be.type === 'furnace' || be.type === 'kessel') {
     be.burn = d.burn ?? 0;
     be.burnMax = d.burnMax ?? 0;

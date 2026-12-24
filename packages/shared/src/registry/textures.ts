@@ -391,6 +391,25 @@ export const TEXTURE_NAMES = [
   // Version 0.7
   'fernglas',
   'sattel',
+  'topf_leer',
+  'topf_roh',
+  'topf_fertig',
+  'topf_seite',
+  'scheite',
+  'scheite_glut',
+  'gemuesesuppe',
+  'bauerntopf',
+  'jaegertopf',
+  'grillplatte',
+  'fischsuppe',
+  'meeresallerlei',
+  'pilzpfanne',
+  'kornbrei',
+  'suesserbrei',
+  'beerengruetze',
+  'kraeutertee',
+  'festmahl',
+  'bruehe',
 ] as const;
 
 export type TextureName = (typeof TEXTURE_NAMES)[number];
