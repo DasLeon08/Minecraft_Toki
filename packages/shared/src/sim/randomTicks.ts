@@ -23,7 +23,7 @@ import {
   VINE,
   WHEAT,
 } from '../registry/blocks';
-import { STAR_ROCK } from '../registry/blocksNacht';
+import { LEAF_PILE, MAPLE_LEAVES, MAPLE_LOG, MAPLE_SAPLING, STAR_ROCK } from '../registry/blocksNacht';
 import { isLeaves } from '../registry/mining';
 import { buildTree, SAPLING_TREES } from '../gen/trees';
 import { Rng } from '../util/hash';
@@ -33,7 +33,7 @@ import type { Sim } from './Sim';
 /** Zufalls-Ticks je Section und Tick. */
 const PER_SECTION = 3;
 const RADIUS = 6;
-const LOGS = new Set([OAK_LOG, BIRCH_LOG, SPRUCE_LOG, ACACIA_LOG, JUNGLE_LOG]);
+const LOGS = new Set<number>([OAK_LOG, BIRCH_LOG, SPRUCE_LOG, ACACIA_LOG, JUNGLE_LOG, ...MAPLE_LOG]);
 
 export function tickRandom(sim: Sim): void {
   const seen = new Set<number>();
@@ -66,6 +66,7 @@ export function randomTick(sim: Sim, x: number, y: number, z: number, id: number
   const lightAbove = (): number => sim.lightAt(x, y + 1, z);
   if (isLeaves(id)) {
     decay(sim, x, y, z, id);
+    if (MAPLE_LEAVES.includes(id) && sim.random() < 0.012) dropLeaves(sim, x, y, z);
     return;
   }
   switch (d.kind) {
@@ -83,6 +84,10 @@ export function randomTick(sim: Sim, x: number, y: number, z: number, id: number
       else if (defs[w.getBlock(x, y + 1, z)]?.kind !== 'crop') sim.setBlock(x, y, z, DIRT);
       return;
     }
+    case 'ahornstamm':
+      // Der Saft fliesst langsam nach
+      if (sim.random() < 0.12) sim.setBlock(x, y, z, MAPLE_LOG[0]);
+      return;
     case 'sternenbrocken':
       // Bei Tag kühlen die Brocken aus
       if (!sim.isNight() && sim.random() < 0.5) sim.setBlock(x, y, z, STAR_ROCK[1]);
@@ -178,13 +183,14 @@ export function growCrop(sim: Sim, x: number, y: number, z: number, steps: numbe
 /** Lässt aus einem Setzling einen Baum wachsen, wenn genug Platz ist. */
 export function growSapling(sim: Sim, x: number, y: number, z: number): boolean {
   const w = sim.world;
+  const maple = w.getBlock(x, y, z) === MAPLE_SAPLING;
   const i = SAPLINGS.indexOf(w.getBlock(x, y, z));
-  if (i < 0) return false;
+  if (i < 0 && !maple) return false;
   for (let h = 1; h < 6; h++) {
     const a = w.getBlock(x, y + h, z);
     if (a !== AIR && !isLeaves(a)) return false;
   }
-  const kind = i === 0 && sim.random() < 0.12 ? 'bigoak' : SAPLING_TREES[i];
+  const kind = maple ? 'maple' : i === 0 && sim.random() < 0.12 ? 'bigoak' : SAPLING_TREES[i];
   const cells: [number, number, number, number, boolean][] = [];
   buildTree(kind, new Rng((sim.random() * 0xffffffff) >>> 0), (dx, dy, dz, id, log) => cells.push([x + dx, y + dy, z + dz, id, log]));
   sim.setBlock(x, y, z, AIR);
@@ -196,6 +202,23 @@ export function growSapling(sim: Sim, x: number, y: number, z: number): boolean 
     }
   if (w.getBlock(x, y - 1, z) === GRASS) sim.setBlock(x, y - 1, z, DIRT);
   return true;
+}
+
+/** Unter Ahornen sammelt sich mit der Zeit Laub an. */
+function dropLeaves(sim: Sim, x: number, y: number, z: number): void {
+  const w = sim.world;
+  for (let d = 1; d < 14; d++) {
+    const id = w.getBlockOrUnloaded(x, y - d, z);
+    if (id < 0 || isWater(id)) return;
+    if (id === AIR || isLeaves(id)) continue;
+    if (IS_OPAQUE[id] && w.getBlock(x, y - d + 1, z) === AIR) {
+      // Nicht überall: höchstens jedes dritte Feld in der Umgebung
+      let near = 0;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (w.getBlock(x + dx, y - d + 1, z + dz) === LEAF_PILE) near++;
+      if (near < 3) sim.setBlock(x, y - d + 1, z, LEAF_PILE);
+    }
+    return;
+  }
 }
 
 /** Laub ohne Verbindung zu einem Stamm (bis 6 Blöcke) zerfällt. */

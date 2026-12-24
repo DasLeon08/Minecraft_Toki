@@ -1,5 +1,6 @@
 /** Texturen für die Neuheiten aus Version 0.7. */
 import type { TextureName } from '../registry/textures';
+import { bark, leaves, planks, rings, sapling } from './blockPaint';
 import { patches, S, shade, sprite, type Painter } from './canvas';
 
 /** Blick von oben in den Topf: eiserner Rand, darin Brühe mit schwimmenden Stücken (oder leer). */
@@ -38,7 +39,85 @@ const logs = (glow: boolean): Painter => (c, rng) => {
   if (glow) for (let x = 0; x < S; x += 3) c.set(x, (x * 5) % 16, 0xfff0a0);
 };
 
+const MAPLE = { bark: [0x4e4038, 0x605046, 0x746256, 0x887468], wood: [0xa8683c, 0xbe7e50, 0xcf9264, 0xdea67a] };
+const FALL = { gold: [0xb87818, 0xd89a28, 0xf0b83c, 0xffd868], orange: [0xa04a14, 0xc4621e, 0xe07e2c, 0xf6a048], rot: [0x7c1c1c, 0xa02a24, 0xc23c2e, 0xde5a40] };
+const sinter = (pal: number[], line: number): Painter => (c, rng) => {
+  patches(c, rng, pal, 4, 0.3);
+  // Feine Ablagerungskanten in Wellen
+  for (let y = 2; y < S; y += 5) for (let x = 0; x < S; x++) c.set(x, (y + Math.round(Math.sin((x / S) * Math.PI * 2) * 1.4) + S) % S, line);
+  for (let i = 0; i < 8; i++) c.set(rng.int(0, 15), rng.int(0, 15), shade(pal[0], 1.08));
+};
+const ash: Painter = (c, rng) => {
+  patches(c, rng, [0x524e52, 0x5e5a5e, 0x6a666a], 4, 0.45);
+  for (let i = 0; i < 22; i++) c.set(rng.int(0, 15), rng.int(0, 15), [0x7e7a7c, 0x403c40, 0x8c8888][i % 3]);
+};
+const embers: Painter = (c, rng) => {
+  patches(c, rng, [0x2e2428, 0x3a2c2e, 0x241c20], 4, 0.5);
+  for (let i = 0; i < 5; i++) {
+    let [x, y] = [rng.int(0, 15), rng.int(0, 15)];
+    for (let k = 0; k < 9; k++) {
+      c.set(x, y, [0xffd05a, 0xff8a2a, 0xe04a18][k % 3]);
+      if (rng.next() < 0.6) x = (x + 1) % S;
+      else y = (y + 1) % S;
+    }
+  }
+};
+
 export const NACHT_BLOCK_PAINTERS: Partial<Record<TextureName, Painter>> = {
+  ahorn_kern: rings(MAPLE),
+  ahorn_rinde: bark(MAPLE),
+  ahorn_rinde_zapf: (c, rng) => {
+    bark(MAPLE)(c, rng);
+    // Kerbe mit Tropfen
+    for (const [x, y, col] of [[6, 6, 0x2e2018], [7, 7, 0x2e2018], [8, 7, 0x2e2018], [9, 6, 0x2e2018], [7, 8, 0xe8a83c], [8, 8, 0xffd070], [8, 9, 0xe8a83c], [8, 11, 0xffd070]]) c.set(x, y, col);
+  },
+  ahorn_laub_gold: leaves(FALL.gold),
+  ahorn_laub_orange: leaves(FALL.orange),
+  ahorn_laub_rot: leaves(FALL.rot),
+  ahorn_bretter: planks(MAPLE.wood),
+  ahorn_setzling: sapling(FALL.orange, 0x746256, 'rund'),
+  laubhaufen: (c, rng) => {
+    patches(c, rng, [0xa8561e, 0xc47428, 0x8c3c20], 4, 0.6);
+    for (let i = 0; i < 34; i++) {
+      const [x, y] = [rng.int(0, 14), rng.int(0, 14)];
+      const col = [FALL.gold[2], FALL.orange[2], FALL.rot[2], FALL.gold[3], FALL.rot[0]][i % 5];
+      c.set(x, y, col);
+      c.set(x + 1, y + (i % 2), col);
+    }
+  },
+  asche: ash,
+  basalt_seite: (c, rng) => {
+    // Stehende Säulen
+    c.fill((x, y) => (x % 5 === 4 ? 0x1e1c22 : (x % 5 === 0 ? 0x4c4a52 : 0x3a383e) + ((y * 7 + x * 3) % 11 === 0 ? 0x080808 : 0)));
+    for (let i = 0; i < 7; i++) c.set(rng.int(0, 15), rng.int(0, 15), 0x2a282e);
+  },
+  basalt_oben: (c) => c.fill((x, y) => {
+    // Sechseckige Säulenköpfe
+    const row = Math.floor(y / 5);
+    const u = (x + (row % 2) * 4) % 8;
+    return y % 5 === 4 || u === 7 ? 0x1e1c22 : u === 0 || y % 5 === 0 ? 0x56545c : 0x44424a;
+  }),
+  glutstein: embers,
+  kohlestamm: (c, rng) => {
+    bark({ bark: [0x161416, 0x201c1e, 0x2c282a, 0x3a3436], wood: [] })(c, rng);
+    for (let i = 0; i < 5; i++) c.set(rng.int(0, 15), rng.int(0, 15), [0xd0501c, 0xff9a3a][i % 2]);
+  },
+  kohlestamm_oben: rings({ bark: [0x161416, 0x201c1e, 0x2c282a, 0x3a3436], wood: [0x1e1a1c, 0x2a2628, 0x363032, 0x443c3e] }),
+  aschenblume: sprite(
+    ['', '', '......y..y......', '.....yRyyRy.....', '....yRooooRy....', '.....ooYYoo.....', '....yRoYYoRy....', '.....yRooRy.....', '......yRRy......', '.......kk.......', '...d...kk..d....', '....d..kk.d.....', '.....ddkkd......', '.......kk.......', '......dkkd......', '.......kk.......'],
+    { y: 0xffc04a, R: 0xe8481c, o: 0xff8a2a, Y: 0xfff4b0, k: 0x3a3038, d: 0x5a4c54 },
+  ),
+  sinter: sinter([0xe6dcc6, 0xf0e8d6, 0xdacfb6], 0xc8b998),
+  sinter_orange: sinter([0xd88a48, 0xe6a05c, 0xc87838], 0xb0602c),
+  sinter_tuerkis: sinter([0x5aa8a4, 0x72bcb6, 0x489490], 0x3a807e),
+  geysir_oben: (c, rng) => {
+    sinter([0x72bcb6, 0xb8d8cc, 0xe6dcc6], 0x5aa8a4)(c, rng);
+    for (let y = 4; y < 12; y++)
+      for (let x = 4; x < 12; x++) {
+        const d = Math.hypot(x - 7.5, y - 7.5);
+        if (d < 4.2) c.set(x, y, d < 2 ? 0x10262c : d < 3.2 ? 0x1e4850 : 0x3a8088);
+      }
+  },
   topf_leer: potTop(null),
   topf_roh: potTop([0x6a90a8, 0x7aa0b8, 0x5c8098], [0xe0862c, 0x9a4a3a, 0x6a9a3a, 0xe8d8a0]),
   topf_fertig: potTop([0xb8742c, 0xc8863a, 0xa86424], [0xf0c65a, 0xe05a3a, 0x7ab04a, 0xf6e6b8, 0xe0862c]),
@@ -53,7 +132,7 @@ export const NACHT_BLOCK_PAINTERS: Partial<Record<TextureName, Painter>> = {
   sternenbrocken: starRock(true),
   sternenbrocken_kalt: starRock(false),
   fundstelle: (c, rng) => {
-    patches(c, rng, [0x5a3e26, 0x6e4e30, 0x82603c], 3, 0.5);
+    patches(c, rng, [0x5a3e26, 0x6e4e30, 0x82603c], 4, 0.5);
     for (let i = 0; i < 16; i++) c.set(rng.int(0, 15), rng.int(0, 15), [0x3e2a18, 0x96764c][i % 2]);
     // Etwas blinkt hervor
     for (const [x, y] of [[4, 5], [11, 9], [7, 12]]) {
@@ -139,6 +218,12 @@ export const NACHT_ITEM_PAINTERS: Partial<Record<TextureName, Painter>> = {
     ['', '......r..r......', '.....rRrrRr.....', '......kRRk......', '.....kkkkkk.....', '....kabababk....', '...kabababbak...', '..kababyyababk..', '..kbabyabyabak..', '..kababayababk..', '..kbababyabbak..', '..kababababbak..', '..kbababyabbak..', '...kabababbak...', '....kkkkkkkk....'],
     { k: 0x2e2348, a: 0x7a58c0, b: 0x9478d8, y: 0xffd860, r: 0xd8443c, R: 0xf07a68 },
   ),
+  ahornsirup: sprite(
+    ['', '......kkkk......', '......kbbk......', '......kkkk......', '.......kk.......', '......k  k......', '.....kwssk......', '....kwsssSk.....', '...kwsssSSSk....', '...kwssssSSk....', '...ksssaSSSk....', '...kssaaaSSk....', '...kSssaSSSk....', '....kSSSSSk.....', '.....kkkkk......'],
+    { k: 0x5a3414, b: 0xa87848, w: 0xffe0a0, s: 0xe8982c, S: 0xb8661a, a: 0xc8381c },
+  ),
+  kastanie: sprite(['', '', '', '.......kk.......', '......kLlk......', '.....kLllmk.....', '....kLlllmmk....', '...kLllllmmmk...', '...kllllmmmmk...', '...kllllmmmmk...', '...kmllmmmmdk...', '....kwwwwwdk....', '.....kwwwwk.....', '......kkkk......'], { k: 0x2a1208, l: 0x8a4420, L: 0xc87848, m: 0x6c3014, d: 0x4c200c, w: 0xd8b888 }),
+  kastanie_geroestet: sprite(['....w......w....', '.....w....w.....', '....w......w....', '.......kk.......', '......kLlk......', '.....kLyymk.....', '....kLyyyymk....', '...kLlyyyymmk...', '...kllyyyymmk...', '...kllyyymmmk...', '...kmllyymmdk...', '....kwwwwwdk....', '.....kwwwwk.....', '......kkkk......'], { k: 0x1c0c06, l: 0x5c2c14, L: 0x9a5830, m: 0x44200e, d: 0x2e1408, w: 0xc8c0b8, y: 0xf0c878 }),
   bruehe: bowl(0x6a7a3a, 0x86964a, [[5, 6, 0x9a4a8a], [9, 7, 0x3a4a20], [7, 8, 0xb0c060], [10, 6, 0x3a4a20], [4, 8, 0x9a4a8a]]),
   // Messingrohr in zwei Auszügen, vorn die Linse
   fernglas: sprite(

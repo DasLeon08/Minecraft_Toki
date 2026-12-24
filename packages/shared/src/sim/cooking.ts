@@ -17,6 +17,9 @@ import {
   COOKED_SILBERLING,
   COOKED_WOLLBOCK,
   DISHES,
+  CHESTNUT,
+  ROAST_CHESTNUT,
+  SYRUP,
   EGG,
   FISH_ITEMS,
   GLOW_BERRY,
@@ -39,7 +42,7 @@ import { Effect } from './effects';
 import type { ItemStack } from './inventory';
 import type { PlayerState } from './PlayerState';
 import type { Sim } from './Sim';
-import { KITCHEN } from '../registry/blocksNacht';
+import { ASH_BLOOM, KITCHEN } from '../registry/blocksNacht';
 import { POT_SLOTS, type KitchenEntity } from './blockEntities';
 import { fuelTicks } from './recipes';
 
@@ -70,6 +73,9 @@ add('fisch', 5, RAW_GOLDBARSCH, COOKED_GOLDBARSCH);
 add('fisch', 5, COOKED_FISH, ...Object.values(FISH_ITEMS));
 add('fisch', 8, FISH_ITEMS.schlammwels, FISH_ITEMS.farnhecht, FISH_ITEMS.tiefenaal);
 add('fisch', 16, FISH_ITEMS.bartkoenig);
+add('obst', 3, CHESTNUT, ROAST_CHESTNUT);
+ingredients.set(SYRUP, { taste: 'obst', value: 4, effect: Effect.Eile });
+spice(ASH_BLOOM, Effect.Feuerschutz);
 add('pilz', 3, BROWN_MUSHROOM);
 add('seltsam', 0, SPORE_POWDER, THORN, MOSS_CLUMP);
 ingredients.set(SPOT_MUSHROOM, { taste: 'pilz', value: 2, effect: Effect.Kraft });

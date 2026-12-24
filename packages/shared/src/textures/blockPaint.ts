@@ -245,7 +245,7 @@ const emberGlass: Painter = (c, rng) => {
 // Holz und Laub
 // ---------------------------------------------------------------------------
 
-const bark = (w: Wood): Painter => (c, rng) => {
+export const bark = (w: Wood): Painter => (c, rng) => {
   // Senkrechte Rindenstränge unterschiedlicher Breite
   let x = 0;
   while (x < S) {
@@ -270,7 +270,7 @@ const birchBark: Painter = (c, rng) => {
     for (let k = 0; k < len; k++) c.set(x + k, Math.round(y), k === 0 || k === len - 1 ? 0x8a8272 : 0x38332d);
   }
 };
-const rings = (w: Wood): Painter => (c) => {
+export const rings = (w: Wood): Painter => (c) => {
   c.fill((x, y) => {
     const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
     if (d > 7) return w.bark[1];
@@ -298,7 +298,7 @@ export const planks = (wood: number[]): Painter => (c, rng) => {
     for (let y = 0; y < 3; y++) c.set(seam, row * 4 + y, wood[0]);
   }
 };
-const leaves = (pal: number[]): Painter => (c, rng) => {
+export const leaves = (pal: number[]): Painter => (c, rng) => {
   const holes = tileNoise(rng, 4);
   c.clear();
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (holes(x, y) > 0.24) c.set(x, y, pal[holes(x, y) > 0.5 ? 1 : 0]);
@@ -358,7 +358,7 @@ const mushroom = (cap: number, spot: number | null): Painter =>
   );
 
 /** Setzling: dünner Stamm mit kleiner Krone. */
-const sapling = (pal: number[], wood: number, shape: 'rund' | 'spitz' | 'flach'): Painter =>
+export const sapling = (pal: number[], wood: number, shape: 'rund' | 'spitz' | 'flach'): Painter =>
   cut((c, rng) => {
     for (let y = 10; y < 16; y++) c.put(7, y, y % 2 ? wood : shade(wood, 1.25));
     c.put(8, 13, wood);

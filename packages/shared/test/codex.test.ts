@@ -100,7 +100,8 @@ describe('Naturkundebuch', () => {
   it('ältere Welten verlangen nur, was es dort gibt', () => {
     expect(codexFor(2).length).toBeLessThan(codexFor(3).length);
     expect(codexFor(2).some((e) => e.landmark || e.cave)).toBe(false);
-    expect(codexFor(5).length).toBe(CODEX.length);
+    expect(codexFor(5).length).toBeLessThan(codexFor(6).length);
+    expect(codexFor(6).length).toBe(CODEX.length);
   });
 
   it('Steckbrief: Beute wird aus den Spieldaten gelesen', () => {

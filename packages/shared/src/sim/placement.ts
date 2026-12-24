@@ -2,6 +2,7 @@
  * Platzier-Regeln: Welche Zellen bekommen welchen Zustand, wenn ein Block-Item benutzt wird?
  * Wird vom Server (autoritativ) und vom Client (Vorhersage) genutzt.
  */
+import { ASH, ASH_BLOOM } from '../registry/blocksNacht';
 import {
   BED,
   CACTUS,
@@ -210,11 +211,12 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
   if (id === LILY_PAD) return isWater(below) && WATER_LEVEL[below] === 0;
   if (d.shape === Shape.Torch) return supportsTop(below);
   if (d.shape === Shape.Cross) {
-    if (id === DRY_SHRUB) return below === SAND || isSoil(below);
+    if (id === ASH_BLOOM) return below === ASH || isSoil(below);
+    if (id === DRY_SHRUB) return below === SAND || below === ASH || isSoil(below);
     if (d.key.endsWith('pilz')) return supportsTop(below);
     return isSoil(below);
   }
-  if (d.key === 'bc:schneedecke' || d.key === 'bc:laterne' || d.key === 'bc:falterglas') return supportsTop(below);
+  if (d.key === 'bc:schneedecke' || d.key === 'bc:laubhaufen' || d.key === 'bc:laterne' || d.key === 'bc:falterglas') return supportsTop(below);
   return true;
 }
 
@@ -235,6 +237,7 @@ export function needsSupport(id: number): boolean {
     id === CACTUS ||
     id === LILY_PAD ||
     d.key === 'bc:schneedecke' ||
+    d.key === 'bc:laubhaufen' ||
     d.key === 'bc:laterne' ||
     d.key === 'bc:falterglas'
   );

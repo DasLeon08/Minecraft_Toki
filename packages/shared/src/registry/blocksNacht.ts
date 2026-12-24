@@ -3,7 +3,7 @@
  * IDs und Reihenfolge der `defineStates`-Aufrufe sind Teil des Speicherformats: nur hinten anhängen.
  */
 import './blocksHoehle'; // vorher: die Zustands-IDs werden fortlaufend vergeben
-import { defineStates, Shape, type Box } from './blockCore';
+import { define, defineStates, RenderLayer, Shape, type Box } from './blockCore';
 import type { TextureName } from './textures';
 
 const HEARTH: Box[] = [
@@ -129,3 +129,89 @@ export const PULLEY = defineStates(219, 6, (s) => {
     mapColor: 0x9a9aa2,
   };
 });
+
+// ---------------------------------------------------------------------------
+// Landschaften von Generator 6: Herbstwald, Geysirfeld, Aschenland
+// ---------------------------------------------------------------------------
+/** Ahornstamm. Zustand 1 = angezapft: Der Saft muss erst nachfliessen. */
+export const MAPLE_LOG = defineStates(220, 2, (s) => ({
+  key: 'ahornstamm',
+  name: 'Ahornstamm',
+  top: 'ahorn_kern',
+  side: s ? 'ahorn_rinde_zapf' : 'ahorn_rinde',
+  hardness: 2,
+  tool: 'axt',
+  randomTicks: s === 1,
+  kind: 'ahornstamm',
+  mapColor: 0x6a5648,
+}));
+/** Ahornlaub in Gold, Orange und Rot. */
+export const MAPLE_LEAVES = defineStates(221, 3, (s) => ({
+  key: 'ahornlaub',
+  name: 'Ahornlaub',
+  all: (['ahorn_laub_gold', 'ahorn_laub_orange', 'ahorn_laub_rot'] as const)[s],
+  layer: RenderLayer.Cutout,
+  opaque: false,
+  lightFilter: 1,
+  cullSame: true,
+  hardness: 0.2,
+  randomTicks: true,
+  mapColor: [0xe0a83a, 0xd8742c, 0xb83a2c][s],
+}));
+export const MAPLE_PLANKS = define(222, { key: 'ahornbretter', name: 'Ahornbretter', all: 'ahorn_bretter', hardness: 2, tool: 'axt', mapColor: 0xc88a58 });
+export const MAPLE_SAPLING = define(223, {
+  key: 'ahornsetzling',
+  name: 'Ahornsetzling',
+  all: 'ahorn_setzling',
+  shape: Shape.Cross,
+  layer: RenderLayer.Cutout,
+  solid: false,
+  opaque: false,
+  hardness: 0,
+  kind: 'sapling',
+  randomTicks: true,
+  mapColor: 0xd8742c,
+});
+/** Laubhaufen: federt Stürze ab, manchmal liegt eine Kastanie darin. */
+export const LEAF_PILE = define(224, {
+  key: 'laubhaufen',
+  name: 'Laubhaufen',
+  all: 'laubhaufen',
+  shape: Shape.Box,
+  boxes: [[0, 0, 0, 16, 3, 16]],
+  solid: false,
+  replaceable: true,
+  hardness: 0.1,
+  tool: 'schaufel',
+  mapColor: 0xc87830,
+});
+export const ASH = define(225, { key: 'asche', name: 'Asche', all: 'asche', hardness: 0.5, tool: 'schaufel', mapColor: 0x5a5658 });
+export const BASALT = define(226, { key: 'basalt', name: 'Basalt', top: 'basalt_oben', side: 'basalt_seite', hardness: 1.8, tool: 'spitzhacke', harvestTier: 0, mapColor: 0x3a383e });
+/** Glutstein: leuchtet, verbrennt alle, die ohne Vorsicht darauf treten. */
+export const EMBER_STONE = define(227, { key: 'glutstein', name: 'Glutstein', all: 'glutstein', hardness: 1.2, tool: 'spitzhacke', harvestTier: 0, lightEmission: 9, mapColor: 0xc0501c });
+export const CHARRED_LOG = define(228, { key: 'kohlestamm', name: 'Verkohlter Stamm', top: 'kohlestamm_oben', side: 'kohlestamm', hardness: 1.4, tool: 'axt', mapColor: 0x282428 });
+export const ASH_BLOOM = define(229, {
+  key: 'aschenblume',
+  name: 'Aschenblume',
+  all: 'aschenblume',
+  shape: Shape.Cross,
+  layer: RenderLayer.Cutout,
+  solid: false,
+  opaque: false,
+  hardness: 0,
+  lightEmission: 5,
+  kind: 'aschenblume',
+  mapColor: 0xff8a4a,
+});
+/** Sinter: Kalkterrassen, gefärbt von warmem Wasser (weiss, orange, türkis). */
+export const SINTER = defineStates(230, 3, (s) => ({
+  key: 'sinter',
+  name: 'Sinter',
+  all: (['sinter', 'sinter_orange', 'sinter_tuerkis'] as const)[s],
+  hardness: 0.9,
+  tool: 'spitzhacke',
+  harvestTier: 0,
+  mapColor: [0xe8e0cc, 0xe0985a, 0x68b8b0][s],
+}));
+/** Geysir: bricht regelmässig aus und trägt alles in die Höhe (`physics/geyser.ts`). Lässt sich mitnehmen. */
+export const GEYSER = define(231, { key: 'geysir', name: 'Geysir', top: 'geysir_oben', side: 'sinter', bottom: 'sinter', hardness: 2, tool: 'spitzhacke', harvestTier: 1, kind: 'geysir', mapColor: 0x8ad0d8 });

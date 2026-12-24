@@ -61,6 +61,8 @@ import {
   RAINBOW_TICKS,
   ROPE,
   cleanLinks,
+  Biome,
+  isSandy,
 } from '@blockcraft/shared';
 import * as THREE from 'three';
 import type { BinaryFrame, WsTransport } from '../net/WsTransport';
@@ -73,6 +75,7 @@ import { PlanTool } from '../plans/PlanTool';
 import { WorldMap } from '../map/WorldMap';
 import { EAT_SECONDS, PlayerController } from '../player/PlayerController';
 import { entityLight, type LightEnv } from '../render/entityLight';
+import { Ambience } from '../render/Ambience';
 import { Renderer } from '../render/Renderer';
 import { rememberDaily } from '../ui/dailyBest';
 import { tokiAchievement, tokiEvent, tokiScore } from '../net/toki';
@@ -197,8 +200,9 @@ export class Game {
   /** Aktuelles Wetter (0 klar, 1 Regen, 2 Gewitter). */
   private weather: 0 | 1 | 2 = 0;
   /** Himmelsereignisse, weich ein- und ausgeblendet. */
-  private readonly skyNow = { meteors: 0, fog: 0, storm: 0, aurora: 0, rainbow: 0 };
+  private readonly skyNow = { meteors: 0, fog: 0, storm: 0, aurora: 0, rainbow: 0, ash: 0 };
   private rainbowUntil = 0;
+  private ambience!: Ambience;
   private windNoise = 0;
   private biome = 0;
   private biomeKey = '';
@@ -269,6 +273,8 @@ export class Game {
     fishRecords.value = {};
     if (options.bench || options.daily !== undefined) this.sim.codex.enabled = this.sim.sky.enabled = this.sim.raids.enabled = this.sim.caravan.enabled = false;
     this.player.onHint = (text) => showNotice(`${text}.`);
+    this.ambience = new Ambience(this.renderer.particles);
+    this.player.time = () => this.time;
     this.player.onSwing = () => {
       this.swings++;
       this.renderer.hand.swing();
@@ -531,6 +537,7 @@ export class Game {
   private onServerEvent(ev: ServerEvent | AnyServerEvent): void {
     switch (ev.t) {
       case 'blockChanged':
+        this.ambience.changed(ev.x, ev.z);
         if (this.remote) applyBlockChange(this.world, this.light, ev.x, ev.y, ev.z, ev.id);
         break;
       case 'time':
@@ -1226,13 +1233,16 @@ export class Game {
     const f = Math.min(1, dt * 0.6);
     const ease = (k: keyof typeof this.skyNow, v: number): number => (this.skyNow[k] += (v - this.skyNow[k]) * f);
     const fog = ease('fog', now.fog);
-    const storm = ease('storm', dry ? now.storm : 0);
+    const storm = ease('storm', isSandy(this.biome) ? now.storm : 0);
+    // Über dem Aschenland hängt immer Dunst
+    const ash = ease('ash', this.biome === Biome.Ash && !rim ? 1 : 0);
     ease('meteors', now.meteors * clear);
     ease('aurora', snowy ? now.aurora * clear : 0);
     ease('rainbow', !rim && !dry && !snowy && clear && this.time < this.rainbowUntil && day > 0.01 && day < 0.49 ? 1 : 0);
-    r.sky.haze = Math.max(fog * 0.96, storm * 0.94) * (rim ? 0 : 1);
-    r.sky.hazeColor.setHex(storm > fog ? 0xcfa564 : 0xc4d0d8);
-    r.hazeRange = storm > fog ? 24 : 36;
+    r.sky.haze = Math.max(fog * 0.96, storm * 0.94, ash * 0.55) * (rim ? 0 : 1);
+    const dusty = ash * 0.55 > fog && ash * 0.55 > storm;
+    r.sky.hazeColor.setHex(dusty ? 0x8a6a5c : storm > fog ? 0xcfa564 : 0xc4d0d8);
+    r.hazeRange = dusty ? 70 : storm > fog ? 24 : 36;
     r.sky.clear = Math.max(this.skyNow.meteors, this.skyNow.aurora);
     const wind = windAt(this.meta.seed, this.time, this.dayLengthTicks);
     r.show.update(dt, this.seconds, r.camera.position, this.world, { ...this.skyNow, day, wind });
@@ -1241,7 +1251,7 @@ export class Game {
     const b = this.player.body;
     const open = this.world.getLight(Math.floor(b.x), Math.floor(b.y + 1), Math.floor(b.z)) >> 4 >= 14;
     this.player.wind = storm > 0.2 && open ? [wind[0] * storm, wind[1] * storm] : null;
-    this.windNoise = storm * (cave ? 0.2 : open ? 1 : 0.45);
+    this.windNoise = Math.max(storm * (cave ? 0.2 : open ? 1 : 0.45), this.ambience.roar < 26 ? 0.9 * (1 - this.ambience.roar / 26) : 0);
   }
 
   /** Umriss des anvisierten Blocks (umschliesst alle Quader seiner Form). */
@@ -1293,6 +1303,7 @@ export class Game {
       this.biomeKey = key;
       this.biome = this.generator.sample(Math.floor(b.x), Math.floor(b.z)).biome;
     }
+    this.ambience.update(dt, b.x, b.y + 1.5, b.z, this.world, this.time, this.biome, this.renderer.cave < 0.3);
     const kind = isDry(this.biome) ? 0 : isSnowy(this.biome, cam.position.y) ? 2 : 1;
     r.weather.update(dt, cam.position, this.world, this.weather > 0 && !rim, kind);
     if (this.weather === 2 && dt > 0 && !rim) {

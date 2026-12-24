@@ -2,6 +2,7 @@
  * Item-Registry. IDs 0–255 sind Block-Items (gleiche ID wie der Block),
  * IDs ab 256 sind eigenständige Items (Werkzeuge, Rüstung, Nahrung, Material).
  */
+import { CHARRED_LOG, EMBER_STONE, LEAF_PILE, MAPLE_LOG, MAPLE_PLANKS, MAPLE_SAPLING } from './blocksNacht';
 import { NAMESPACE } from '../constants';
 import {
   ACACIA_LOG,
@@ -66,6 +67,12 @@ const BLOCK_FUEL = new Map<number, number>([
   [NOTE_BLOCK[0], 300],
   [SUN_EYE[0], 300],
   [TRAPDOOR[0], 300],
+  [MAPLE_LOG[0], 300],
+  [MAPLE_PLANKS, 300],
+  [MAPLE_SAPLING, 100],
+  [LEAF_PILE, 60],
+  [CHARRED_LOG, 900],
+  [EMBER_STONE, 2400],
   ...SAPLINGS.map((id) => [id, 100] as [number, number]),
   ...WOOL.map((id) => [id, 100] as [number, number]),
   ...SLABS.slice(0, 5).map((ids) => [ids[0], 150] as [number, number]),
@@ -413,6 +420,10 @@ export const COOKED_FISH = food('fisch_gebraten', 'Gebratener Fisch', 6, 8);
 export const VOGT_HORN = mat('vogthorn', 'Horn des Nachtvogts', { maxStack: 1, horn: true });
 /** Vom Wanderkrämer: Was drin ist, weiss er angeblich selbst nicht. */
 export const SURPRISE_BAG = mat('wundertuete', 'Wundertüte', { maxStack: 16, bag: true });
+/** Aus angezapften Ahornstämmen. */
+export const SYRUP = food('ahornsirup', 'Ahornsirup', 3, 4, { always: true, leftover: BOTTLE }, { maxStack: 16, elixir: { effect: 0, level: 1, ticks: 500 } });
+export const CHESTNUT = food('kastanie', 'Kastanie', 1, 0.2);
+export const ROAST_CHESTNUT = food('kastanie_geroestet', 'Geröstete Kastanie', 4, 5);
 
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [

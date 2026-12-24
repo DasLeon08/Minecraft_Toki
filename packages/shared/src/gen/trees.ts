@@ -12,9 +12,10 @@ import {
   SPRUCE_LOG,
   SWAMP_LEAVES,
 } from '../registry/blocks';
+import { CHARRED_LOG, MAPLE_LEAVES, MAPLE_LOG } from '../registry/blocksNacht';
 import type { Rng } from '../util/hash';
 
-export type TreeKind = 'oak' | 'birch' | 'spruce' | 'acacia' | 'jungle' | 'swamp' | 'bigoak' | 'bush';
+export type TreeKind = 'oak' | 'birch' | 'spruce' | 'acacia' | 'jungle' | 'swamp' | 'bigoak' | 'bush' | 'maple' | 'charred';
 /** Setzling-Index → Baumart. */
 export const SAPLING_TREES: TreeKind[] = ['oak', 'birch', 'spruce', 'acacia', 'jungle'];
 
@@ -143,6 +144,36 @@ export function buildTree(kind: TreeKind, rng: Rng, put: TreePut): void {
         crown(put, rng, x, h - 3, z, 2, 1.3, JUNGLE_LEAVES);
       }
       trunk(h, JUNGLE_LOG);
+      return;
+    }
+    case 'maple': {
+      const h = 6 + rng.int(0, 3);
+      // Jeder Baum hat seine Farbe, einzelne Äste spielen in eine andere
+      const main = rng.int(0, 2);
+      const leaf = (): number => MAPLE_LEAVES[rng.next() < 0.16 ? rng.int(0, 2) : main];
+      const ball = (cx: number, cy: number, cz: number, rx: number, ry: number): void => crown((x, y, z, _id, log) => put(x, y, z, leaf(), log), rng, cx, cy, cz, rx, ry, 0);
+      ball(0, h, 0, 3, 2.6);
+      const a = rng.next() * Math.PI * 2;
+      for (const k of [0, 1]) {
+        const [x, z] = [Math.round(Math.cos(a + k * 2.4) * 2.2), Math.round(Math.sin(a + k * 2.4) * 2.2)];
+        put(Math.sign(x), h - 3 + k, Math.sign(z), MAPLE_LOG[0], true);
+        put(x, h - 2 + k, z, MAPLE_LOG[0], true);
+        ball(x, h - 1 + k, z, 2.1, 1.5);
+      }
+      put(0, h + 3, 0, leaf(), false);
+      trunk(h + 1, MAPLE_LOG[0]);
+      return;
+    }
+    case 'charred': {
+      // Kahler Stumpf mit ein, zwei gebrochenen Ästen
+      const h = 3 + rng.int(0, 4);
+      trunk(h, CHARRED_LOG);
+      const a = rng.int(0, 3);
+      for (let k = 0; k < (h > 4 ? 2 : 1); k++) {
+        const [dx, dz] = [[1, 0], [0, 1], [-1, 0], [0, -1]][(a + k * 2 + (k ? 1 : 0)) & 3];
+        put(dx, h - 2 - k, dz, CHARRED_LOG, true);
+        if (rng.next() < 0.6) put(dx, h - 1 - k, dz, CHARRED_LOG, true);
+      }
       return;
     }
     case 'bush': {

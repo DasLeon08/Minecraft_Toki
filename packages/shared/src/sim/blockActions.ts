@@ -1,5 +1,5 @@
 /** Was Spieler mit Blöcken tun: abbauen, platzieren, benutzen, Items auf Blöcke anwenden. */
-import { ROPE, STAR_ROCK } from '../registry/blocksNacht';
+import { MAPLE_LOG, ROPE, STAR_ROCK } from '../registry/blocksNacht';
 import { useKitchen } from './cooking';
 import { REACH_CREATIVE, REACH_SURVIVAL, WORLD_HEIGHT } from '../constants';
 import {
@@ -30,7 +30,7 @@ import {
   WATER,
   WATER_LEVEL,
 } from '../registry/blocks';
-import { BOTTLE, COMPOST, FIRE_STEEL, getItem, GLOW_BERRY, LAVA_BUCKET, WATER_BOTTLE, WATER_BUCKET } from '../registry/items';
+import { BOTTLE, SYRUP, COMPOST, FIRE_STEEL, getItem, GLOW_BERRY, LAVA_BUCKET, WATER_BOTTLE, WATER_BUCKET } from '../registry/items';
 import type { ItemStack } from './inventory';
 import { blockDrops, blockXp, breakTicks, canHarvest } from '../registry/mining';
 import { collisionBoxes } from '../world/shapes';
@@ -321,6 +321,14 @@ export class BlockActions {
       return;
     }
     if (held.id === BOTTLE) {
+      if (id === MAPLE_LOG[0]) {
+        this.swapBucket(p, SYRUP);
+        sim.setBlock(x, y, z, MAPLE_LOG[1]);
+        sim.sound('bucket', x + 0.5, y + 0.5, z + 0.5, WATER);
+        sim.goal(p, 'sirup');
+        return;
+      }
+      if (id === MAPLE_LOG[1]) return sim.notice(p, 'Dieser Stamm ist angezapft. Der Saft muss erst nachfliessen.');
       if (!isWater(id)) return;
       this.swapBucket(p, WATER_BOTTLE);
       sim.sound('bucket', x + 0.5, y + 0.5, z + 0.5, WATER);

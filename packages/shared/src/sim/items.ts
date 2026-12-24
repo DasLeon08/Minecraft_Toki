@@ -1,4 +1,5 @@
 /** Herumliegende Items und Erfahrungskugeln. */
+import { MAPLE_LOG } from '../registry/blocksNacht';
 import { ITEM_DESPAWN_TICKS, ItemEntity, type ItemEntitySnapshot } from '../entity/ItemEntity';
 import { isValidItem, LUMIT, maxStack, XP_ORB } from '../registry/items';
 import { isLava, OAK_LOG, BIRCH_LOG, SPRUCE_LOG, ACACIA_LOG, JUNGLE_LOG } from '../registry/blocks';
@@ -13,7 +14,7 @@ export interface SavedItemEntity {
   age: number;
 }
 
-const LOGS = new Set([OAK_LOG, BIRCH_LOG, SPRUCE_LOG, ACACIA_LOG, JUNGLE_LOG]);
+const LOGS = new Set<number>([OAK_LOG, BIRCH_LOG, SPRUCE_LOG, ACACIA_LOG, JUNGLE_LOG, MAPLE_LOG[0]]);
 
 export class ItemManager {
   readonly list = new Map<number, ItemEntity>();

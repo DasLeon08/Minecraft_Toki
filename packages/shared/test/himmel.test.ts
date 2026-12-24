@@ -16,7 +16,7 @@ import { makeWorld } from './helpers';
 const DAY = 24000;
 
 function setup(ground = GRASS, time = DAY + 0.75 * DAY) {
-  const { world, light } = makeWorld(6, (_x, y) => (y < 59 ? STONE : y === 59 ? ground : AIR));
+  const { world, light } = makeWorld(4, (_x, y) => (y < 59 ? STONE : y === 59 ? ground : AIR));
   const s = new Sim({ world, light, time, dayLengthTicks: DAY, seed: 7 });
   s.mobs.spawning = false;
   const p = s.addPlayer(1, 'survival');

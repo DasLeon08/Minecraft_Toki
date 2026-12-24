@@ -3,14 +3,15 @@
  * identisch auf dem Server. Hier liegen Spieler, Tick-Reihenfolge und Blockänderungen;
  * die einzelnen Bereiche stehen in eigenen Dateien (Fenster, Items, Kreaturen, Flüssigkeiten …).
  */
+import { Biome } from '../gen/biomes';
 import { useHopper } from '../mobs/hopper';
 import { Codex } from './codex';
 import { CaveZone } from '../gen/caves';
 import { TICKS_PER_SECOND, WORLD_HEIGHT } from '../constants';
 import type { ItemEntity, ItemEntitySnapshot } from '../entity/ItemEntity';
-import type { Biome } from '../gen/biomes';
+
 import type { WorldGenerator } from '../gen/generator';
-import { ROPE } from '../registry/blocksNacht';
+import { EMBER_STONE, LEAF_PILE, ROPE } from '../registry/blocksNacht';
 import { Caravan } from './caravan';
 import { Raids } from './raids';
 import { Ropes } from './ropes';
@@ -626,6 +627,7 @@ export class Sim {
     if (p.dead) return;
     p.zipped = p.zip ? p.zipped + Math.min(2, dist) : 0;
     if (p.zipped > 40) this.goal(p, 'seilrutsche');
+    if (m.steam) this.goal(p, 'geysir');
     if (p.vehicle) {
       p.drive = Number.isFinite(m.drive) ? Math.max(-1, Math.min(1, m.drive!)) : 0;
       if (m.ride) this.vehicles.steer(p, m.ride);
@@ -637,7 +639,7 @@ export class Sim {
     if (m.landedFrom > safe && !m.inWater) {
       // Heuballen federn den Sturz ab
       const below = this.world.getBlock(Math.floor(p.x), Math.floor(p.y - 0.3), Math.floor(p.z));
-      const soft = defs[below]?.key === 'bc:strohballen' ? 0.2 : defs[below]?.kind === 'bed' ? 0.5 : below === CAVE_MOSS ? 0.4 : defs[below]?.kind === 'zapfen' ? 2 : 1;
+      const soft = defs[below]?.key === 'bc:strohballen' ? 0.2 : defs[below]?.kind === 'bed' ? 0.5 : below === CAVE_MOSS ? 0.4 : this.world.getBlock(Math.floor(p.x), Math.floor(p.y + 0.05), Math.floor(p.z)) === LEAF_PILE ? 0.3 : defs[below]?.kind === 'zapfen' ? 2 : 1;
       if (this.hurtPlayer(p, Math.ceil((m.landedFrom - safe) * soft), 'fall')) this.particles('land', p.x, p.y + 0.05, p.z, 10, below);
     }
     // Schritte sind zu hören, Schleichen nicht; rennen und landen ist lauter
@@ -1448,6 +1450,12 @@ export class Sim {
       }
       if (p.fire > 0 && this.isRainingAt(p.x, p.y + 1.9, p.z)) p.fire = 0;
       if (this.tickCount % 10 === 0 && this.touchesCactus(AABB.fromFeet(p.x, p.y, p.z, 0.3, 1.8))) this.hurtPlayer(p, 1, 'cactus');
+      if (this.tickCount % 10 === 0 && p.onGround && !p.sneaking && this.world.getBlock(Math.floor(p.x), Math.floor(p.y - 0.1), Math.floor(p.z)) === EMBER_STONE) this.hurtPlayer(p, 1, 'fire');
+      // Die warmen Becken im Geysirfeld tun gut
+      if (this.tickCount % 50 === 0 && p.inWater && p.health < 20 && p.y > 62 && this.biomeAt(Math.floor(p.x), Math.floor(p.z)) === Biome.Geyser) {
+        p.heal(1);
+        this.particles('heart', p.x, p.y + 1.9, p.z, 1);
+      }
       if (p.sleeping && this.tickCount % 20 === 0 && this.mobs.find({ x: p.x, y: p.y, z: p.z }, 4, (m) => m.def.hostile)) this.wake(p);
     }
     if (this.tickCount % 40 === 0 && p.inventory.armor.slots[0]?.id === MINER_HELMET && (p.effects.get(Effect.Nachtsicht)?.ticks ?? 0) < 400) p.addEffect(Effect.Nachtsicht, 1, 400);

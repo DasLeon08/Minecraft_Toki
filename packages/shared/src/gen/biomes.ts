@@ -17,6 +17,10 @@ export enum Biome {
   River = 13,
   /** Sternenrand (Version 0.4). */
   Rim = 14,
+  // Ab Generator 6
+  Autumn = 15,
+  Geyser = 16,
+  Ash = 17,
 }
 
 export const BIOME_NAMES: Record<Biome, string> = {
@@ -35,6 +39,9 @@ export const BIOME_NAMES: Record<Biome, string> = {
   [Biome.Jungle]: 'Dschungel',
   [Biome.River]: 'Fluss',
   [Biome.Rim]: 'Sternenrand',
+  [Biome.Autumn]: 'Herbstwald',
+  [Biome.Geyser]: 'Geysirfeld',
+  [Biome.Ash]: 'Aschenland',
 };
 
 /** Farbfaktoren für Gras und Laub je Biom (werden mit der Textur multipliziert). */
@@ -54,6 +61,9 @@ export const BIOME_TINT: Record<Biome, { grass: [number, number, number]; leaves
   [Biome.Jungle]: { grass: [0.64, 0.92, 0.58], leaves: [0.85, 1.08, 0.8] },
   [Biome.River]: { grass: [0.95, 1, 0.9], leaves: [1, 1, 1] },
   [Biome.Rim]: { grass: [0.7, 0.95, 1.3], leaves: [0.9, 1, 1.2] },
+  [Biome.Autumn]: { grass: [1.56, 0.95, 0.52], leaves: [1.25, 0.95, 0.7] },
+  [Biome.Geyser]: { grass: [1.12, 1, 0.8], leaves: [1, 1, 0.9] },
+  [Biome.Ash]: { grass: [1.1, 0.72, 0.6], leaves: [0.9, 0.7, 0.6] },
 };
 /** Ist es hier kalt genug für Schnee statt Regen? In der Höhe fällt überall Schnee. */
 export function isSnowy(biome: Biome, y: number): boolean {
@@ -61,8 +71,11 @@ export function isSnowy(biome: Biome, y: number): boolean {
 }
 /** In der Wüste und Savanne regnet es nicht. */
 export function isDry(biome: Biome): boolean {
-  return biome === Biome.Desert || biome === Biome.Savanna || biome === Biome.Rim;
+  return biome === Biome.Desert || biome === Biome.Savanna || biome === Biome.Rim || biome === Biome.Ash;
 }
 
+/** Hier ziehen Sandstürme durch. */
+export const isSandy = (biome: Biome): boolean => biome === Biome.Desert || biome === Biome.Savanna;
+
 /** Version der Weltgenerierung für neue Welten (wird in den Weltdaten gespeichert). */
-export const GENERATOR_VERSION = 5;
+export const GENERATOR_VERSION = 6;

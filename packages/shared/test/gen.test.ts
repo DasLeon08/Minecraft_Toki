@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Biome } from '../src/gen/biomes';
 import { createGenerator, knownGenerator, TerrainGenerator } from '../src/gen/terrain';
 import { TerrainGeneratorV2 } from '../src/gen/terrainV2';
 import { hashString, mix32, seedFromInput } from '../src/util/hash';
@@ -58,22 +59,30 @@ describe('Weltgenerierung', () => {
     expect([[0, 0], [5, -3], [-12, 40], [100, 100]].map(([cx, cz]) => hashColumn(gen.generateColumn(cx, cz)))).toMatchSnapshot();
   });
 
+  it('Golden Hash (Generator 5 und 6) bleibt stabil', () => {
+    for (const v of [5, 6]) {
+      const gen = new TerrainGenerator(hashString('BENCH'), v);
+      expect([[0, 0], [5, -3], [-12, 40], [100, 100]].map(([cx, cz]) => hashColumn(gen.generateColumn(cx, cz))), `Version ${v}`).toMatchSnapshot();
+    }
+  });
+
   it('alte Welten bekommen den alten Generator, neue den neuen', () => {
     expect(createGenerator(1, 2).version).toBe(2);
     expect(createGenerator(1, 3).version).toBe(3);
     expect(createGenerator(1, 3).landmarks).toBeUndefined();
     expect(createGenerator(1, 4).landmarks!.find('werkstatt', 0, 0)).toBeNull();
-    expect(createGenerator(1).version).toBe(5);
-    expect([undefined, 1, 6, 2.5, '3', 2, 3, 4, 5].map(knownGenerator)).toEqual([false, false, false, false, false, true, true, true, true]);
+    expect(createGenerator(1).version).toBe(6);
+    expect([undefined, 1, 7, 2.5, '3', 2, 3, 4, 5, 6].map(knownGenerator)).toEqual([false, false, false, false, false, true, true, true, true, true]);
   });
 
-  it('hat Urgestein am Boden und kein Wasser über dem Meeresspiegel', () => {
+  it('hat Urgestein am Boden und kein Wasser über dem Meeresspiegel (ausser den Becken im Geysirfeld)', () => {
     const gen = new TerrainGenerator(42);
     for (let cx = -3; cx <= 3; cx++) {
       const col = gen.generateColumn(cx, 2);
       for (let z = 0; z < 16; z++)
         for (let x = 0; x < 16; x++) {
           expect(col[(z << 4) | x]).toBe(BEDROCK);
+          if (gen.sample(cx * 16 + x, 32 + z).biome === Biome.Geyser) continue;
           for (let y = SEA_LEVEL + 1; y < 256; y++) expect(col[(y << 8) | (z << 4) | x]).not.toBe(WATER);
         }
     }

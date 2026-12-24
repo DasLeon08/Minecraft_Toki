@@ -56,13 +56,14 @@ import {
   VILLAGE_STONE,
   WHEAT,
 } from './blocks';
-import { APPLE, BERRIES, BOOK, CARROT, COAL, COPPER_INGOT, GOLD_INGOT, CRYSTAL_SHARD, FLINT, getItem, GLOW_BERRY, LUMIT, PUMPKIN_SEEDS, RUNE_CRYSTAL, SHEARS, STAR_SHARD, STICK, WHEAT_ITEM, WHEAT_SEEDS } from './items';
+import { APPLE, BERRIES, BOOK, CARROT, CHESTNUT, COAL, COPPER_INGOT, GOLD_INGOT, CRYSTAL_SHARD, FLINT, getItem, GLOW_BERRY, LUMIT, PUMPKIN_SEEDS, RUNE_CRYSTAL, SHEARS, STAR_SHARD, STICK, WHEAT_ITEM, WHEAT_SEEDS } from './items';
 import { rollFinds } from './finds';
-import { FIND_SPOT, STAR_ROCK } from './blocksNacht';
+import { CHARRED_LOG, FIND_SPOT, LEAF_PILE, MAPLE_LEAVES, MAPLE_SAPLING, STAR_ROCK } from './blocksNacht';
 import type { ItemStack } from '../sim/inventory';
 
 /** Laubart → Setzling (Index in SAPLINGS). */
 const LEAF_SAPLING = new Map<number, number>([
+  ...MAPLE_LEAVES.map((id): [number, number] => [id, -1]), // −1 = Ahornsetzling
   [OAK_LEAVES, 0],
   [BIRCH_LEAVES, 1],
   [SPRUCE_LEAVES, 2],
@@ -143,7 +144,9 @@ export function blockDrops(blockId: number, toolItem: number | null, rand: () =>
   if (isLeaves(blockId)) {
     if (shears) return one(blockId);
     const out: ItemStack[] = [];
-    if (rand() < 0.05) out.push({ id: SAPLINGS[LEAF_SAPLING.get(blockId)!], count: 1 });
+    const young = LEAF_SAPLING.get(blockId)!;
+    if (rand() < 0.05) out.push({ id: young < 0 ? MAPLE_SAPLING : SAPLINGS[young], count: 1 });
+    if (young < 0 && rand() < 0.04) out.push({ id: CHESTNUT, count: 1 });
     if (blockId === OAK_LEAVES && rand() < 0.05) out.push({ id: APPLE, count: 1 });
     if (rand() < 0.04) out.push({ id: STICK, count: range(1, 2) });
     return out;
@@ -216,6 +219,10 @@ export function blockDrops(blockId: number, toolItem: number | null, rand: () =>
     case LOOT_CHEST:
     case SNOW_LAYER:
       return [];
+    case LEAF_PILE:
+      return shears || toolItem !== null && getItem(toolItem)?.tool?.type === 'schaufel' ? one(LEAF_PILE) : rand() < 0.12 ? one(CHESTNUT) : [];
+    case CHARRED_LOG:
+      return one(COAL, range(1, 2));
     case VILLAGE_STONE[0]:
     case VILLAGE_STONE[1]:
     case GUARD_STONE[0]:

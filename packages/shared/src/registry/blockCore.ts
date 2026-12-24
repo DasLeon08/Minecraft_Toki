@@ -95,7 +95,10 @@ export type BlockKind =
   | 'sternenbrocken'
   | 'fundstelle'
   | 'seil'
-  | 'seilrolle';
+  | 'seilrolle'
+  | 'ahornstamm'
+  | 'aschenblume'
+  | 'geysir';
 
 /** Einfärbung nach Biom: 0 = keine, 1 = Gras, 2 = Laub. */
 export type TintKind = 0 | 1 | 2;

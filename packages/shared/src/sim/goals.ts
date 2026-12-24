@@ -45,6 +45,8 @@ export const GOALS: readonly GoalDef[] = [
   { id: 'fuchs', name: 'Freund auf vier Pfoten', info: 'Zähme einen Moosfuchs mit Waldbeeren.', icon: 'waldbeeren', needs: 'holz', toki: false },
   { id: 'sternenbrocken', name: 'Vom Himmel gefallen', info: 'Baue einen Sternenbrocken ab, solange er noch glüht.', icon: 'sternenbrocken', needs: 'eisen', toki: false },
   { id: 'irrlicht', name: 'Dem Licht nach', info: 'Folge an einem Nebelmorgen einem Irrlicht bis zu seinem Versteck.', icon: 'fundstelle', needs: 'holz', toki: false },
+  { id: 'sirup', name: 'Flüssiges Gold', info: 'Zapfe mit einer Glasflasche einen Ahornstamm an.', icon: 'ahornsirup', needs: 'holz', toki: false },
+  { id: 'geysir', name: 'Im Aufwind', info: 'Lass dich von einem Geysir in die Höhe tragen.', icon: 'geysir', needs: 'holz', toki: false },
   { id: 'kraemer', name: 'Laufkundschaft', info: 'Handle mit dem Wanderkrämer.', icon: 'wundertuete', needs: 'holz', toki: false },
   { id: 'ansturm', name: 'Dorfwache', info: 'Verteidige ein Dorf gegen einen Nachtansturm.', icon: 'vogthorn', needs: 'auftrag', toki: false },
   { id: 'seil', name: 'Der Haken sitzt', info: 'Wirf ein Kletterseil an eine Wand oder Kante.', icon: 'kletterseil', needs: 'eisen', toki: false },

@@ -166,6 +166,11 @@ der Kampf dreht sich um Licht, das die Spieler entzünden und die Motte wieder f
 | Wanderkrämer | Bärtiger Händler im Flickenmantel mit breitem Hut und Rucksack (`sim/caravan.ts`, `mobs/peddler.ts`) |
 | Marktkröte | Riesige Kröte, die den Laden samt gestreifter Markise, Laterne und Glöckchen trägt |
 | Wundertüte | Violettes Säckchen mit Überraschung |
+| Herbstwald | Ahorne in drei Farben, Laubhaufen, angezapfte Stämme (`gen/terrain.ts`, Generator 6) |
+| Geysirfeld | Sinterterrassen mit warmen Becken, Sintertürmen und Geysiren (`physics/geyser.ts`) |
+| Aschenland | Schwarze Ebene mit Glutspalten, verkohlten Stämmen und Vulkankratern voller Lava |
+| Sinter | Kalkablagerung in Weiss, Orange und Türkis |
+| Glutstein, Aschenblume | Heisser Stein mit Glutadern; glimmende Blume, als Gewürz gegen Feuer |
 | Gerichte | Gemüsesuppe, Bauerntopf, Jägertopf, Grillplatte, Fischsuppe, Meeresallerlei, Pilzpfanne, Kornbrei, Süsser Brei, Beerengrütze, Kräutertee, Festmahl, Zweifelhafte Brühe |
 
 Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –

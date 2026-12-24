@@ -117,6 +117,12 @@ export class Particles {
         return this.burst(x, y, z, count, [0xfff0a0, 0xffd050, 0xffffff], { spread: 0.3, speed: 2.4, max: 0.5, gravity: 4, glow: true, collide: false });
       case 'smoke':
         return this.burst(x, y, z, count, [0x4a4a50, 0x6a6a72, 0x8a8a92], { spread: 0.25, speed: 0.35, up: 0.7, gravity: -1.2, size: 0.15, max: 1.1, collide: false });
+      case 'steam':
+        return this.burst(x, y, z, count, [0xffffff, 0xe4f2f6, 0xcfe6ec], { spread: 0.3, speed: 0.5, up: 7.5, gravity: 2.4, drag: 0.4, size: 0.3, max: 1.9, collide: false });
+      case 'leaf':
+        return this.burst(x, y, z, count, [0xf0b83c, 0xe07e2c, 0xc23c2e, 0xd89a28], { spread: 0.4, speed: 0.7, gravity: 0.75, drag: 0.25, size: 0.1, max: 7 });
+      case 'ash':
+        return this.burst(x, y, z, count, [0x7a7678, 0x5a5658, 0x9a9698, 0xff8a3a], { spread: 0.4, speed: 0.4, gravity: 0.5, drag: 0.2, size: 0.055, max: 8 });
       case 'spores':
         return this.burst(x, y, z, count, [0xc05a92, 0xf6b0d4, 0xe080b8], { spread: 1.8, speed: 0.25, gravity: -0.15, size: 0.1, max: 1.8, collide: false, glow: true });
       case 'heart':

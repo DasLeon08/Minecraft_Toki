@@ -33,6 +33,7 @@ import {
   JUNGLE_LEAVES,
   LAVA,
   LAVENDER,
+  LIGHT_CRYSTAL,
   LILY_PAD,
   LUMIT_ORE,
   MOSSY_COBBLE,
@@ -54,6 +55,7 @@ import {
   TALL_GRASS,
   WATER,
 } from '../registry/blocks';
+import { ASH, ASH_BLOOM, BASALT, EMBER_STONE, GEYSER, LEAF_PILE, MAPLE_LEAVES, SINTER } from '../registry/blocksNacht';
 import { hashInts, Rng } from '../util/hash';
 import { Biome, GENERATOR_VERSION } from './biomes';
 import type { ColumnSample, WorldGenerator } from './generator';
@@ -70,8 +72,8 @@ export type { ColumnSample, WorldGenerator } from './generator';
 const idx = (x: number, y: number, z: number): number => (y << 8) | (z << 4) | x;
 
 /** Pflanzen, die von Bäumen und Bauwerken überschrieben werden dürfen. */
-const SOFT = new Set([TALL_GRASS, SUNCUP, EMBER_POPPY, DRY_SHRUB, BERRY_BUSH, FERN, LAVENDER, STAR_FLOWER, DAISY, BROWN_MUSHROOM, SPOT_MUSHROOM, SNOW_LAYER, REED]);
-const LEAVES = new Set([OAK_LEAVES, BIRCH_LEAVES, SPRUCE_LEAVES, SWAMP_LEAVES, ACACIA_LEAVES, JUNGLE_LEAVES]);
+const SOFT = new Set<number>([LEAF_PILE, ASH_BLOOM, TALL_GRASS, SUNCUP, EMBER_POPPY, DRY_SHRUB, BERRY_BUSH, FERN, LAVENDER, STAR_FLOWER, DAISY, BROWN_MUSHROOM, SPOT_MUSHROOM, SNOW_LAYER, REED]);
+const LEAVES = new Set<number>([...MAPLE_LEAVES, OAK_LEAVES, BIRCH_LEAVES, SPRUCE_LEAVES, SWAMP_LEAVES, ACACIA_LEAVES, JUNGLE_LEAVES]);
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -109,12 +111,20 @@ function spline(points: [number, number][], x: number): number {
   return points[points.length - 1][1];
 }
 
+/** Schwellen der vulkanischen Hitze. */
+const HOT = { field: 0.42, ash: 0.62, cone: 0.7, crater: 0.92 };
+const CRATER_FLOOR = 80;
+/** Lavaspiegel im Krater. */
+const CRATER_LAVA = 88;
+
 /** Erweiterte Stichprobe für die Generierung. */
 export interface TerrainSample extends ColumnSample {
   /** 0–1: wie gebirgig (für Überhänge und Fels). */
   mountain: number;
   /** 0–1: Nähe zum Flusslauf. */
   river: number;
+  /** Vulkanische Hitze (ab Generator 6): über 0,42 Geysirfeld, darüber Aschenland, Kegel und Krater. */
+  hot: number;
 }
 
 export class TerrainGenerator implements WorldGenerator {
@@ -133,6 +143,9 @@ export class TerrainGenerator implements WorldGenerator {
   readonly structures: StructurePlanner;
   readonly landmarks?: LandmarkPlanner;
   readonly caves?: CaveLandscapes;
+  /** Vulkanische Gegenden und ihre Becken (ab Version 6). */
+  private readonly fire?: SimplexNoise;
+  private readonly pools?: SimplexNoise;
 
   constructor(
     readonly seed: number,
@@ -154,6 +167,10 @@ export class TerrainGenerator implements WorldGenerator {
     this.structures = new StructurePlanner(this);
     if (version >= 4) this.landmarks = new LandmarkPlanner(this);
     if (version >= 5) this.caves = new CaveLandscapes(seed);
+    if (version >= 6) {
+      this.fire = n(13);
+      this.pools = n(14);
+    }
   }
 
   /** Höhe, Biom und Zusatzwerte an einer Weltposition (rein, ohne Höhlen und Überhänge). */
@@ -183,6 +200,25 @@ export class TerrainGenerator implements WorldGenerator {
     const river = smoothstep(0.027, 0.014, rv) * land;
     if (valley > 0) raw = lerp(raw, Math.min(raw, SEA_LEVEL + 2 + (raw - SEA_LEVEL) * 0.18), valley);
     if (river > 0) raw = lerp(raw, SEA_LEVEL - 4.5 + d * 1.5, river);
+    // Vulkanische Gegend: aussen flache Sinterterrassen, innen Asche, im Kern ein Kegel mit Krater
+    let hot = 0;
+    let steep = mountain;
+    if (this.fire) {
+      hot = this.fire.fbm2(x / 820, z / 820, 3) * 1.32 * smoothstep(-0.02, 0.1, c * 1.6) * (1 - swampness) * (1 - river);
+      const zone = smoothstep(HOT.field - 0.1, HOT.field, hot);
+      if (zone > 0) {
+        steep *= 1 - zone;
+        const ashy = smoothstep(HOT.ash - 0.03, HOT.ash + 0.03, hot);
+        let flat = 71 + d * lerp(9, 6, ashy) + ashy * 2;
+        // Stufen: im Geysirfeld drei Blöcke hoch, in der Asche zwei
+        const tread = ashy > 0.5 ? 2 : 3;
+        flat = Math.floor(flat / tread) * tread + 0.5;
+        const cone = smoothstep(HOT.cone, HOT.crater, hot);
+        flat += Math.pow(cone, 1.35) * 44;
+        flat = lerp(flat, CRATER_FLOOR, smoothstep(HOT.crater, HOT.crater + 0.05, hot));
+        raw = lerp(raw, flat, zone);
+      }
+    }
     const height = Math.max(4, Math.min(WORLD_HEIGHT - 24, Math.floor(raw)));
 
     let biome: Biome;
@@ -190,16 +226,18 @@ export class TerrainGenerator implements WorldGenerator {
     else if (swampness > 0.5 && height >= SEA_LEVEL - 3) biome = Biome.Swamp;
     else if (height < SEA_LEVEL - 1) biome = Biome.Ocean;
     else if (height <= SEA_LEVEL + 2 && c * 1.6 < -0.1) biome = Biome.Beach;
+    else if (hot > HOT.field) biome = hot > HOT.ash ? Biome.Ash : Biome.Geyser;
     else if (height > 102 || (mountain > 0.75 && height > 94)) biome = Biome.Mountains;
     else if (t > 0.2) biome = h < -0.06 ? Biome.Desert : h < 0.16 ? Biome.Savanna : Biome.Jungle;
     else if (t < -0.36) biome = Biome.Snowfields;
     else if (t < -0.15 && h > -0.2) biome = Biome.Taiga;
     else {
       const v = this.variety.fbm2(x / 600, z / 600, 2);
-      if (h > 0.04) biome = v > 0.24 ? Biome.BirchGrove : Biome.Forest;
+      if (this.fire && h > -0.02 && v < -0.12) biome = Biome.Autumn;
+      else if (h > 0.04) biome = v > 0.24 ? Biome.BirchGrove : Biome.Forest;
       else biome = v > 0.18 ? Biome.Meadow : Biome.Plains;
     }
-    return { height, biome, continentalness: c, mountain, river };
+    return { height, biome, continentalness: c, mountain: steep, river, hot };
   }
 
   /** Bereiche, in denen Höhlen bis an die Oberfläche reichen dürfen (dort stehen keine Bäume). */
@@ -238,6 +276,8 @@ export class TerrainGenerator implements WorldGenerator {
           if (out[i] === AIR) out[i] = WATER;
         }
 
+    if (this.fire) this.decorateHot(out, cx, cz, heights, biomes);
+
     // 5) Unterirdische Bauwerke, 6) Pflanzen, 7) Bäume, 8) Dörfer
     const put = this.writer(out, cx, cz);
     this.structures.applyUnderground(put, cx, cz);
@@ -247,6 +287,106 @@ export class TerrainGenerator implements WorldGenerator {
     this.landmarks?.apply(put);
     this.caves?.prune(out);
     return out;
+  }
+
+  /** Becken im Geysirfeld: je höher, desto näher an der Mitte. */
+  private pool(x: number, z: number): number {
+    return this.pools!.noise2(x / 15, z / 15) + this.pools!.noise2(x / 5.5 + 70, z / 5.5) * 0.16;
+  }
+
+  /** Abstand zur nächsten Glutspalte im Aschenland (klein = mittendrin). */
+  private crack(x: number, z: number): number {
+    return Math.abs(this.pools!.noise2(x / 38 + 300, z / 38 - 120) + this.pools!.noise2(x / 11 - 40, z / 11 + 40) * 0.1);
+  }
+
+  /** Warme Becken und Geysire im Geysirfeld, Glutspalten und Lavasee im Aschenland. */
+  private decorateHot(out: Uint16Array, cx: number, cz: number, heights: Int16Array, biomes: Uint8Array): void {
+    if (!biomes.some((b) => b === Biome.Geyser || b === Biome.Ash)) return;
+    const [x0, z0] = [cx * 16, cz * 16];
+    // Höhen samt Rand, damit Becken an der Spaltengrenze dicht bleiben
+    const h = new Int16Array(18 * 18);
+    const hotAt = new Float32Array(256);
+    for (let z = -1; z <= 16; z++)
+      for (let x = -1; x <= 16; x++) {
+        const s = this.sample(x0 + x, z0 + z);
+        h[(z + 1) * 18 + x + 1] = s.height;
+        if (x >= 0 && x < 16 && z >= 0 && z < 16) hotAt[(z << 4) | x] = s.hot;
+      }
+    const level = (x: number, z: number): boolean => {
+      const y = h[(z + 1) * 18 + x + 1];
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (h[(z + dz + 1) * 18 + x + dx + 1] !== y) return false;
+      return true;
+    };
+    const set = (x: number, y: number, z: number, id: number): void => {
+      if (x >= 0 && x < 16 && z >= 0 && z < 16) out[idx(x, y, z)] = id;
+    };
+    // Bauwerke räumen den Boden rundherum frei: dort weder Becken noch Spalten
+    const built = (x: number, z: number): boolean => {
+      for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]])
+        if (this.structures.blocksTrees(x0 + x + dx, z0 + z + dz) || this.landmarks?.blocksTrees(x0 + x + dx, z0 + z + dz)) return true;
+      return false;
+    };
+    const wet = new Uint8Array(256);
+    for (let z = 0; z < 16; z++)
+      for (let x = 0; x < 16; x++) {
+        const i2 = (z << 4) | x;
+        const y = heights[i2];
+        if (out[idx(x, y, z)] === AIR || y !== h[(z + 1) * 18 + x + 1]) continue;
+        if (biomes[i2] === Biome.Geyser) {
+          const p = this.pool(x0 + x, z0 + z);
+          if (p < 0.12 || out[idx(x, y, z)] === GRASS) continue;
+          // Abstand zum Aschenland, sonst läuft ein Becken in eine Glutspalte
+          if (p > 0.36 && hotAt[i2] < HOT.ash - 0.012 && level(x, z) && !built(x, z)) {
+            wet[i2] = 1;
+            for (let k = 0; k < 2; k++) out[idx(x, y - k, z)] = WATER;
+            out[idx(x, y - 2, z)] = SINTER[p > 0.5 ? 2 : 1];
+            out[idx(x, y - 3, z)] = SINTER[0];
+            heights[i2] = y - 2;
+          } else out[idx(x, y, z)] = SINTER[p > 0.24 ? 1 : p > 0.18 ? 2 : 0];
+        } else if (biomes[i2] === Biome.Ash) {
+          const heat = hotAt[i2];
+          if (heat > HOT.crater) {
+            // Kratersee
+            for (let k = y + 1; k <= CRATER_LAVA; k++) if (out[idx(x, k, z)] === AIR) out[idx(x, k, z)] = LAVA;
+            continue;
+          }
+          if (heat > HOT.cone) continue;
+          const c = this.crack(x0 + x, z0 + z);
+          if (c < 0.05 && heat > HOT.ash + 0.012 && level(x, z) && !built(x, z)) {
+            out[idx(x, y, z)] = out[idx(x, y - 1, z)] = AIR;
+            out[idx(x, y - 2, z)] = LAVA;
+            out[idx(x, y - 3, z)] = EMBER_STONE;
+            heights[i2] = y - 2;
+          } else if (c < 0.1 && (hashInts(this.seed, x0 + x, z0 + z, 902) & 3) !== 0) out[idx(x, y, z)] = c < 0.075 ? EMBER_STONE : BASALT;
+        }
+      }
+    // Geysire auf ebenem Sinter, manchmal mit einem Sinterturm daneben
+    const rng = new Rng(hashInts(this.seed, cx, cz, 901));
+    for (let a = 0; a < 5; a++) {
+      const [x, z] = [rng.int(2, 13), rng.int(2, 13)];
+      const tower = rng.next();
+      const turn = rng.int(0, 3);
+      const y = heights[(z << 4) | x];
+      if (biomes[(z << 4) | x] !== Biome.Geyser || wet[(z << 4) | x] || !level(x, z) || y !== h[(z + 1) * 18 + x + 1] || !SINTER.includes(out[idx(x, y, z)])) continue;
+      if (this.structures.blocksTrees(x0 + x, z0 + z) || this.landmarks?.blocksTrees(x0 + x, z0 + z)) continue;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (!wet[((z + dz) << 4) | (x + dx)]) set(x + dx, y, z + dz, SINTER[dx && dz ? 1 : 2]);
+      out[idx(x, y, z)] = GEYSER;
+      if (tower < 0.6) {
+        const [tx, tz] = [x + [5, 0, -5, 0][turn], z + [0, 5, 0, -5][turn]];
+        if (tx < 2 || tx > 13 || tz < 2 || tz > 13) break;
+        const base = heights[(tz << 4) | tx];
+        const top = y + 8 + rng.int(0, 4);
+        for (let k = Math.min(base, y) - 1; k <= top; k++) {
+          // Unten breit, oben ein Hut, dazwischen ein voller Kern
+          const r = k > top - 3 || k < y + 3 ? 1.9 : 1.5;
+          for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (Math.hypot(dx, dz) <= r) set(tx + dx, k, tz + dz, SINTER[k % 4 === 0 ? 1 : k === top ? 2 : 0]);
+        }
+        set(tx, top + 1, tz, LIGHT_CRYSTAL);
+        set(tx, top, tz, RUNE_ORE);
+        set(tx, top - 1, tz, rng.next() < 0.3 ? LUMIT_ORE : RUNE_ORE);
+      }
+      break;
+    }
   }
 
   /** Schreibt Weltkoordinaten, sofern sie in dieser Spalte liegen. */
@@ -319,6 +459,21 @@ export class TerrainGenerator implements WorldGenerator {
       case Biome.Swamp:
         top = underwater ? ((local & 3) === 0 ? CLAY : DIRT) : GRASS;
         break;
+      case Biome.Geyser:
+        // Am Rand noch Wiese, weiter innen nur Sinter
+        top = s.hot < HOT.field + 0.05 + (local & 15) * 0.003 ? GRASS : SINTER[0];
+        filler = SINTER[0];
+        fillerDepth = 3;
+        break;
+      case Biome.Ash: {
+        const cone = smoothstep(HOT.cone, HOT.crater, s.hot);
+        top = cone > 0.35 + (local & 7) * 0.03 ? ((local & 31) < cone * 7 ? EMBER_STONE : BASALT) : ASH;
+        filler = cone > 0.35 ? BASALT : ASH;
+        fillerDepth = 2;
+        deep = BASALT;
+        deepDepth = 7;
+        break;
+      }
       default:
         if (underwater) top = filler = height < SEA_LEVEL - 3 ? GRAVEL : SAND;
         break;
@@ -397,7 +552,7 @@ export class TerrainGenerator implements WorldGenerator {
         const i2 = (z << 4) | x;
         const h = heights[i2];
         const biome = biomes[i2] as Biome;
-        const nearWater = biome === Biome.Ocean || biome === Biome.River || biome === Biome.Beach || biome === Biome.Swamp || h < SEA_LEVEL + 4;
+        const nearWater = biome === Biome.Ocean || biome === Biome.River || biome === Biome.Beach || biome === Biome.Swamp || biome === Biome.Geyser || biome === Biome.Ash || h < SEA_LEVEL + 4;
         const open = !nearWater && this.entrance(x0 + x, z0 + z) > 0.42;
         const spaghettiTop = nearWater ? h - 7 : open ? h : h - 5;
         const cheeseTop = h - 12;
@@ -488,6 +643,10 @@ export class TerrainGenerator implements WorldGenerator {
             continue;
           }
         }
+        if (ground === ASH) {
+          if (biome === Biome.Ash) out[above] = r < 0.012 ? ASH_BLOOM : r > 0.99 ? DRY_SHRUB : AIR;
+          continue;
+        }
         if (ground === SAND) {
           if (biome === Biome.Desert && r < 0.01) out[above] = DRY_SHRUB;
           continue;
@@ -523,6 +682,10 @@ export class TerrainGenerator implements WorldGenerator {
         return r < 0.09 ? TALL_GRASS : r < 0.13 ? LAVENDER : r < 0.145 ? flower : AIR;
       case Biome.Forest:
         return r < 0.08 ? TALL_GRASS : r < 0.13 ? FERN : r < 0.145 ? flower : r > 0.994 ? BERRY_BUSH : r > 0.989 ? BROWN_MUSHROOM : AIR;
+      case Biome.Autumn:
+        return r < 0.06 ? TALL_GRASS : r < 0.09 ? FERN : r < 0.3 ? LEAF_PILE : r > 0.992 ? BERRY_BUSH : r > 0.984 ? BROWN_MUSHROOM : r > 0.98 ? SPOT_MUSHROOM : AIR;
+      case Biome.Geyser:
+        return r < 0.12 ? TALL_GRASS : r < 0.14 ? DAISY : AIR;
       case Biome.Taiga:
         return r < 0.16 ? FERN : r < 0.18 ? TALL_GRASS : r > 0.99 ? BERRY_BUSH : r > 0.982 ? BROWN_MUSHROOM : AIR;
       case Biome.Jungle:
@@ -552,6 +715,12 @@ export class TerrainGenerator implements WorldGenerator {
       switch (s.biome) {
         case Biome.Forest:
           if (roll < 0.62) kind = pick < 0.2 ? 'birch' : pick > 0.9 ? 'bigoak' : 'oak';
+          break;
+        case Biome.Autumn:
+          if (roll < 0.55) kind = pick < 0.86 ? 'maple' : pick < 0.94 ? 'birch' : 'oak';
+          break;
+        case Biome.Ash:
+          if (roll < 0.14 && s.hot < HOT.cone + 0.05 && this.crack(wx, wz) > 0.12) kind = 'charred';
           break;
         case Biome.BirchGrove:
           if (roll < 0.5) kind = pick < 0.92 ? 'birch' : 'oak';
@@ -586,7 +755,7 @@ export class TerrainGenerator implements WorldGenerator {
         default:
           break;
       }
-      if (!kind || s.mountain > 0.35 || (kind !== 'cactus' && this.entrance(wx, wz) > 0.36) || this.structures.blocksTrees(wx, wz) || this.landmarks?.blocksTrees(wx, wz)) continue;
+      if (!kind || s.mountain > 0.35 || (kind !== 'cactus' && s.hot < HOT.field && this.entrance(wx, wz) > 0.36) || this.structures.blocksTrees(wx, wz) || this.landmarks?.blocksTrees(wx, wz)) continue;
       placed.push([wx, wz]);
       const lx = wx - cx * 16;
       const lz = wz - cz * 16;

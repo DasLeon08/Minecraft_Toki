@@ -1,5 +1,7 @@
 /** Verwaltet alle Kreaturen einer Welt: Spawnen, Ticken, Schaden, Zucht, Speichern. */
 import { CaveZone } from '../gen/caves';
+import { geyserAt } from '../physics/geyser';
+import { GEYSER } from '../registry/blocksNacht';
 import { startleListener } from './listener';
 import { FLUID_KIND, GRASS, IRON_BLOCK, IS_OPAQUE, OAK_PLANKS, SNOWY_GRASS } from '../registry/blocks';
 import { Rune, runeLevel } from '../sim/runes';
@@ -42,7 +44,7 @@ const BIOME_WEIGHTS: Partial<Record<number, [MobType, number][]>> = {
   [Biome.Desert]: [[MobType.Sandlaeufer, 60], ...SURFACE_WEIGHTS.map(([t, w]): [MobType, number] => [t, w * 0.5])],
   [Biome.Swamp]: [[MobType.Schlickling, 60], ...SURFACE_WEIGHTS.map(([t, w]): [MobType, number] => [t, w * 0.6])],
 };
-const FOX_BIOMES = new Set<number>([Biome.Forest, Biome.BirchGrove, Biome.Taiga]);
+const FOX_BIOMES = new Set<number>([Biome.Forest, Biome.BirchGrove, Biome.Taiga, Biome.Autumn]);
 const VIEW = 80;
 
 export class MobManager {
@@ -183,6 +185,11 @@ export class MobManager {
     if (m.def.hostile && m.def.brain !== 'motte' && !m.persistent && sim.tickCount % 20 === m.id % 20 && sim.rim.guarded(m.x, m.y, m.z)) {
       sim.particles('rune', m.x, m.y + m.height / 2, m.z, 4);
       this.hurt(m, 4, null);
+    }
+    // Wer auf einem Geysir steht, wenn er ausbricht, fliegt
+    if (m.onGround && !isFlyer(m.def.brain)) {
+      const [gx, gy, gz] = [Math.floor(m.x), Math.floor(m.y - 0.1), Math.floor(m.z)];
+      if (sim.world.getBlock(gx, gy, gz) === GEYSER && geyserAt(gx, gy, gz, sim.time).phase === 'ausbruch') m.vy = 0.95;
     }
     // Kaktus sticht
     if (sim.tickCount % 10 === m.id % 10 && sim.touchesCactus(m.box())) this.hurt(m, 1, null);

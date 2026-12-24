@@ -56,6 +56,9 @@ import {
   KITCHEN,
   PULLEY,
   ROPE,
+  ASH,
+  MAPLE_LOG,
+  MAPLE_PLANKS,
   LADDER,
   LANTERN,
   LAVENDER,
@@ -144,6 +147,8 @@ import {
   COAL,
   COMPASS,
   COMPOST,
+  CHESTNUT,
+  ROAST_CHESTNUT,
   COOKED_FISH,
   COOKED_GOLDBARSCH,
   FISH_ITEMS,
@@ -213,8 +218,8 @@ export interface ShapelessRecipe {
 
 export type Recipe = ShapedRecipe | ShapelessRecipe;
 
-const PLANKS = [OAK_PLANKS, BIRCH_PLANKS, SPRUCE_PLANKS, ACACIA_PLANKS, JUNGLE_PLANKS, SILVER_PLANKS];
-const LOGS = [OAK_LOG, BIRCH_LOG, SPRUCE_LOG, ACACIA_LOG, JUNGLE_LOG];
+const PLANKS = [MAPLE_PLANKS, OAK_PLANKS, BIRCH_PLANKS, SPRUCE_PLANKS, ACACIA_PLANKS, JUNGLE_PLANKS, SILVER_PLANKS];
+const LOGS = [MAPLE_LOG[0], OAK_LOG, BIRCH_LOG, SPRUCE_LOG, ACACIA_LOG, JUNGLE_LOG];
 /** Bruchstein-artige Steine für Werkzeuge und Schmelze. */
 const STONES = [COBBLESTONE, DEEPSTONE];
 
@@ -235,6 +240,7 @@ shapeless([OAK_LOG], OAK_PLANKS, 4);
 shapeless([BIRCH_LOG], BIRCH_PLANKS, 4);
 shapeless([SPRUCE_LOG], SPRUCE_PLANKS, 4);
 shapeless([ACACIA_LOG], ACACIA_PLANKS, 4);
+shapeless([MAPLE_LOG[0]], MAPLE_PLANKS, 4);
 shapeless([JUNGLE_LOG], JUNGLE_PLANKS, 4);
 shaped(['#', '#'], { '#': PLANKS }, STICK, 4);
 shaped(['##', '##'], { '#': PLANKS }, CRAFTING_TABLE);
@@ -409,6 +415,7 @@ shaped([' gl', 'kgk', 'ppp'], { g: GOLD_INGOT, l: LUMIT, k: COPPER_INGOT, p: POL
 // Version 0.7
 shaped(['G', 'C', 'G'], { G: GLASS, C: COPPER_INGOT }, SPYGLASS);
 shaped(['C C', 'CCC', 'SHS'], { C: COPPER_INGOT, S: STONES, H: LOGS }, KITCHEN[0]);
+shapeless([ASH, ASH, MOSS_CLUMP], COMPOST, 3);
 shaped([' t ', 'tIt', ' t '], { t: THREAD, I: IRON_INGOT }, ROPE[0], 12);
 shaped([' I ', 'IHI', ' P '], { I: IRON_INGOT, H: LOGS, P: PLANKS }, PULLEY[0], 2);
 shaped(['LLL', 'FIF'], { L: LEATHER, F: THREAD, I: IRON_INGOT }, SADDLE);
@@ -490,6 +497,7 @@ const SMELTING = new Map<number, ItemStack>([
   [RAW_WOLLBOCK, { id: COOKED_WOLLBOCK, count: 1 }],
   [RAW_SILBERLING, { id: COOKED_SILBERLING, count: 1 }],
   [RAW_GOLDBARSCH, { id: COOKED_GOLDBARSCH, count: 1 }],
+  [CHESTNUT, { id: ROAST_CHESTNUT, count: 1 }],
   ...Object.values(FISH_ITEMS).map((id): [number, ItemStack] => [id, { id: COOKED_FISH, count: 1 }]),
   [SAND, { id: GLASS, count: 1 }],
   [COBBLESTONE, { id: STONE, count: 1 }],

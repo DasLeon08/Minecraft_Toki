@@ -87,6 +87,8 @@ export type ClientMessage =
       sneaking?: boolean;
       inLava?: boolean;
       onLadder?: boolean;
+      /** Wird gerade von einem Geysir getragen. */
+      steam?: boolean;
       /** Fährt gerade an einer Seilrutsche. */
       zip?: boolean;
       /** Lage des selbst gesteuerten Kahns: x, y, z, Drehung. */
@@ -159,7 +161,7 @@ export type SoundName =
   | 'horn'
   | 'chime';
 
-export type ParticleKind = 'break' | 'hit' | 'crit' | 'smoke' | 'spores' | 'heart' | 'splash' | 'flame' | 'crumble' | 'rune' | 'land' | 'growth' | 'explosion' | 'note';
+export type ParticleKind = 'break' | 'hit' | 'crit' | 'smoke' | 'spores' | 'heart' | 'splash' | 'flame' | 'crumble' | 'rune' | 'land' | 'growth' | 'explosion' | 'note' | 'steam' | 'leaf' | 'ash';
 
 export type WeatherKind = 0 | 1 | 2;
 

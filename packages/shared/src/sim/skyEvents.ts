@@ -2,12 +2,12 @@
  * Himmelsereignisse: Sternschnuppennacht, Nebelmorgen und Sandsturm.
  * Der Fahrplan folgt allein aus Seed und Uhrzeit. So sehen alle Spieler dasselbe, und es gibt nichts zu speichern.
  */
-import { Biome, isDry, isSnowy } from '../gen/biomes';
+import { Biome, isDry, isSandy, isSnowy } from '../gen/biomes';
 import { inRim } from '../gen/rim';
 import { MobType } from '../mobs/registry';
 import type { Mob } from '../mobs/Mob';
 import { AIR, CLAY, defs, DIRT, GRASS, GRAVEL, SAND, SNOWY_GRASS, STONE, Shape } from '../registry/blocks';
-import { FIND_SPOT, STAR_ROCK } from '../registry/blocksNacht';
+import { ASH, BASALT, FIND_SPOT, SINTER, STAR_ROCK } from '../registry/blocksNacht';
 import { isLeaves } from '../registry/mining';
 import { hashInts } from '../util/hash';
 import type { PlayerState } from './PlayerState';
@@ -53,7 +53,7 @@ export const FALL_TICKS = 50;
 /** So lange steht nach dem Regen ein Regenbogen am Himmel (Ticks). */
 export const RAINBOW_TICKS = 1200;
 
-const GROUND = new Set<number>([GRASS, SNOWY_GRASS, DIRT, SAND, GRAVEL, STONE, CLAY]);
+const GROUND = new Set<number>([GRASS, SNOWY_GRASS, DIRT, SAND, GRAVEL, STONE, CLAY, ASH, BASALT, SINTER[0]]);
 /** Gewachsenes: darf im Krater verschwinden, Gebautes nicht. */
 const wild = (id: number): boolean => id === AIR || GROUND.has(id) || isLeaves(id) || (defs[id].shape === Shape.Cross && defs[id].kind !== 'crop' && defs[id].kind !== 'sapling');
 
@@ -109,10 +109,11 @@ export class SkyEvents {
       if (p.dead || inRim(p.x) || !this.outdoors(p)) continue;
       const biome = sim.biomeAt(Math.floor(p.x), Math.floor(p.z));
       const dry = biome !== null && isDry(biome);
+      const sandy = biome !== null && isSandy(biome);
       const snowy = biome !== null && isSnowy(biome, p.y);
       if (starts('meteors')) sim.notice(p, 'Heute Nacht fallen Sterne vom Himmel. Achte auf die Einschläge!');
       if (starts('fog')) sim.notice(p, 'Dichter Nebel liegt über dem Land. Irgendwo flackert ein Licht …');
-      if (starts('storm') && dry) sim.notice(p, 'Ein Sandsturm zieht auf. Er deckt zu und legt frei.');
+      if (starts('storm') && sandy) sim.notice(p, 'Ein Sandsturm zieht auf. Er deckt zu und legt frei.');
       const see = (id: string, ok: boolean): void => {
         if (ok) sim.codex.find(p, `h:${id}`);
       };
@@ -121,7 +122,7 @@ export class SkyEvents {
       see('gewitter', sim.weather === 2 && !dry);
       see('regenbogen', this.rainbow && !dry && !snowy);
       see('nebel', fog > 0.6);
-      see('sandsturm', storm > 0.6 && dry);
+      see('sandsturm', storm > 0.6 && sandy);
       see('sternschnuppen', meteors > 0.6);
       see('polarlicht', aurora > 0.6 && snowy && sim.weather === 0);
       see('vollmond', sim.isNight() && sim.weather === 0 && Math.floor(sim.time / sim.dayLengthTicks) % 8 === 0);

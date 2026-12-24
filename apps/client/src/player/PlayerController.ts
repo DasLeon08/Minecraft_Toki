@@ -48,6 +48,7 @@ import {
   onward,
   ropeEnd,
   type Point,
+  geyserLift,
 } from '@blockcraft/shared';
 import type { Input } from '../input/Input';
 import type { MobRenderer } from '../render/MobRenderer';
@@ -74,6 +75,8 @@ export interface EntityTarget {
 function hitOf(t: RayHit): PlaceHit {
   return { x: t.x, y: t.y, z: t.z, nx: t.nx, ny: t.ny, nz: t.nz, hx: t.hx, hy: t.hy, hz: t.hz };
 }
+
+const STEAM_GLIDE = 240;
 
 export class PlayerController {
   readonly body = new PlayerBody();
@@ -161,6 +164,10 @@ export class PlayerController {
   }
 
   /** Ein Simulationstick (50 ms). Gibt den Zustand für die Simulation zurück. */
+  /** Uhrzeit der Welt (Geysire folgen ihr). */
+  time: () => number = () => 0;
+  /** Ticks, die man nach einem Geysir noch schwebt (endet bei der Landung). */
+  steam = 0;
   /** Wind des Sandsturms (Stärke 0–1 je Achse), null = windstill. */
   wind: readonly [number, number] | null = null;
 
@@ -183,7 +190,7 @@ export class PlayerController {
       speed: slow,
       haste: this.effect(Effect.Eile),
       leap: this.effect(Effect.Sprung),
-      glide: this.effect(Effect.Federleicht) > 0 && !inp.isDown('sneak'),
+      glide: (this.effect(Effect.Federleicht) > 0 || this.steam > 0) && !inp.isDown('sneak'),
       gravity: inRim(this.body.x) ? RIM_GRAVITY : 1,
     };
     if (this.autoJump && !move.jump && this.stepAhead(move)) move.jump = true;
@@ -210,6 +217,14 @@ export class PlayerController {
         const k = (this.body.onGround ? 0.021 : 0.0045) * (move.sneak ? 0.4 : 1);
         this.body.vx += this.wind[0] * k;
         this.body.vz += this.wind[1] * k;
+      }
+      // Dampfsäule eines Geysirs: trägt nach oben, danach schwebt man noch etwas
+      if (this.steam > 0) this.steam = this.body.onGround || this.body.inWater ? 0 : this.steam - 1;
+      const lift = this.body.flying ? 0 : geyserLift(this.world, this.body.x, this.body.y, this.body.z, this.time());
+      if (lift && !move.sneak) {
+        this.body.vy = Math.min(lift, this.body.vy + 0.17);
+        this.body.fallDistance = 0;
+        this.steam = STEAM_GLIDE;
       }
       this.lastEvents = this.body.tick(this.world, move);
       const dy = this.body.y - this.body.prevY;
@@ -238,6 +253,7 @@ export class PlayerController {
       sneaking: b.sneaking,
       inLava: b.inLava,
       onLadder: b.onLadder,
+      steam: this.steam > STEAM_GLIDE - 10 || undefined,
     });
   }
 

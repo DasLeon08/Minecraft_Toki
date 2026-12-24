@@ -5,7 +5,6 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 
 ## Ideenliste (nach Nutzen sortiert)
 
-10. **Generator 6** – Geysirfeld, Aschenland, Herbstwald (nur neue Welten)
 11. **Unterwasserwelt** – Riffe, Perlmuscheln, versunkene Halle, Tauchausrüstung (nur neue Welten)
 12. **Zweiter Endgegner** im Aschenland (nur neue Welten)
 13. **Ausstellen** – Rahmen, Rüstungsständer, Vitrine
@@ -67,6 +66,14 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
    ohne Münzen und zahlt gut für Festmahl und seltene Fische. Stammkunden bekommen mehr Auswahl und Rabatt.
    *Testen:* am zweiten Morgen jeder neuen Welt kommt er sicher. Eine *Wundertüte* kaufen und öffnen.
 
+10. **Drei neue Landschaften** (nur in neuen Welten, alte bleiben gleich) – *Herbstwald:* bunte Ahorne, fallende
+    Blätter, Laubhaufen federn Stürze ab, mit einer Glasflasche zapft man Sirup. *Geysirfeld:* weisse Terrassen, bunte
+    Becken, in denen kleine Wunden heilen, und Geysire. Wer beim Ausbruch daraufsteht, fliegt 15 Blöcke hoch und
+    schwebt zurück. Auf den Sintertürmen liegen Runenerz und Leuchtkristall. *Aschenland:* Glutspalten, Glutstein, der
+    die Füsse verbrennt (schleichen hilft), Ascheregen und selten ein Vulkan mit Lavasee.
+    *Testen:* neue Welt mit dem Seed «Tal» im Kreativmodus: Geysir bei −171/140, Herbstwald bei −88/−184, Aschenland bei
+    −232/−8. Einen Geysir mit der Steinspitzhacke ausgraben und als Aufzug ins Haus setzen.
+
 ## Fragen an Leon
 
 Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
@@ -85,3 +92,6 @@ Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
 
 - Der Zeit-Test «Spalte generieren unter 40 ms» liegt auf dieser Maschine heute genau an der Grenze (40,05 ms). Die
   Live-Version misst dasselbe, die neuen Funktionen bremsen also nicht. Am Test habe ich nichts geändert.
+- Eine Textur aus Feature 6 (die Fundstelle im Sand) war fast ganz schwarz. Behoben, und ein Test prüft jetzt alle Bilder.
+- Seit einem Neustart der Testmaschine war ihr Software-Grafiktreiber ein anderer. Damit liefen die Browser-Tests mit 1–2
+  Bildern pro Sekunde, auch mit dem alten Stand. Mit dem normalen Treiber ist alles wie vorher. Das Spiel betrifft es nicht.
