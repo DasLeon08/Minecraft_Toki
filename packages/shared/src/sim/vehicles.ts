@@ -5,6 +5,7 @@ import type { Mob } from '../mobs/Mob';
 import { AABB } from '../physics/aabb';
 import { BOAT_HALF_WIDTH, BOAT_HEIGHT, BoatBody, boatSeat } from '../physics/boat';
 import { CartBody } from '../physics/cart';
+import { HOPPER_SEAT } from '../physics/hopper';
 import { collides } from '../physics/move';
 import { isRail } from '../world/rails';
 import type { PlaceHit } from './placement';
@@ -16,6 +17,7 @@ const SEATS = 2;
 const RIDE_GOAL = 60;
 
 export const isCart = (m: Mob): boolean => m.def.type === MobType.Lore;
+export const isHopper = (m: Mob): boolean => m.def.type === MobType.Huepfer;
 
 export class Vehicles {
   /** Fahrverhalten leerer Kähne. */
@@ -89,9 +91,10 @@ export class Vehicles {
     const { sim } = this;
     if (p.vehicle || p.sleeping || p.dead) return;
     const cart = isCart(m);
-    const seat = [...Array(cart ? 1 : SEATS).keys()].find((s) => !m.riders[s]);
+    const hopper = isHopper(m);
+    const seat = [...Array(cart || hopper ? 1 : SEATS).keys()].find((s) => !m.riders[s]);
     if (seat === undefined) {
-      sim.notice(p, cart ? 'Die Lore ist besetzt.' : 'Der Kahn ist voll.');
+      sim.notice(p, cart ? 'Die Lore ist besetzt.' : hopper ? 'Hier sitzt schon jemand.' : 'Der Kahn ist voll.');
       return;
     }
     m.riders[seat] = p.id;
@@ -101,13 +104,20 @@ export class Vehicles {
     p.dirty = true;
     this.bodies.delete(m.id);
     this.sit(p, m);
-    sim.emit({ t: 'ride', mob: m.id, seat, x: m.x, y: m.y, z: m.z, yaw: m.yaw, cart }, p.id);
-    if (!cart) sim.goal(p, 'kahn');
+    sim.emit({ t: 'ride', mob: m.id, seat, x: m.x, y: m.y, z: m.z, yaw: m.yaw, cart, hopper }, p.id);
+    if (hopper) {
+      m.path = null;
+      sim.goal(p, 'huepfer');
+    } else if (!cart) sim.goal(p, 'kahn');
   }
 
   private sit(p: PlayerState, m: Mob): void {
     if (isCart(m)) {
       [p.x, p.y, p.z] = [m.x, m.y + 0.12, m.z];
+      return;
+    }
+    if (isHopper(m)) {
+      [p.x, p.y, p.z] = [m.x, m.y + HOPPER_SEAT, m.z];
       return;
     }
     const s = boatSeat(m.x, m.y, m.z, m.yaw, p.seat, m.riders.filter(Boolean).length > 1);
@@ -123,6 +133,8 @@ export class Vehicles {
     p.dirty = true;
     if (m) {
       m.riders[p.seat] = 0;
+      m.vx = m.vy = m.vz = m.fallDistance = 0;
+      if (isHopper(m)) m.home = [m.x, m.y, m.z];
       let spot: [number, number, number] | null = null;
       // Seitlich zuerst; aus der Lore geht es neben das Gleis
       for (let i = 0; i < 8 && !spot; i++) {
@@ -151,6 +163,25 @@ export class Vehicles {
     const [x, y, z, yaw] = pose as number[];
     if (Math.hypot(x - p.x, y - p.y, z - p.z) > 2) return;
     [m.x, m.y, m.z, m.yaw] = [x, y, z, yaw];
+  }
+
+  /** Gerittenes Tier: Die Lage kommt von der reitenden Person. Gibt false zurück, wenn niemand (mehr) darauf sitzt. */
+  ridden(m: Mob): boolean {
+    const p = this.sim.players.get(m.riders[0]);
+    if (!p || p.vehicle !== m.id) {
+      m.riders[0] = 0;
+      return false;
+    }
+    if (p.dead || Math.hypot(p.x - m.x, p.y - m.y, p.z - m.z) > 8) {
+      this.dismount(p);
+      return false;
+    }
+    m.fallDistance = 0;
+    const w = this.sim.world;
+    const at = FLUID_KIND[w.getBlock(Math.floor(m.x), Math.floor(m.y + 0.4), Math.floor(m.z))];
+    m.inWater = at === 1;
+    m.inLava = at === 2;
+    return true;
   }
 
   /** Alle Personen steigen aus (Kahn zerbricht oder verschwindet). */

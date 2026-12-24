@@ -4,8 +4,11 @@
 
 - [x] Handy: Gesten (tippen, halten, ziehen, zwei Finger), Steuerknüppel, Inventar, Hotbar und Kreaturen mit echten Berührungen, hoch (Pixel 7) und quer (iPhone SE)
 - [x] Naturkundebuch: Hinsehen, Fernglas, Wände, Belohnungen nur einmal, Speichern, ältere Welten zählen nur, was es dort gibt
+- [x] Steppenhüpfer: Flucht, Anlocken, Vertrauen, Sattel, Reiten, Riesensatz über vier Blöcke, Schwimmen, Tod, Nachwuchs, Speichern
 
 ## Manuell
+
+- [ ] Steppenhüpfer: Macht das Reiten Spass, oder ist es zu schnell?
 
 - [ ] Handy: Fühlt sich das Umschauen richtig an? (Empfindlichkeit in den Einstellungen)
 - [ ] Handy: Bildrate auf einem echten Gerät, Sichtweite 5

@@ -9,6 +9,7 @@ import { MobType } from './registry';
 import type { Mob } from './Mob';
 import { thinkMoth, thinkPale } from './air';
 import { thinkFox } from './fox';
+import { thinkHopper } from './hopper';
 import { isSwimmer, thinkWater } from './water';
 
 /** Freie Sichtlinie (nur undurchsichtige Blöcke stören). */
@@ -490,6 +491,7 @@ export function think(sim: Sim, m: Mob): void {
   else if (m.def.brain === 'fahlfalter') thinkPale(sim, m);
   else if (m.def.brain === 'motte') sim.rim.thinkMoth(m);
   else if (m.def.brain === 'begleiter') thinkFox(sim, m);
+  else if (m.def.brain === 'huepfer') thinkHopper(sim, m);
   else if (m.def.brain === 'tier') thinkAnimal(sim, m);
   else if (m.def.brain === 'siedler') thinkSettler(sim, m);
   else if (m.def.brain === 'lauscher') thinkListener(sim, m);

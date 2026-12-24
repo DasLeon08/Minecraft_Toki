@@ -149,6 +149,8 @@ der Kampf dreht sich um Licht, das die Spieler entzünden und die Motte wieder f
 |---|---|
 | Naturkundebuch | vier Kapitel, eigene Texte (`sim/codexEntries.ts`), Bilder aus den eigenen Figuren gezeichnet |
 | Fernglas | kupfernes Auszugsrohr mit zwei Linsen |
+| `huepfer` / Steppenhüpfer | riesige Springmaus mit Quastenschwanz; springt statt zu laufen, lädt Riesensätze auf |
+| Sattel | Ledersattel mit türkiser Decke und Steigbügeln |
 
 Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –
 keine Gegenstücke, die nur umbenannt sind.

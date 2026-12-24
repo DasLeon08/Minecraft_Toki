@@ -10,8 +10,9 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 
 **Neu in 0.7**
 - *Handy und Tablet*: Spielen mit den Fingern, hoch und quer. Tippen benutzt, setzt oder schlägt zu, halten baut ab, dazu Steuerknüppel, Springen und Schleichen
-- *Naturkundebuch* (N): 96 Einträge über Kreaturen, Pflanzen, Gestein und Orte. Ansehen genügt; Belohnungen für jedes Drittel eines Kapitels
+- *Naturkundebuch* (N): rund 100 Einträge über Kreaturen, Pflanzen, Gestein und Orte. Ansehen genügt; Belohnungen für jedes Drittel eines Kapitels
 - *Fernglas*: holt Entferntes heran (Kupfer und Glas)
+- *Steppenhüpfer*: scheues Reittier der Savanne. Anschleichen, mit Weizen zähmen, satteln; Springen halten lädt einen Riesensatz auf
 
 **Neu in 0.6.1: Bewegungen**
 - Schlagen, Abbauen, Essen, Bogenspannen, Laufen, Schleichen, Treffer und Umfallen neu animiert, für Hand, Figuren und Kreaturen

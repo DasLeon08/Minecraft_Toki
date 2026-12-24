@@ -65,3 +65,5 @@ export * from './textures/paint';
 export * from './textures/mobPaint';
 export * from './sim/codex';
 export * from './sim/codexEntries';
+export * from './physics/hopper';
+export * from './mobs/hopper';

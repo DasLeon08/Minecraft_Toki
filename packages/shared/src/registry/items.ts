@@ -362,6 +362,7 @@ export const LISTENER_FUR = mat('lauscherfell', 'Lauscherfell');
 export const MINER_HELMET = item('grubenhelm', 'Grubenhelm', 'armor', 'grubenhelm', { armor: { slot: 0, points: 2, durability: 260 } });
 /** Holt Entferntes heran; damit lassen sich auch scheue Wesen fürs Naturkundebuch beobachten. */
 export const SPYGLASS = mat('fernglas', 'Fernglas', { maxStack: 1, zoom: true });
+export const SADDLE = mat('sattel', 'Sattel', { maxStack: 1 });
 
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [

@@ -271,6 +271,26 @@ const PAINTERS: Record<string, Painter> = {
         else if ((x * 5 + y) % 16 === 0) c.set(x, y, 0x6e6450);
       }
   },
+  // Steppenhüpfer: helles Fell (wird eingefärbt), cremefarbener Bauch, grosse Ohren
+  huepfer: (c, rng) => {
+    patches(c, rng, [0xd8d0c2, 0xe6dfd2, 0xf2ece0], 4, 0.45);
+    for (let i = 0; i < 18; i++) {
+      const [x, y] = [rng.int(0, 15), rng.int(0, 14)];
+      c.set(x, y, 0xb8ae9c);
+      c.set(x, y + 1, 0xc8bfae);
+    }
+  },
+  huepfer_bauch: hide([0xf6f0e2, 0xfffaf0, 0xece4d2]),
+  huepfer_gesicht: face(hide([0xd8d0c2, 0xe6dfd2, 0xf2ece0]), ['........', 'dddddddd', 'wkk..kkw', 'wKk..kKw', 'wkk..kkw', '........', '.f....f.', 'ffffffff'], { w: 0xffffff, k: 0x1a1410, K: 0xffffff, d: 0xa89c88, f: 0xfffaf0 }),
+  huepfer_nase: face(plain(0xfffaf0), ['....', '.pp.', '.kk.', '....'], { p: 0xe89a94, k: 0x4a2a26 }),
+  huepfer_ohr: (c) => c.fill((x, y) => (x % 8 === 0 || x % 8 === 5 || y === 0 ? 0xb8ae9c : (x + y) % 5 ? 0xf0b8a8 : 0xe0a090)),
+  huepfer_pfote: (c) => c.fill((x, y) => ((x + y) % 5 === 0 ? 0xe4d8c4 : 0xf6eee0)),
+  huepfer_quaste: (c) => c.fill((x, y) => (y % 6 < 3 ? ((x + y) % 4 ? 0x4a3828 : 0x5e4a36) : (x + y) % 4 ? 0xfaf4e6 : 0xe6dcc8)),
+  sattel_leder: (c, rng) => {
+    patches(c, rng, [0x7a421e, 0x8e5026, 0xa05e30], 4, 0.45);
+    for (let x = 0; x < S; x++) c.set(x, 0, 0xc88a50);
+  },
+  sattel_decke: (c) => c.fill((x, y) => (y % 8 === 1 || y % 8 === 6 ? 0xf0c65a : (x + (y >> 1)) % 6 < 2 && y % 8 > 2 && y % 8 < 5 ? 0xf0c65a : 0x2f7d74)),
   metall: (c) => c.fill((x, y) => (y % 8 === 0 ? 0xffffff : y % 8 === 7 ? 0xa8a8a8 : (x + y) % 9 === 0 ? 0xf4f4f4 : 0xd8d8d8)),
 };
 

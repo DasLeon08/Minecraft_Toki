@@ -53,6 +53,7 @@ import {
   type PlayerState,
   type ServerEvent,
   type Transport,
+  HopperBody,
 } from '@blockcraft/shared';
 import * as THREE from 'three';
 import type { BinaryFrame, WsTransport } from '../net/WsTransport';
@@ -257,6 +258,15 @@ export class Game {
       if (this.remote && this.seconds - this.swingSent > 0.15) {
         this.swingSent = this.seconds;
         this.transport.send({ t: 'swing' });
+      }
+    };
+    this.player.onLeap = (power) => {
+      const b = this.player.body;
+      const below = this.world.getBlock(Math.floor(b.x), Math.floor(b.y - 1.2), Math.floor(b.z));
+      this.sound.step(below, true);
+      if (power > 0.3) {
+        this.sound.leap(power);
+        if (below) this.renderer.particles.emit('land', b.x, b.y - 0.9, b.z, Math.round(6 + power * 16), below);
       }
     };
     this.player.onUsed = () => this.renderer.hand.dip();
@@ -663,8 +673,9 @@ export class Game {
         this.input.unlock();
         break;
       case 'ride':
-        this.player.setRide(ev.mob, ev.seat, ev.x, ev.y, ev.z, ev.yaw, ev.cart);
-        if (ev.mob && ev.cart) showNotice(`Vorwärts und rückwärts schieben an, aussteigen mit ${this.sneakKey()}.`);
+        this.player.setRide(ev.mob, ev.seat, ev.x, ev.y, ev.z, ev.yaw, ev.cart, ev.hopper);
+        if (ev.mob && ev.hopper) showNotice(`Schau, wohin er springen soll. ${byInput('Leertaste halten', 'Springen halten')} lädt einen Riesensatz auf, absteigen mit ${this.sneakKey()}.`, 6000);
+        else if (ev.mob && ev.cart) showNotice(`Vorwärts und rückwärts schieben an, aussteigen mit ${this.sneakKey()}.`);
         else if (ev.mob) showNotice(ev.seat === 0 ? `Rudern mit ${byInput('den Lauftasten', 'dem Steuerknüppel')}, aussteigen mit ${this.sneakKey()}.` : `Aussteigen mit ${this.sneakKey()}.`);
         break;
       case 'death':
@@ -1071,7 +1082,7 @@ export class Game {
 
     this.handleHotkeys();
     this.player.frame(dt, this.renderer.camera, alpha, settings.value.sensitivity, settings.value.invertY, screen.value === 'playing' && !dead, settings.value.bobbing);
-    eatProgress.value = this.player.eatProgress;
+    eatProgress.value = this.player.eatProgress || this.player.leapCharge;
     const t = this.player.target;
     const outline = t ? this.outline(t) : undefined;
     const looking = screen.value === 'playing' && !this.player.entity && !this.player.sleeping;
@@ -1240,6 +1251,7 @@ export class Game {
     const b = this.player.body;
     const ride = this.player.ride;
     if (ride) {
+      if (ride.boat instanceof HopperBody) return;
       // Ruderschläge plätschern
       this.stepDistance += Math.hypot(ride.boat.x - ride.boat.prevX, ride.boat.z - ride.boat.prevZ);
       if (this.stepDistance > 3.4) {

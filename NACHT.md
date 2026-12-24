@@ -5,7 +5,6 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 
 ## Ideenliste (nach Nutzen sortiert)
 
-3. **Reittier der Savanne** – zähmen, satteln, reiten
 4. **Kochstelle** – Zutaten frei zu Gerichten mit Wirkung kombinieren
 5. **Fischarten** – je nach Biom, Tageszeit und Wetter, mit Grösse und Rekord
 6. **Himmelsereignisse** – Sternschnuppennacht mit Einschlägen, Nebelmorgen, Sandsturm
@@ -27,10 +26,14 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 1. **Handy-Steuerung** – das Spiel läuft jetzt ganz mit den Fingern, hoch und quer: Steuerknüppel, tippen,
    halten, Knöpfe für Springen und Schleichen, Inventar per Ziehen. Springt von selbst auf Blöcke.
    *Testen:* am Handy eine Welt öffnen, Block setzen (tippen), abbauen (halten), Inventar (Rucksack rechts unten).
-2. **Naturkundebuch** (Taste N) – 96 Einträge mit eigenen Texten und drehbaren Kreaturenbildern. Eine Sekunde
+2. **Naturkundebuch** (Taste N) – rund 100 Einträge mit eigenen Texten und drehbaren Kreaturenbildern. Eine Sekunde
    hinsehen trägt etwas ein; wer füttert, handelt oder kämpft, sieht Leben, Futter und Beute. Neu ist auch das
    *Fernglas* (2 Glas, 1 Kupferbarren).
    *Testen:* ein Tier ansehen, N drücken, auf den Eintrag klicken; Fernglas mit Rechtsklick halten.
+3. **Steppenhüpfer** – Reittier, eigene Idee statt Pferd: eine riesige Springmaus. Sie flieht vor allen, die
+   aufrecht gehen. Schleichend mit Weizen kommt man heran, nach drei Garben vertraut sie. Sattel: 3 Leder, 2 Faden,
+   1 Eisenbarren. Beim Reiten Leertaste halten und loslassen: Sprung über fünf Blöcke hohe Hindernisse, kein Fallschaden.
+   *Testen:* Savanne suchen (im Kreativmodus Sattel und Weizengarben aus dem Katalog).
 
 ## Fragen an Leon
 

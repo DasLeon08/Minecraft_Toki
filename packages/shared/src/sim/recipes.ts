@@ -175,6 +175,7 @@ import {
   RAW_WOLLBOCK,
   RUNE_CRYSTAL,
   SHEARS,
+  SADDLE,
   SPYGLASS,
   SHIELD,
   SPORE_POWDER,
@@ -402,6 +403,7 @@ shapeless([MOTH_DUST, MOTH_DUST, WATER_BOTTLE], ELIXIRS.federleicht.normal!);
 shaped([' gl', 'kgk', 'ppp'], { g: GOLD_INGOT, l: LUMIT, k: COPPER_INGOT, p: POLISHED_DEEPSTONE }, STAR_LENS[0]);
 // Version 0.7
 shaped(['G', 'C', 'G'], { G: GLASS, C: COPPER_INGOT }, SPYGLASS);
+shaped(['LLL', 'FIF'], { L: LEATHER, F: THREAD, I: IRON_INGOT }, SADDLE);
 
 /** Sucht ein passendes Rezept für ein w×h-Raster (Zeilen nacheinander). */
 export function matchRecipe(grid: Slot[], w: number, h: number): ItemStack | null {

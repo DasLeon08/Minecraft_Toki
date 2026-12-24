@@ -181,7 +181,7 @@ export class PlayerRenderer {
     // Im Kahn: genau dort sitzen, wo der Kahn gezeichnet wird, und mit ihm schauen
     const boat = p.ride ? this.boats?.where(p.ride) : null;
     if (boat) {
-      const s = boat.cart ? { x: boat.x, y: boat.y + 0.2, z: boat.z } : boatSeat(boat.x, boat.y, boat.z, boat.yaw, p.seat ?? 0, boat.both);
+      const s = boat.hopper ? { x: boat.x, y: boat.y + 1.28, z: boat.z } : boat.cart ? { x: boat.x, y: boat.y + 0.2, z: boat.z } : boatSeat(boat.x, boat.y, boat.z, boat.yaw, p.seat ?? 0, boat.both);
       [x, y, z] = [s.x, s.y - 0.5, s.z];
     }
     const [dx, dz] = [x - f.pos.x, z - f.pos.z];
@@ -197,7 +197,7 @@ export class PlayerRenderer {
       stride: f.stride,
       gait: f.gait,
       sitting: !!boat,
-      rowing: boat && !boat.cart && (p.seat ?? 0) === 0 ? boat.walk * 0.5 : undefined,
+      rowing: boat && !boat.cart && !boat.hopper && (p.seat ?? 0) === 0 ? boat.walk * 0.5 : undefined,
       headYaw: p.sleeping ? 0 : Math.max(-1.3, Math.min(1.3, wrapAngle(look - f.yaw))),
       headPitch: p.sleeping ? 0 : p.pitch,
       time: seconds,

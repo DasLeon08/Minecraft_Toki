@@ -181,7 +181,7 @@ export type ServerEvent =
   | { t: 'sound'; name: SoundName; x: number; y: number; z: number; block?: number; mob?: number; pitch?: number }
   | { t: 'teleport'; x: number; y: number; z: number }
   /** Ein- bzw. ausgestiegen (`mob` = 0); Lage des Kahns beim Einsteigen. */
-  | { t: 'ride'; mob: number; seat: number; x: number; y: number; z: number; yaw: number; cart?: boolean }
+  | { t: 'ride'; mob: number; seat: number; x: number; y: number; z: number; yaw: number; cart?: boolean; hopper?: boolean }
   /** Ort auf der Karte eintragen (Auftrag). */
   | { t: 'mark'; x: number; z: number; name: string }
   /** Naturkundebuch: ganzer Stand (beim Beitreten) bzw. ein neuer Eintrag; `+` am Ende = Zusatzwissen. */

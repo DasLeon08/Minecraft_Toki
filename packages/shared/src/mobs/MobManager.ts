@@ -13,6 +13,7 @@ import { isFlyer, spawnMoths } from './air';
 import { foxOwner, recall } from './fox';
 import { BABY_TICKS, LOVE_TICKS, Mob, type MobSave } from './Mob';
 import { canStand } from './pathfind';
+import { hopperChild, isTame } from './hopper';
 import { ANIMAL_TYPES, HOSTILE_TYPES, MOBS, MobType, type MobSnapshot } from './registry';
 import { isSwimmer, spawnWater } from './water';
 
@@ -123,9 +124,13 @@ export class MobManager {
         continue;
       }
       if (this.despawn(m)) continue;
+      if (m.riders[0] && sim.vehicles.ridden(m)) {
+        this.environment(m, day);
+        continue;
+      }
       think(sim, m);
       const landed = m.physics(sim.world);
-      if (landed > 3.5 && m.def.type !== MobType.Pickhuhn && m.def.brain !== 'kletterer') this.hurt(m, Math.ceil(landed - 3), null);
+      if (landed > 3.5 && m.def.type !== MobType.Pickhuhn && m.def.brain !== 'huepfer' && m.def.brain !== 'kletterer') this.hurt(m, Math.ceil(landed - 3), null);
       this.environment(m, day);
       if (m.def.type === MobType.Pickhuhn && !m.baby && sim.rand(9000) === 0) {
         sim.spawnItem({ id: EGG, count: 1 }, m.x, m.y + 0.2, m.z);
@@ -295,6 +300,7 @@ export class MobManager {
 
   private die(m: Mob): void {
     const sim = this.sim;
+    if (m.riders[0]) sim.vehicles.empty(m);
     m.dying = 1;
     m.path = null;
     m.swell = 0;
@@ -353,7 +359,7 @@ export class MobManager {
     a.love = b.love = 0;
     a.special = b.special = 0;
     a.age = b.age = 6000;
-    const child = this.add(a.def.type, (a.x + b.x) / 2, a.y, (a.z + b.z) / 2, { age: -BABY_TICKS, variant: sim.rand(2) ? a.variant : b.variant, owner: a.owner || b.owner });
+    const child = this.add(a.def.type, (a.x + b.x) / 2, a.y, (a.z + b.z) / 2, { age: -BABY_TICKS, variant: a.def.brain === 'huepfer' ? hopperChild(a.variant, b.variant, sim.rand(2) === 1) : sim.rand(2) ? a.variant : b.variant, owner: a.owner || b.owner });
     sim.particles('heart', child.x, child.y + 0.8, child.z, 6);
     sim.dropXp(1 + sim.rand(6), child.x, child.y + 0.3, child.z);
     for (const id of new Set([a.lastPlayer, b.lastPlayer])) {
@@ -387,7 +393,7 @@ export class MobManager {
   /** Füttert ein Tier. Gibt true zurück, wenn Futter verbraucht wurde. */
   feed(p: PlayerState, m: Mob): boolean {
     const tame = m.def.brain === 'begleiter' && m.variant > 0;
-    if ((m.def.brain !== 'tier' && !tame) || !m.def.food.includes(p.heldId() ?? -1)) return false;
+    if ((m.def.brain !== 'tier' && !tame && !(m.def.brain === 'huepfer' && isTame(m))) || !m.def.food.includes(p.heldId() ?? -1)) return false;
     m.lastPlayer = p.id;
     if (m.baby) {
       m.age = Math.min(0, m.age + 1200);
@@ -451,7 +457,7 @@ export class MobManager {
   private count(p: PlayerState, hostile: boolean, range: number): number {
     let n = 0;
     for (const m of this.list.values()) {
-      const animal = m.def.brain === 'tier' || (m.def.brain === 'begleiter' && m.variant === 0);
+      const animal = m.def.brain === 'tier' || (m.def.brain === 'huepfer' && !isTame(m)) || (m.def.brain === 'begleiter' && m.variant === 0);
       if (hostile ? !m.def.hostile || m.persistent : !animal) continue;
       if (Math.abs(m.x - p.x) < range && Math.abs(m.z - p.z) < range) n++;
     }
@@ -538,7 +544,9 @@ export class MobManager {
       if (ground !== GRASS && ground !== SNOWY_GRASS) continue;
       const biome = sim.biomeAt(x, z);
       const fox = biome !== null && FOX_BIOMES.has(biome) && sim.random() < 0.3;
-      const t = fox ? MobType.Moosfuchs : ANIMAL_TYPES[sim.rand(ANIMAL_TYPES.length)];
+      // Ältere Welten kennen keine Savanne: Dort ziehen die Hüpfer selten über Ebenen
+      const hopper = biome === Biome.Savanna ? sim.random() < 0.4 : biome === Biome.Plains && sim.random() < ((sim.generator?.version ?? 5) < 3 ? 0.12 : 0.04);
+      const t = hopper ? MobType.Huepfer : fox ? MobType.Moosfuchs : ANIMAL_TYPES[sim.rand(ANIMAL_TYPES.length)];
       const group = fox ? 1 + sim.rand(2) : 2 + sim.rand(3);
       const wool = sim.random() < 0.75 ? 0 : [1, 2, 7][sim.rand(3)];
       for (let i = 0; i < group; i++) {
@@ -546,7 +554,7 @@ export class MobManager {
         const sz = z + sim.rand(5) - 2;
         const sy = this.surface(sx, sz) + 1;
         if (Math.abs(sy - y) > 2 || !canStand(sim.world, sx, sy, sz, 2) || sim.world.getBlock(sx, sy - 1, sz) !== ground) continue;
-        this.add(t, sx + 0.5, sy, sz + 0.5, { variant: t === MobType.Wollbock ? wool : 0, age: sim.random() < 0.1 ? -BABY_TICKS : 0 });
+        this.add(t, sx + 0.5, sy, sz + 0.5, { variant: t === MobType.Wollbock ? wool : t === MobType.Huepfer ? sim.rand(3) : 0, age: sim.random() < 0.1 ? -BABY_TICKS : 0 });
       }
     }
   }

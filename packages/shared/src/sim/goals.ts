@@ -43,6 +43,7 @@ export const GOALS: readonly GoalDef[] = [
   { id: 'elixier', name: 'Kräuterkunde', info: 'Braue im Kräuterkessel ein Elixier.', icon: 'elixier_eile', needs: 'schmelze', toki: false },
   { id: 'bauplan', name: 'Architektur', info: 'Baue etwas mit einem Bauplan nach.', icon: 'bauplan', needs: 'eisen', toki: false },
   { id: 'fuchs', name: 'Freund auf vier Pfoten', info: 'Zähme einen Moosfuchs mit Waldbeeren.', icon: 'waldbeeren', needs: 'holz', toki: false },
+  { id: 'huepfer', name: 'Grosse Sprünge', info: 'Zähme und sattle einen Steppenhüpfer und steig auf.', icon: 'sattel', needs: 'acker', toki: false },
   { id: 'sternwarte', name: 'Sternkunde', info: 'Blicke nachts durch die Linse einer Sternwarte.', icon: 'sternenlinse', needs: 'eisen', toki: false },
   { id: 'sternenrand', name: 'Hinter dem Horizont', info: 'Wecke eine Sternenlinse in klarer Nacht mit Lumit und reise zum Sternenrand.', icon: 'sternglas', needs: 'sternwarte', toki: false },
   { id: 'fahlmotte', name: 'Lichtbringer', info: 'Besiege die Fahlmotte am Sternenrand.', icon: 'lichtherz', needs: 'sternenrand' },

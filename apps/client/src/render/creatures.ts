@@ -26,6 +26,8 @@ export interface Pose {
   graze?: number;
   air?: number;
   variant: number;
+  /** −1 … 1: fällt bzw. steigt (Sprünge). */
+  rise?: number;
   /** 0–1: geduckt (weich übergeblendet). */
   crouch?: number;
   /** Fortschritt des Armschlags 0–1 (1 = Ruhe). */
@@ -361,6 +363,66 @@ MODELS[MobType.Moosfuchs] = [
   leg(-1.7, -3.4, 5, [1.8, 5, 1.8], 'fuchs_bein', -1),
   { ...leg(1.7, 4.4, 5, [1.8, 5, 1.8], 'fuchs_bein', -1), rot: (p) => [rest(p) > 0.05 ? rest(p) * 1.35 : -Math.cos(p.stride) * 1.4 * p.gait, 0, 0], shift: (p) => [0, rest(p) * -3.6, 0] },
   { ...leg(-1.7, 4.4, 5, [1.8, 5, 1.8], 'fuchs_bein', 1), rot: (p) => [rest(p) > 0.05 ? rest(p) * 1.35 : Math.cos(p.stride) * 1.4 * p.gait, 0, 0], shift: (p) => [0, rest(p) * -3.6, 0] },
+];
+
+/** Steppenhüpfer: Hinterbeine aus drei Gliedern, die sich beim Absprung strecken und vor der Landung nach vorn greifen. */
+const FUR = [0xe2b26c, 0xb4a08c, 0xf4dcb0, 0xd08a58];
+const furTint = (p: Pose): number => FUR[p.variant & 3];
+const hopLeg = (p: Pose): { thigh: number; shank: number; foot: number; hip: V3 } => {
+  const air = p.air ?? 0;
+  const rise = p.rise ?? 0;
+  const duck = p.crouch ?? 0;
+  // Stand, gestreckt (steigt), Griff nach vorn (fällt)
+  const mix = (stand: number, up: number, down: number): number => stand + air * ((rise > 0 ? up : down) - stand) * Math.min(1, 0.35 + Math.abs(rise));
+  const step = Math.cos(p.stride) * p.gait * 0.25 * (1 - air);
+  return { thigh: mix(0.95, -0.75, 1.15) + duck * 0.35 + step, shank: mix(-0.8, -1.25, 0.15) - duck * 0.4, foot: mix(0, -1.35, 0.35), hip: [5.2, 13.4 - duck * 3, 4] };
+};
+/** Punkt am Ende eines Glieds der Länge `len` mit Winkel `a` (0 = nach unten, positiv = nach vorn). */
+const joint = (from: V3, len: number, a: number): V3 => [from[0], from[1] - Math.cos(a) * len, from[2] - Math.sin(a) * len];
+const hindLeg = (side: 1 | -1): Limb[] => {
+  const at = (p: Pose, part: 0 | 1 | 2): V3 => {
+    const l = hopLeg(p);
+    const knee = joint(l.hip, 7.5, l.thigh);
+    const v = part === 0 ? l.hip : part === 1 ? knee : joint(knee, 9, l.shank);
+    return [v[0] * side, v[1], v[2]];
+  };
+  return [
+    { size: [3.6, 9.5, 6], pivot: [0, 0, 0], at: [0, -3.6, 0], side: s('huepfer'), tint: furTint, rot: (p) => [hopLeg(p).thigh, 0, 0], shift: (p) => at(p, 0) },
+    { size: [2.2, 9.6, 2.4], pivot: [0, 0, 0], at: [0, -4.4, 0], side: s('huepfer'), tint: furTint, rot: (p) => [hopLeg(p).shank, 0, 0], shift: (p) => at(p, 1) },
+    { size: [2.8, 1.8, 9.5], pivot: [0, 0, 0], at: [0, -0.4, -3], side: s('huepfer_pfote'), rot: (p) => [hopLeg(p).foot, 0, 0], shift: (p) => at(p, 2) },
+  ];
+};
+/** Der Rumpf sinkt beim Ducken; der Kopf schaut mit. */
+const low = (p: Pose): V3 => [0, -(p.crouch ?? 0) * 3, 0];
+const HUEPF_NECK: V3 = [0, 18, -7.5];
+const hopHead = (at: V3, size: V3, side: string, front?: string, extra: Partial<Limb> = {}): Limb => head(HUEPF_NECK, at, size, side, front, { shift: low, ...extra });
+const hopTail = (p: Pose): V3 => [0.5 - (p.air ?? 0) * (0.35 + (p.rise ?? 0) * 0.5), Math.sin(p.time * 1.7) * 0.16, 0];
+const hopEar = (d: 1 | -1) => (p: Pose): V3 => {
+  const h = headRot(p);
+  return [h[0] - (p.air ?? 0) * 0.35, h[1], d * (-0.24 + Math.sin(p.time * 1.3 + d) * 0.05)];
+};
+const saddled = (p: Pose): boolean => (p.variant & 16) !== 0;
+MODELS[MobType.Huepfer] = [
+  { size: [11, 11, 13], pivot: [0, 15, 2.6], at: [0, 0, 0], side: s('huepfer'), tint: furTint, shift: low },
+  { size: [9.4, 3, 12], pivot: [0, 9.8, 2.2], at: [0, 0, 0], side: s('huepfer_bauch'), shift: low },
+  { size: [8.6, 9, 7.4], pivot: [0, 15.6, -5.4], at: [0, 0, 0], side: s('huepfer'), tint: furTint, shift: low },
+  { size: [7, 6, 1.6], pivot: [0, 14.4, -8.8], at: [0, 0, 0], side: s('huepfer_bauch'), shift: low },
+  hopHead([0, 2.6, -4.4], [8, 8, 8.6], 'huepfer', 'huepfer_gesicht', { tint: furTint }),
+  hopHead([0, 0.8, -9.4], [4, 4, 3], 'huepfer_bauch', 'huepfer_nase'),
+  ...([1, -1] as const).flatMap((d): Limb[] => [
+    hopHead([4.4 * d, 11, -1.6], [5.4, 9.6, 1.2], 'huepfer', 'huepfer_ohr', { rot: hopEar(d), tint: undefined }),
+    // Winzige Vorderpfoten
+    { size: [1.8, 6, 2], pivot: [2.6 * d, 12.6, -7.4], at: [0, -2.6, 0], side: s('huepfer_pfote'), shift: low, rot: (p) => [0.55 + (p.air ?? 0) * 0.5 + Math.sin(p.stride + d) * 0.3 * p.gait, 0, 0] },
+    ...hindLeg(d),
+  ]),
+  { size: [1.7, 1.7, 17], pivot: [0, 14.6, 8.6], at: [0, 0, 8.2], side: s('huepfer'), tint: furTint, rot: hopTail, shift: low },
+  { size: [4, 4, 6.4], pivot: [0, 14.6, 8.6], at: [0, 0, 18.4], side: s('huepfer_quaste'), rot: hopTail, shift: low },
+  // Decke und Sattel mit Steigbügeln
+  { size: [11.8, 5, 8.4], pivot: [0, 18.8, 1.6], at: [0, 0, 0], side: s('sattel_decke'), show: saddled, shift: low },
+  { size: [7.4, 2, 7], pivot: [0, 22, 1.6], at: [0, 0, 0], side: s('sattel_leder'), show: saddled, shift: low },
+  { size: [5, 2.6, 1.6], pivot: [0, 23.4, -2], at: [0, 0, 0], side: s('sattel_leder'), show: saddled, shift: low },
+  { size: [7, 2.4, 1.6], pivot: [0, 23.4, 5.4], at: [0, 0, 0], side: s('sattel_leder'), show: saddled, shift: low },
+  ...([1, -1] as const).map((d): Limb => ({ size: [0.8, 7, 1.6], pivot: [6.4 * d, 17, 0.6], at: [0, -3, 0], side: s('sattel_leder'), show: saddled, shift: low })),
 ];
 
 const LAUF_NECK: V3 = [0, 17, -6.5];

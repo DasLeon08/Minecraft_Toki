@@ -3,6 +3,7 @@
  * identisch auf dem Server. Hier liegen Spieler, Tick-Reihenfolge und Blockänderungen;
  * die einzelnen Bereiche stehen in eigenen Dateien (Fenster, Items, Kreaturen, Flüssigkeiten …).
  */
+import { useHopper } from '../mobs/hopper';
 import { Codex } from './codex';
 import { CaveZone } from '../gen/caves';
 import { TICKS_PER_SECOND, WORLD_HEIGHT } from '../constants';
@@ -767,6 +768,10 @@ export class Sim {
     }
     if (m.def.brain === 'begleiter') {
       this.mobs.useFox(p, m);
+      return;
+    }
+    if (m.def.brain === 'huepfer') {
+      useHopper(this, p, m);
       return;
     }
     this.mobs.feed(p, m);

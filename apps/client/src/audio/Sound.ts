@@ -223,6 +223,10 @@ export class Sound {
         // Zwei kurze, heisere Laute
         for (let i = 0; i < (kind === 'idle' ? 2 : 1); i++) setTimeout(() => this.voice({ freq: 430 * k, len: 0.12, glide: [1.6, 0.7], type: 'triangle', form: [1500, 900], noise: 0.25, vol: 0.4 }, x, y, z), i * 170);
         return;
+      case MobType.Huepfer:
+        // Helles, trillerndes Fiepen
+        for (let i = 0; i < (kind === 'idle' ? 3 : 1); i++) setTimeout(() => this.voice({ freq: (720 + i * 90) * k, len: 0.08, glide: [1.35, 1.1], type: 'triangle', form: [1900, 2600], wobble: 30, vol: 0.28 }, x, y, z), i * 95);
+        return;
       case MobType.Sandlaeufer:
         for (let i = 0; i < 4; i++) setTimeout(() => this.burst('sand', 0.22, x, y, z, 1.5 + i * 0.25), i * 55);
         return v(240, 'square', [700, 1500], { noise: 0.7, wobble: 40, vol: 0.3 });
@@ -257,6 +261,12 @@ export class Sound {
   page(): void {
     this.burst('grass', 0.22, undefined, undefined, undefined, 2.2);
     this.tone(880, 1320, 0.09, 0.06, 'triangle');
+  }
+
+  /** Absprung zu einem Riesensatz: gespannte Feder. */
+  leap(power: number): void {
+    this.tone(150 + power * 60, 420 + power * 260, 0.16 + power * 0.08, 0.16, 'triangle');
+    this.burst('grass', 0.4, undefined, undefined, undefined, 0.7);
   }
 
   /** Ein Biss beim Essen. */

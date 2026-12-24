@@ -22,6 +22,9 @@ interface View {
   /** Übergeblendet: Kopf am Boden, in der Luft (0–1). */
   graze: number;
   air: number;
+  /** Steigt (+) oder fällt (−), und beim Aufladen eines Satzes geduckt. */
+  rise: number;
+  duck: number;
   attack: number;
   hurt: number;
   dying: number;
@@ -38,14 +41,14 @@ export class MobRenderer {
   private readonly light: [number, number, number] = [1, 1, 1];
 
   /** Selbst gesteuerter Kahn: Lage kommt direkt aus der eigenen Physik statt vom letzten Stand der Simulation. */
-  pinned: { id: number; x: number; y: number; z: number; yaw: number } | null = null;
+  pinned: { id: number; x: number; y: number; z: number; yaw: number; duck?: number } | null = null;
 
   constructor(private readonly batch: BoxBatch) {}
 
   /** Gerade gezeigte Lage einer Kreatur (Mitspieler im Kahn, Angelschnur). */
-  where(id: number): { x: number; y: number; z: number; yaw: number; walk: number; swing: number; both: boolean; cart: boolean } | null {
+  where(id: number): { x: number; y: number; z: number; yaw: number; walk: number; swing: number; both: boolean; cart: boolean; hopper: boolean } | null {
     const v = this.views.get(id);
-    return v ? { x: v.x, y: v.y, z: v.z, yaw: v.yaw, walk: v.walk, swing: v.swing, both: v.next[9] === 3, cart: v.next[1] === MobType.Lore } : null;
+    return v ? { x: v.x, y: v.y, z: v.z, yaw: v.yaw, walk: v.walk, swing: v.swing, both: v.next[9] === 3, cart: v.next[1] === MobType.Lore, hopper: v.next[1] === MobType.Huepfer } : null;
   }
 
   get count(): number {
@@ -59,7 +62,7 @@ export class MobRenderer {
       seen.add(s[0]);
       const v = this.views.get(s[0]);
       if (!v) {
-        this.views.set(s[0], { prev: s, next: s, t0: now - 100, t1: now, x: s[2], y: s[3], z: s[4], yaw: s[5], walk: 0, swing: 0, stride: s[0] * 1.3, gait: 0, graze: 0, air: 0, attack: 0, hurt: 0, dying: 0, rest: s[8] & MobFlag.Sitting ? 1 : 0, flat: 0 });
+        this.views.set(s[0], { prev: s, next: s, t0: now - 100, t1: now, x: s[2], y: s[3], z: s[4], yaw: s[5], walk: 0, swing: 0, stride: s[0] * 1.3, gait: 0, graze: 0, air: 0, rise: 0, duck: 0, attack: 0, hurt: 0, dying: 0, rest: s[8] & MobFlag.Sitting ? 1 : 0, flat: 0 });
         continue;
       }
       // Vom gerade gezeigten Stand aus weiterblenden (kein Springen bei ungleichmässigen Paketen)
@@ -104,7 +107,10 @@ export class MobRenderer {
       v.swing += (Math.min(1, speed / 2.2) - v.swing) * Math.min(1, dt * 10);
       stepGait(v, flags & MobFlag.Dying ? 0 : speed, dt, flags & MobFlag.Baby ? 2 : 1);
       v.graze += ((flags & MobFlag.Grazing ? 1 : 0) - v.graze) * approach(0.35, dt);
-      v.air += ((Math.abs(v.y - py) / Math.max(1e-3, dt) > 1.2 ? 1 : 0) - v.air) * approach(0.3, dt);
+      const climb = (v.y - py) / Math.max(1e-3, dt);
+      v.air += ((Math.abs(climb) > 1.2 ? 1 : 0) - v.air) * approach(0.3, dt);
+      v.rise += (Math.max(-1, Math.min(1, climb / 7)) - v.rise) * approach(0.45, dt);
+      v.duck += ((pin && pin.id === v.next[0] ? (pin.duck ?? 0) : 0) - v.duck) * approach(0.5, dt);
       const angry = flags & MobFlag.Angry ? 1 : 0;
       v.attack += (angry - v.attack) * Math.min(1, dt * 9);
       v.hurt = Math.max(-0.3, v.hurt - dt / HURT_SECONDS);
@@ -119,6 +125,8 @@ export class MobRenderer {
         gait: v.gait,
         graze: v.graze,
         air: v.air,
+        rise: v.rise,
+        crouch: v.duck,
         headYaw: v.prev[6] + (v.next[6] - v.prev[6]) * k,
         headPitch: v.prev[7] + (v.next[7] - v.prev[7]) * k,
         time: seconds + v.next[0] * 1.7,
@@ -133,6 +141,8 @@ export class MobRenderer {
       v.flat += ((v.next[1] === MobType.Schlickling && flags & MobFlag.Grazing ? 1 : 0) - v.flat) * Math.min(1, dt * 7);
       // Lage: Füsse, Drehung, Umfallen beim Tod
       this.base.makeRotationY(v.yaw);
+      // Der ganze Körper neigt sich mit dem Sprung
+      if (v.next[1] === MobType.Huepfer) this.base.multiply(this.rot.makeRotationX(v.rise * v.air * 0.3));
       if (v.next[1] === MobType.Lore) this.base.multiply(this.rot.makeRotationX(pose.headPitch));
       if (fallen > 0) this.base.multiply(this.rot.makeRotationZ((fallen * Math.PI) / 2));
       this.base.multiply(this.rot.makeScale(scale * (1 + v.flat * 0.25), scale * (1 - v.flat * 0.74), scale * (1 + v.flat * 0.25)));

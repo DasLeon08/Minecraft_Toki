@@ -62,6 +62,7 @@ export const CODEX: readonly CodexEntry[] = [
   mob(MobType.Silberling, 'silberling', 'Silberling', 'Schwimmt in Schwärmen durch Seen und Meere.', 'Er richtet sich immer nach seinen Nachbarn. Schwimmt einer nach links, tun es alle. An Land hüpft er hilflos zurück zum Wasser.'),
   mob(MobType.Glimmqualle, 'glimmqualle', 'Glimmqualle', 'Leuchtet im tiefen Wasser.', 'Bernsteinfarben und wunderschön, solange man sie nicht anfasst: Ihre Fäden brennen. Glimmstaub entsteht in ihrem Kern.'),
   mob(MobType.Moosfuchs, 'moosfuchs', 'Moosfuchs', 'Streift durch Taiga und Wald.', 'Seine Ohren rollen sich ein wie junger Farn. Mit Waldbeeren gewinnt man sein Vertrauen. Danach folgt er dir und verteidigt dich.'),
+  mob(MobType.Huepfer, 'huepfer', 'Steppenhüpfer', 'Springt in kleinen Gruppen durch die Savanne.', 'Er läuft nicht, er hüpft, und zwar weiter als alles andere auf vier Pfoten. Fremden traut er nicht. Wer sich anschleicht und Weizen mitbringt, bekommt eine Chance.'),
   mob(MobType.Sandlaeufer, 'sandlaeufer', 'Sandläufer', 'Hetzt nachts durch die Wüste.', 'Hoch gestellte Beine unter drei Sandsteinplatten. Er schlägt blitzschnell zu und ist schon wieder weg, bevor man ausholt.'),
   mob(MobType.Schlickling, 'schlickling', 'Schlickling', 'Liegt im Sumpf und sieht aus wie Schlamm.', 'Er wartet flach am Boden, bis jemand auf ihn tritt. Seine Treffer kleben und machen langsam.'),
   mob(MobType.Glutfalter, 'glutfalter', 'Glutfalter', 'Tanzt nachts um Laternen.', 'Sein Hinterleib glimmt wie ein Stück Kohle. Er passt in eine Glasflasche und leuchtet darin weiter.'),

@@ -26,6 +26,7 @@ import {
   RAW_PICKHUHN,
   RAW_SILBERLING,
   RAW_WOLLBOCK,
+  SADDLE,
   SHEARS,
   SPORE_POWDER,
   STAR_SHARD,
@@ -61,9 +62,10 @@ export enum MobType {
   Grottling = 20,
   Kristallkrabbe = 21,
   Lauscher = 22,
+  Huepfer = 23,
 }
 
-export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter' | 'fahlfalter' | 'motte' | 'lauscher';
+export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter' | 'fahlfalter' | 'motte' | 'lauscher' | 'huepfer';
 
 export interface MobDef {
   type: MobType;
@@ -546,6 +548,25 @@ export const MOBS: readonly MobDef[] = [
     pitch: 0.55,
     loot: (r) => stack(LISTENER_FUR, n(r, 0, 2)),
   },
+  {
+    type: MobType.Huepfer,
+    key: 'huepfer',
+    name: 'Steppenhüpfer',
+    killer: 'einem Steppenhüpfer',
+    hostile: false,
+    brain: 'huepfer',
+    health: 24,
+    width: 1.04,
+    height: 1.45,
+    speed: 0.09,
+    attack: 0,
+    heavy: 0.3,
+    xp: [1, 3],
+    food: [WHEAT_ITEM],
+    sunWeak: false,
+    pitch: 1.1,
+    loot: (r, c) => [...stack(LEATHER, n(r, 0, 2)), ...(c.variant & 16 ? [{ id: SADDLE, count: 1 }] : [])],
+  },
 ];
 
 export const HOSTILE_TYPES = [MobType.Moderling, MobType.Dornling, MobType.Krabbler, MobType.Sporling];
@@ -555,7 +576,7 @@ export const ANIMAL_TYPES = [MobType.Wollbock, MobType.Grunzel, MobType.Hornrind
 export function reactsTo(type: number, held: number): boolean {
   const def = MOBS[type];
   if (!def) return false;
-  if (def.brain === 'gefaehrt' || def.brain === 'siedler' || def.brain === 'begleiter' || def.food.includes(held)) return true;
+  if (def.brain === 'gefaehrt' || def.brain === 'siedler' || def.brain === 'begleiter' || def.brain === 'huepfer' || def.food.includes(held)) return true;
   if (type === MobType.Wollbock) return held === SHEARS;
   if (type === MobType.Hornrind) return getItem(held)?.bucket === 'leer';
   if (type === MobType.Grottling) return held === GLOW_BERRY;

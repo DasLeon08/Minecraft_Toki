@@ -22,6 +22,8 @@ import {
   getBlock,
   getItem,
   GRASS,
+  HOPPER_SEAT,
+  HopperBody,
   PLAYER_HALF_WIDTH,
   PlayerBody,
   raycast,
@@ -107,7 +109,11 @@ export class PlayerController {
   /** Vorhersage gesetzter Zellen (Mehrspieler). */
   onPredict: ((cells: Cell[]) => void) | null = null;
   /** Kahn, in dem der Spieler gerade sitzt. */
-  ride: { id: number; seat: number; boat: BoatBody; armed: boolean; cart: boolean } | null = null;
+  ride: { id: number; seat: number; boat: BoatBody | HopperBody; armed: boolean; cart: boolean } | null = null;
+  /** Riesensatz des Reittiers: 0–1 aufgeladen (Anzeige). */
+  leapCharge = 0;
+  /** Das Reittier ist abgesprungen (0–1 = Kraft). */
+  onLeap: ((power: number) => void) | null = null;
   private eye = 1.62;
   private stepOffset = 0;
   private breakCooldown = 0;
@@ -215,15 +221,16 @@ export class PlayerController {
   }
 
   /** Ein- bzw. Aussteigen, wie es die Simulation meldet (`mob` = 0: ausgestiegen). */
-  setRide(mob: number, seat: number, x: number, y: number, z: number, yaw: number, cart = false): void {
+  setRide(mob: number, seat: number, x: number, y: number, z: number, yaw: number, cart = false, hopper = false): void {
     if (!mob) {
       this.ride = null;
+      this.leapCharge = 0;
       return;
     }
-    const boat = new BoatBody();
+    const boat = hopper ? new HopperBody() : new BoatBody();
     boat.place(x, y, z, yaw);
     this.ride = { id: mob, seat, boat, armed: false, cart };
-    const s = cart ? { x, y: y + 0.12, z } : boatSeat(x, y, z, yaw, seat, seat === 1);
+    const s = hopper ? { x, y: y + HOPPER_SEAT, z } : cart ? { x, y: y + 0.12, z } : boatSeat(x, y, z, yaw, seat, seat === 1);
     this.body.setPosition(s.x, s.y, s.z);
     this.body.sneaking = this.body.sprinting = this.body.flying = false;
   }
@@ -241,7 +248,11 @@ export class PlayerController {
     }
     const seen = this.mobs.where(r.id);
     const boat = r.boat;
-    if (r.seat === 0 && !r.cart) {
+    if (boat instanceof HopperBody) {
+      boat.tick(this.world, { forward: move.forward, strafe: move.strafe, jump: move.jump, yaw: this.yaw, gravity: move.gravity });
+      this.leapCharge = boat.charge;
+      if (boat.leapt) this.onLeap?.(boat.leapt);
+    } else if (r.seat === 0 && !r.cart) {
       boat.tick(this.world, { forward: move.forward, turn: move.strafe });
       this.yaw += boat.yaw - boat.prevYaw;
     } else if (seen) {
@@ -251,7 +262,7 @@ export class PlayerController {
       boat.yaw += turn;
       this.yaw += turn;
     }
-    const s = r.cart ? { x: boat.x, y: boat.y + 0.12, z: boat.z } : boatSeat(boat.x, boat.y, boat.z, boat.yaw, r.seat, !!seen?.both);
+    const s = boat instanceof HopperBody ? { x: boat.x, y: boat.y + HOPPER_SEAT, z: boat.z } : r.cart ? { x: boat.x, y: boat.y + 0.12, z: boat.z } : boatSeat(boat.x, boat.y, boat.z, boat.yaw, r.seat, !!seen?.both);
     [b.prevX, b.prevY, b.prevZ] = [b.x, b.y, b.z];
     [b.x, b.y, b.z] = [s.x, s.y, s.z];
     b.vx = b.vy = b.vz = b.fallDistance = 0;
@@ -356,9 +367,9 @@ export class PlayerController {
     this.mobs.pinned = null;
     if (this.ride) {
       const k = this.ride.boat;
-      if (this.ride.seat === 0 && !this.ride.cart) this.mobs.pinned = { id: this.ride.id, x: k.prevX + (k.x - k.prevX) * alpha, y: k.prevY + (k.y - k.prevY) * alpha, z: k.prevZ + (k.z - k.prevZ) * alpha, yaw: k.prevYaw + (k.yaw - k.prevYaw) * alpha };
+      if (this.ride.seat === 0 && !this.ride.cart) this.mobs.pinned = { id: this.ride.id, x: k.prevX + (k.x - k.prevX) * alpha, y: k.prevY + (k.y - k.prevY) * alpha, z: k.prevZ + (k.z - k.prevZ) * alpha, yaw: k.prevYaw + (k.yaw - k.prevYaw) * alpha, duck: this.leapCharge };
     }
-    this.eye += ((this.sleeping ? 0.35 : this.ride ? 1.12 : b.eyeHeight) - this.eye) * approach(0.5, dt);
+    this.eye += ((this.sleeping ? 0.35 : this.ride ? 1.12 - this.leapCharge * 0.22 : b.eyeHeight) - this.eye) * approach(0.5, dt);
     this.stepOffset *= Math.max(0, 1 - dt * 14);
     camera.position.set(x, y + this.eye - this.stepOffset, z);
     this.eyeAt.copy(camera.position);

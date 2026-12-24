@@ -165,13 +165,15 @@ export class Mob {
     this.inLava = fluid === 2;
     const swimming = this.inWater || this.inLava;
     const slip = swimming ? 0.8 : this.onGround ? 0.546 : 0.91;
-    if (this.moveSpeed > 0) {
+    const hopping = this.def.brain === 'huepfer' && !swimming;
+    if (hopping) this.hop();
+    else if (this.moveSpeed > 0) {
       const accel = swimming ? 0.02 : this.onGround ? this.moveSpeed * (0.16277136 / (slip * slip * slip)) : 0.02;
       this.vx += this.moveX * accel;
       this.vz += this.moveZ * accel;
     }
     if (swimming) this.vy += 0.045;
-    else if (this.jump && this.onGround) this.vy = 0.42;
+    else if (this.jump && this.onGround && !hopping) this.vy = 0.42;
     if (this.climb && this.hitWall) this.vy = Math.max(this.vy, 0.2);
     if (this.def.type === MobType.Pickhuhn && !this.onGround && this.vy < 0) this.vy *= 0.65;
     const r = moveBox(world, this.box(), this.vx, this.vy, this.vz, 0.6, this.onGround);
@@ -192,11 +194,22 @@ export class Mob {
       this.fallDistance = 0;
     }
     this.vy = swimming ? this.vy * 0.8 - 0.02 : (this.vy - 0.08) * 0.98;
-    this.vx *= slip;
-    this.vz *= slip;
+    if (!hopping || this.onGround) {
+      this.vx *= slip;
+      this.vz *= slip;
+    }
     if (Math.abs(this.vx) < 0.003) this.vx = 0;
     if (Math.abs(this.vz) < 0.003) this.vz = 0;
     return landed;
+  }
+
+  /** Steppenhüpfer: Jeder Schritt ist ein Satz; in der Luft trägt der Schwung. */
+  private hop(): void {
+    if (!this.onGround || this.moveSpeed <= 0) return;
+    const l = Math.hypot(this.moveX, this.moveZ) || 1;
+    this.vy = this.jump || this.hitWall ? 0.46 : 0.27;
+    this.vx = (this.moveX / l) * this.moveSpeed * 2.1;
+    this.vz = (this.moveZ / l) * this.moveSpeed * 2.1;
   }
 
   /** Dreht den Körper weich in Richtung `yaw`. */
