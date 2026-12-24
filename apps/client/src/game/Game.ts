@@ -112,6 +112,8 @@ import {
   foundToasts,
   zooming,
   potInfo,
+  catchToast,
+  fishRecords,
 } from '../ui/state';
 import { ChunkStreamer } from '../world/ChunkStreamer';
 import { WorkerPool } from '../workers/WorkerPool';
@@ -252,6 +254,8 @@ export class Game {
     codex.value = new Set();
     foundToasts.value = [];
     chapterToast.value = null;
+    catchToast.value = null;
+    fishRecords.value = {};
     if (options.bench || options.daily !== undefined) this.sim.codex.enabled = false;
     this.player.onSwing = () => {
       this.swings++;
@@ -626,6 +630,7 @@ export class Game {
         break;
       case 'codex':
         codex.value = new Set(ev.ids);
+        fishRecords.value = ev.fish;
         break;
       case 'found':
         codex.value = new Set([...codex.value, ev.id]);
@@ -633,6 +638,11 @@ export class Game {
         // Im Buch selbst steht es schon; dort braucht es keinen Hinweis
         foundToasts.value = [...foundToasts.value.slice(-5), ev.id];
         this.sound.page();
+        break;
+      case 'catch':
+        catchToast.value = { fish: ev.fish, cm: ev.cm, best: ev.best, first: ev.first, at: performance.now() };
+        if (ev.best) fishRecords.value = { ...fishRecords.value, [ev.fish]: ev.cm };
+        this.sound.play('pickup');
         break;
       case 'chapter':
         chapterToast.value = { chapter: ev.chapter, step: ev.step };

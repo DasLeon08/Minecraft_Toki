@@ -125,6 +125,9 @@ export const goalToast = signal<string | null>(null);
 export const codex = signal<ReadonlySet<string>>(new Set());
 export const foundToasts = signal<string[]>([]);
 export const chapterToast = signal<{ chapter: ChapterId; step: number } | null>(null);
+/** Rekorde je Fischart (Zentimeter) und der letzte Fang. */
+export const fishRecords = signal<Readonly<Record<string, number>>>({});
+export const catchToast = signal<{ fish: string; cm: number; best: boolean; first: boolean; at: number } | null>(null);
 /** Anvisierte Kochstelle: Zutaten, Feuer, Restzeit in Sekunden. */
 export const potInfo = signal<{ items: number[]; burning: boolean; ready: boolean; served: number; left: number } | null>(null);
 /** Blick durch das Fernglas. */

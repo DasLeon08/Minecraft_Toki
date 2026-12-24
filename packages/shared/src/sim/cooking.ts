@@ -9,6 +9,7 @@ import {
   BOWL,
   BREAD,
   CARROT,
+  COOKED_FISH,
   COOKED_GOLDBARSCH,
   COOKED_GRUNZEL,
   COOKED_HORNRIND,
@@ -17,6 +18,7 @@ import {
   COOKED_WOLLBOCK,
   DISHES,
   EGG,
+  FISH_ITEMS,
   GLOW_BERRY,
   GOLD_APPLE,
   MOSS_CLUMP,
@@ -65,6 +67,9 @@ add('fleisch', 5, RAW_WOLLBOCK, RAW_PICKHUHN, COOKED_WOLLBOCK, COOKED_PICKHUHN);
 add('fleisch', 3, EGG);
 add('fisch', 4, RAW_SILBERLING, COOKED_SILBERLING);
 add('fisch', 5, RAW_GOLDBARSCH, COOKED_GOLDBARSCH);
+add('fisch', 5, COOKED_FISH, ...Object.values(FISH_ITEMS));
+add('fisch', 8, FISH_ITEMS.schlammwels, FISH_ITEMS.farnhecht, FISH_ITEMS.tiefenaal);
+add('fisch', 16, FISH_ITEMS.bartkoenig);
 add('pilz', 3, BROWN_MUSHROOM);
 add('seltsam', 0, SPORE_POWDER, THORN, MOSS_CLUMP);
 ingredients.set(SPOT_MUSHROOM, { taste: 'pilz', value: 2, effect: Effect.Kraft });

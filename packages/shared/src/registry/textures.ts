@@ -410,6 +410,18 @@ export const TEXTURE_NAMES = [
   'kraeutertee',
   'festmahl',
   'bruehe',
+  'wiesenploetze',
+  'kupferkarausche',
+  'sandgruendling',
+  'eiszander',
+  'farnhecht',
+  'schlammwels',
+  'mondkarpfen',
+  'tiefenaal',
+  'sturmmakrele',
+  'blindling',
+  'bartkoenig',
+  'fisch_gebraten',
 ] as const;
 
 export type TextureName = (typeof TEXTURE_NAMES)[number];

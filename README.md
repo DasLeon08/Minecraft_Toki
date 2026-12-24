@@ -14,6 +14,7 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 - *Fernglas*: holt Entferntes heran (Kupfer und Glas)
 - *Steppenhüpfer*: scheues Reittier der Savanne. Anschleichen, mit Weizen zähmen, satteln; Springen halten lädt einen Riesensatz auf
 - *Kochstelle*: Zutaten direkt in den Topf werfen, Feuer machen, mit der Schale schöpfen. Die Mischung bestimmt eines von 13 Gerichten, Abwechslung macht satter, Blüten geben eine Wirkung
+- *13 Fischarten* je nach Biom, Tageszeit, Wetter und Höhle, mit Grösse und eigenem Rekord im Naturkundebuch; schnelles Anhauen bringt grössere Fische
 
 **Neu in 0.6.1: Bewegungen**
 - Schlagen, Abbauen, Essen, Bogenspannen, Laufen, Schleichen, Treffer und Umfallen neu animiert, für Hand, Figuren und Kreaturen

@@ -3,7 +3,8 @@ import { ObjKind, type ObjectEntity } from '../entity/objects';
 import { AABB } from '../physics/aabb';
 import { moveBox } from '../physics/move';
 import { FLUID_HEIGHT, FLUID_KIND, GLIMM_DUST, IS_OPAQUE, LANTERN, LILY_PAD, REED } from '../registry/blocks';
-import { ARMOR, BOOK, BOW, BOWL, FISHING_ROD, getItem, GOLD_COIN, LEATHER, maxDurability, RAW_GOLDBARSCH, RAW_SILBERLING, RUNE_CRYSTAL, STICK, THREAD } from '../registry/items';
+import { ARMOR, BOOK, BOW, BOWL, FISHING_ROD, getItem, GOLD_COIN, LEATHER, maxDurability, RUNE_CRYSTAL, STICK, THREAD } from '../registry/items';
+import { pickFish, type FishingSpot } from './fish';
 import type { ItemStack } from './inventory';
 import type { PlayerState } from './PlayerState';
 import type { Sim } from './Sim';
@@ -13,10 +14,6 @@ const BITE_TICKS = 32;
 const LINE = 30;
 
 type Entry = [weight: number, id: number, min: number, max: number];
-const FISH: Entry[] = [
-  [74, RAW_SILBERLING, 1, 1],
-  [26, RAW_GOLDBARSCH, 1, 1],
-];
 const TREASURE: Entry[] = [
   [20, RUNE_CRYSTAL, 1, 3],
   [18, GOLD_COIN, 2, 6],
@@ -37,10 +34,11 @@ const JUNK: Entry[] = [
   [6, ARMOR.leder[3], 1, 1],
 ];
 
-/** Würfelt einen Fang aus. */
-export function rollCatch(rand: () => number): ItemStack {
+/** Schätze (8 %) und Krempel (10 %); sonst beisst ein Fisch (null). */
+export function rollFind(rand: () => number): ItemStack | null {
   const roll = rand();
-  const list = roll < 0.82 ? FISH : roll < 0.9 ? TREASURE : JUNK;
+  if (roll < 0.82) return null;
+  const list = roll < 0.9 ? TREASURE : JUNK;
   let r = rand() * list.reduce((a, e) => a + e[0], 0);
   const e = list.find((k) => (r -= k[0]) <= 0) ?? list[0];
   const out: ItemStack = { id: e[1], count: e[2] + Math.floor(rand() * (e[3] - e[2] + 1)) };
@@ -48,6 +46,26 @@ export function rollCatch(rand: () => number): ItemStack {
   const max = maxDurability(out.id);
   if (max) out.damage = Math.floor(max * (0.3 + rand() * 0.6));
   return out;
+}
+
+/** Umstände dort, wo der Schwimmer liegt. */
+export function spotAt(sim: Sim, x: number, y: number, z: number): FishingSpot {
+  const sky = sim.world.getLight(Math.floor(x), Math.floor(y + 1), Math.floor(z)) >> 4;
+  return { biome: sim.biomeAt(Math.floor(x), Math.floor(z)), day: sim.dayFraction(), weather: sim.weather, cave: sky < 3 && y < 60 };
+}
+
+/** Holt den Fisch: merkt sich Rekorde und trägt ihn ins Naturkundebuch ein. */
+function landFish(sim: Sim, p: PlayerState, o: ObjectEntity): ItemStack {
+  const { fish, cm } = pickFish(spotAt(sim, o.x, o.y, o.z), () => sim.random(), o.punch / BITE_TICKS);
+  const best = p.fish.get(fish.id) ?? 0;
+  if (cm > best) p.fish.set(fish.id, cm);
+  sim.emit({ t: 'catch', fish: fish.id, cm, best: cm > best, first: best === 0 }, p.id);
+  sim.codex.find(p, `f:${fish.id}`);
+  if (p.fish.size >= 6) sim.goal(p, 'fischkenner');
+  if (fish.id === 'bartkoenig') sim.goal(p, 'bartkoenig');
+  // Grosse Brocken bringen mehr Erfahrung
+  sim.dropXp(1 + Math.floor(cm / 30) + (fish.weight < 5 ? 40 : 0), p.x, p.y + 0.6, p.z);
+  return { id: fish.item, count: 1 };
 }
 
 const waitTicks = (sim: Sim): number => 90 + sim.rand(360);
@@ -82,11 +100,12 @@ function reel(sim: Sim, p: PlayerState, o: ObjectEntity): void {
     if (mob.def.heavy < 0.8) pull(mob, 0.09);
     wear = 3;
   } else if (o.punch > 0) {
-    const e = sim.spawnItem(rollCatch(() => sim.random()), o.x, o.y + 0.2, o.z, false);
+    const find = rollFind(() => sim.random());
+    if (find) sim.dropXp(1 + sim.rand(5), p.x, p.y + 0.6, p.z);
+    const e = sim.spawnItem(find ?? landFish(sim, p, o), o.x, o.y + 0.2, o.z, false);
     pull(e, 0.085);
     e.pickupDelay = 6;
     e.line = p.id;
-    sim.dropXp(1 + sim.rand(5), p.x, p.y + 0.6, p.z);
     sim.goal(p, 'angeln');
     sim.particles('splash', o.x, o.y + 0.1, o.z, 14);
     wear = 1;

@@ -1,6 +1,6 @@
 /** Texturen für die Neuheiten aus Version 0.7. */
 import type { TextureName } from '../registry/textures';
-import { patches, S, sprite, type Painter } from './canvas';
+import { patches, S, shade, sprite, type Painter } from './canvas';
 
 /** Blick von oben in den Topf: eiserner Rand, darin Brühe mit schwimmenden Stücken (oder leer). */
 const potTop = (broth: number[] | null, bits: readonly number[] = []): Painter => (c, rng) => {
@@ -56,6 +56,14 @@ const FISH = 0xd8e0ea;
 const SHROOM = 0xd8b890;
 const RED = 0xd23a34;
 
+/** Drei Körperformen: schlank mit Gabelschwanz, breit und rund, lang wie eine Schlange. */
+const SLIM = ['', '', '', '', '..........ff....', 'f....mmmmmff....', 'ff.mmllllllmmm..', '.ffmlllllllmmek.', '.ffmsmsmsmsmmmm.', 'ff.mmbbbbbbbmm..', 'f....mmbbbmm....', '......ff........'];
+const ROUND = ['', '', '......ffff......', '.....fffmmm.....', 'f...mmmlllmmm...', 'ff.mmllllllmmm..', '.ffmlllllllmmek.', '.ffmlslslslmmmm.', '.ffmsmsmsmsmmm..', 'ff.mmbbbbbbmm...', 'f...mmbbbbmm....', '......fff.......', '.......f........'];
+const LONG = ['', '', '......mmmm......', '....mmllllmm....', '...mlls..sllm...', '..mlls....sllm..', '..mls......slm..', '..mls...mmmsllm.', '..mlls.mllllllk.', '...mllsmsbbbmmm.', '....mmmm........', '.....ff.........'];
+const PIKE = ['', '', '', '', '...........f....', 'f.......mfffm...', 'ff.mmmmmmmmmmmm.', '.ffmllllllllmmek', '.ffmslslslslmmmm', 'ff.mbbbbbbbbbbm.', 'f...mmff...ff...'];
+const CATFISH = ['', '', '', '......ff........', '.....mmmmmmm....', 'f..mmmllllmmmm..', 'ff.mlllllllmmek.', '.ffmslslsllmmmmk', '.ffmbbbbbbbbmmw.', 'ff.mmbbbbbbmm.w.', 'f....ff..ff..w..', '..............w.'];
+const kind = (rows: string[], m: number, l: number, f: number, b: number, eye = 0x141418, w = 0x4a3a2a): Painter => sprite(rows, { m, l, f, b, s: shade(m, 0.8), e: 0xffffff, k: eye, w });
+
 export const NACHT_ITEM_PAINTERS: Partial<Record<TextureName, Painter>> = {
   gemuesesuppe: bowl(0xe0a83c, 0xf0c668, [[5, 6, CARROT], [9, 7, GREEN], [4, 8, GREEN], [7, 8, CARROT], [10, 6, CARROT]]),
   bauerntopf: bowl(0x9a5a28, 0xb8743c, [[5, 6, MEAT], [8, 7, CARROT], [4, 7, 0xf0dca0], [10, 7, MEAT], [7, 8, GREEN]]),
@@ -69,6 +77,18 @@ export const NACHT_ITEM_PAINTERS: Partial<Record<TextureName, Painter>> = {
   beerengruetze: bowl(0xa81c44, 0xc83a60, [[5, 6, 0xe85a80], [9, 7, 0x7a1030], [7, 8, 0xe85a80], [10, 6, 0xffa8c0]]),
   kraeutertee: sprite(['', '....w...w.......', '...w...w........', '....w...w.......', '', '..kkkkkkkkkk....', '..kgGgggGggkkk..', '..kwggggggwk.k..', '..kwwwwwwwwk.k..', '..kwwwwwwsskkk..', '..kwwwwwwssk....', '...kwwwwssk.....', '...kkkkkkkk.....', '.ssssssssssss...'], { k: 0x4a6a7a, w: 0xe8f0f2, s: 0xb4c4cc, g: 0x8aa83a, G: 0xb8d060 }),
   festmahl: bowl(0xc8742c, 0xe8a048, [[4, 7, CARROT], [6, 5, MEAT], [8, 5, 0xf6e6b8], [9, 6, GREEN], [6, 7, RED], [10, 7, FISH], [5, 8, GREEN], [8, 8, 0xffe27a], [11, 8, CARROT]]),
+  wiesenploetze: kind(SLIM, 0x7a9a4a, 0xa8c46a, 0xd8643a, 0xeef0d0),
+  kupferkarausche: kind(ROUND, 0xb0602c, 0xe08c4a, 0x8a4420, 0xf4c890),
+  sandgruendling: kind(SLIM, 0xb89a5c, 0xdcc488, 0x9a7c40, 0xf6ecc8),
+  eiszander: kind(PIKE, 0x8ab4cc, 0xc4e2f0, 0x5a8cb0, 0xf4fafc),
+  farnhecht: kind(PIKE, 0x3a6a34, 0x6a9c4a, 0x8a5a2a, 0xd8e0a8),
+  schlammwels: kind(CATFISH, 0x54483a, 0x74644e, 0x3e342a, 0xb0a084),
+  mondkarpfen: kind(ROUND, 0x8a9cd0, 0xdce6ff, 0x5a6ab0, 0xf6f8ff, 0x2a3a8a),
+  tiefenaal: kind(LONG, 0x23304a, 0x3e5478, 0x16203a, 0x6a88b0, 0x8ae0f0),
+  sturmmakrele: kind(SLIM, 0x2a5a78, 0x5a98b8, 0xe8d04a, 0xe8f0f4),
+  blindling: kind(SLIM, 0xe0b8b0, 0xf6dcd4, 0xd090a0, 0xfff4f0, 0xe0b8b0),
+  bartkoenig: kind(CATFISH, 0x9a7420, 0xe0b840, 0x6a3a7a, 0xf8e8a8, 0x141418, 0xffffff),
+  fisch_gebraten: kind(SLIM, 0x8a5426, 0xbc7c3c, 0x6e3e1a, 0xe0b070),
   bruehe: bowl(0x6a7a3a, 0x86964a, [[5, 6, 0x9a4a8a], [9, 7, 0x3a4a20], [7, 8, 0xb0c060], [10, 6, 0x3a4a20], [4, 8, 0x9a4a8a]]),
   // Messingrohr in zwei Auszügen, vorn die Linse
   fernglas: sprite(

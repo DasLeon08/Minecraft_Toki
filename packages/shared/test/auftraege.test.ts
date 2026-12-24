@@ -172,7 +172,9 @@ describe('Handel mit Ansehen', () => {
     for (let prof = 0; prof < PROFESSIONS.length; prof++)
       for (let seed = 1; seed < 40; seed++) {
         const l = [0, 1, 2, 3].map((k) => tradesFor(prof, seed, k));
-        expect(l.map((x) => x.length)).toEqual([5, 5, 6, 7]);
+        // Fischer kaufen zusätzlich eine seltene Art und den Bartkönig
+        const extra = PROFESSIONS[prof] === 'Fischer' ? 2 : 0;
+        expect(l.map((x) => x.length)).toEqual([5, 5, 6, 7].map((n) => n + extra));
         for (let k = 1; k < 4; k++)
           l[k - 1].forEach((o, i) => {
             expect(l[k][i].result).toEqual(o.result);

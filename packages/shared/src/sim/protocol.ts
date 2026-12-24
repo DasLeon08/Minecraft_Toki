@@ -186,7 +186,9 @@ export type ServerEvent =
   /** Ort auf der Karte eintragen (Auftrag). */
   | { t: 'mark'; x: number; z: number; name: string }
   /** Naturkundebuch: ganzer Stand (beim Beitreten) bzw. ein neuer Eintrag; `+` am Ende = Zusatzwissen. */
-  | { t: 'codex'; ids: string[] }
+  | { t: 'codex'; ids: string[]; fish: Record<string, number> }
+  /** Fisch an der Angel: Art und Grösse, `best` = persönlicher Rekord. */
+  | { t: 'catch'; fish: string; cm: number; best: boolean; first: boolean }
   | { t: 'found'; id: string }
   /** Kapitel zu einem bzw. zwei Dritteln oder ganz gefüllt (`step` 0–2): Belohnung liegt im Inventar. */
   | { t: 'chapter'; chapter: ChapterId; step: number }

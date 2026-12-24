@@ -5,7 +5,7 @@ import { spawnWater } from '../src/mobs/water';
 import { BoatBody } from '../src/physics/boat';
 import { AIR, isWater, LILY_PAD, STONE, WATER } from '../src/registry/blocks';
 import { BOAT, COOKED_SILBERLING, FISHING_ROD, getItem, RAW_SILBERLING } from '../src/registry/items';
-import { rollCatch } from '../src/sim/fishing';
+import { rollFind } from '../src/sim/fishing';
 import type { PlaceHit } from '../src/sim/placement';
 import type { ServerEvent } from '../src/sim/protocol';
 import { Sim } from '../src/sim/Sim';
@@ -246,10 +246,13 @@ describe('Angeln', () => {
     const rng = new Rng(9);
     let fish = 0;
     for (let i = 0; i < 2000; i++) {
-      const c = rollCatch(() => rng.next());
+      const c = rollFind(() => rng.next());
+      if (!c) {
+        fish++; // ein Fisch, die Art hängt vom Ort ab
+        continue;
+      }
       expect(getItem(c.id)).toBeDefined();
       expect(c.count).toBeGreaterThan(0);
-      if (getItem(c.id)?.food) fish++;
     }
     expect(fish / 2000).toBeGreaterThan(0.75);
     expect(getItem(COOKED_SILBERLING)?.food?.hunger).toBe(5);

@@ -49,6 +49,7 @@ import {
   LUMIT,
   MOSS_CLUMP,
   PAPER,
+  FISH_ITEMS,
   RAW_GOLDBARSCH,
   RAW_SILBERLING,
   RUNE_CRYSTAL,
@@ -61,6 +62,7 @@ import {
   WHEAT_ITEM,
   WHEAT_SEEDS,
 } from '../registry/items';
+import { FISHES } from '../sim/fish';
 import { Rng } from '../util/hash';
 import { Rune } from '../sim/runes';
 import type { ItemStack } from '../sim/inventory';
@@ -135,6 +137,12 @@ export function tradesFor(profession: number, seed: number, standing = 0): Trade
   const sells = pick(pool.sells, 2);
   const buys = pick(pool.buys, 3);
   const offers = [...sells, ...buys];
+  // Jeder Fischer sammelt eine seltene Art – und alle träumen vom Bartkönig
+  if (PROFESSIONS[profession % PROFESSIONS.length] === 'Fischer') {
+    const rare = FISHES.filter((f) => f.weight < 40 && f.weight > 2 && f.item !== RAW_GOLDBARSCH);
+    const f = rare[(seed >>> 5) % rare.length];
+    offers.push(sell(f.item, 1, f.weight < 23 ? 4 : 3, 4), sell(FISH_ITEMS.bartkoenig, 1, 24, 1));
+  }
   // Neue Angebote kommen hinten dazu: Die Zähler des laufenden Tages gelten weiter
   if (standing >= 2) offers.push(...pick(pool.buys.filter((o) => !buys.includes(o)), 1));
   if (standing >= 3) offers.push(pool.best);

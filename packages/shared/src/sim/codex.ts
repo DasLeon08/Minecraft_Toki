@@ -46,6 +46,7 @@ const LAST: Record<ChapterId, ItemStack> = {
   gestein: { id: LUMIT, count: 4 },
   orte: { id: SKETCH, count: 3 },
   kueche: { id: GOLD_APPLE, count: 2 },
+  fische: { id: RUNE_CRYSTAL, count: 10 },
 };
 export function codexReward(chapter: ChapterId, step: number): CodexReward {
   if (step === 0) return { xp: 20, items: [{ id: GOLD_COIN, count: 4 }] };
@@ -70,7 +71,7 @@ export class Codex {
     for (const p of this.sim.players.values()) {
       if (p.codexNew) {
         p.codexNew = false;
-        this.sim.emit({ t: 'codex', ids: [...p.codex] }, p.id);
+        this.sim.emit({ t: 'codex', ids: [...p.codex], fish: Object.fromEntries(p.fish) }, p.id);
       }
       if (p.dead || p.sleeping || (this.sim.tickCount + p.id) % EVERY !== 0) continue;
       const seen = this.lookingAt(p);

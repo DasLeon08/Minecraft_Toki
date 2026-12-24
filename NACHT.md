@@ -5,7 +5,6 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 
 ## Ideenliste (nach Nutzen sortiert)
 
-5. **Fischarten** – je nach Biom, Tageszeit und Wetter, mit Grösse und Rekord
 6. **Himmelsereignisse** – Sternschnuppennacht mit Einschlägen, Nebelmorgen, Sandsturm
 7. **Kletterseil und Seilrutsche** – neue Fortbewegung über Schluchten und in Höhlen
 8. **Nachtansturm aufs Dorf** – mit Glocke, Fackeln und Siedlern verteidigen
@@ -37,6 +36,9 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
    Feuer, warten, mit der Schale schöpfen. 13 Gerichte je nach Mischung, eigenes Kapitel im Naturkundebuch.
    Rezept: 5 Kupferbarren, 2 Bruchstein, 1 Stamm.
    *Testen:* fünf ganz verschiedene Zutaten kochen, das gibt ein Festmahl. Mit einer Blüte würzen.
+5. **Fischarten** – 13 Arten, jede mit eigenem Ort, eigener Zeit und eigenem Wetter. Grösse in Zentimetern, eigener
+   Rekord, Kapitel im Naturkundebuch. Wer schnell anhaut, fängt grössere. Fischer kaufen je eine seltene Art.
+   *Testen:* nachts im Sumpf angeln (Schlammwels). Der seltenste, der Bartkönig, beisst nur bei Sonnenaufgang.
 
 ## Fragen an Leon
 

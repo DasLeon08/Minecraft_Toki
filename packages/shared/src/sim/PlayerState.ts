@@ -4,6 +4,7 @@ import { addToSlots, cloneStack, PlayerInventory, type ItemStack, type Slot, typ
 import { Effect, EFFECTS, type ActiveEffect } from './effects';
 import { isCodexId } from './codex';
 import { unpackMeal } from './cooking';
+import { fishDef } from './fish';
 import { GOALS } from './goals';
 import { cleanOrders, orderView, type ActiveOrder, type OrderView } from './orders';
 import { Rune, runeLevel } from './runes';
@@ -72,6 +73,8 @@ export interface PlayerPersist {
   runeSeed?: number;
   goals?: string[];
   codex?: string[];
+  /** Rekorde: [Fischart, Zentimeter]. */
+  fish?: [string, number][];
   score?: number;
   bornAt?: number;
   cheated?: boolean;
@@ -140,6 +143,8 @@ export class PlayerState {
   /** Naturkundebuch: entdeckte Einträge, und ob der Client den ganzen Stand noch braucht. */
   readonly codex = new Set<string>();
   codexNew = true;
+  /** Grösster Fang je Fischart (Zentimeter). */
+  readonly fish = new Map<string, number>();
   /** Was gerade im Blick ist (Naturkundebuch). */
   gaze: string | null = null;
   orders: ActiveOrder[] = [];
@@ -542,6 +547,7 @@ export class PlayerState {
       runeSeed: this.runeSeed,
       goals: [...this.goals],
       codex: this.codex.size ? [...this.codex] : undefined,
+      fish: this.fish.size ? [...this.fish] : undefined,
       score: this.score,
       bornAt: this.bornAt,
       cheated: this.cheated || undefined,
@@ -578,6 +584,11 @@ export class PlayerState {
     for (const g of Array.isArray(p.goals) ? p.goals : []) if (GOALS.some((d) => d.id === g)) this.goals.add(g);
     this.codex.clear();
     for (const id of Array.isArray(p.codex) ? p.codex.slice(0, 1000) : []) if (typeof id === 'string' && isCodexId(id)) this.codex.add(id);
+    this.fish.clear();
+    for (const e of Array.isArray(p.fish) ? p.fish.slice(0, 100) : []) {
+      const def = Array.isArray(e) ? fishDef(String(e[0])) : undefined;
+      if (def && Number.isFinite(e[1])) this.fish.set(def.id, Math.max(1, Math.min(def.size[1], Math.round(e[1]))));
+    }
     this.codexNew = true;
     this.score = Math.max(0, Math.floor(Number(p.score) || 0));
     if (Number.isFinite(p.bornAt)) this.bornAt = p.bornAt!;

@@ -387,6 +387,25 @@ export const DISHES = {} as Record<DishKey, number>;
 for (const key of Object.keys(DISH_NAMES) as DishKey[])
   DISHES[key] = food(key, DISH_NAMES[key], key === 'kraeutertee' ? 0 : 6, 4, { leftover: BOWL, always: key === 'kraeutertee' }, { maxStack: 16, dish: true, inCatalog: false });
 
+/** Fischarten (roh); wo und wann sie beissen, steht in `sim/fish.ts`. */
+const FISH_KINDS = {
+  wiesenploetze: ['Wiesenplötze', 2],
+  kupferkarausche: ['Kupferkarausche', 2],
+  sandgruendling: ['Sandgründling', 1],
+  eiszander: ['Eiszander', 3],
+  farnhecht: ['Farnhecht', 4],
+  schlammwels: ['Schlammwels', 4],
+  mondkarpfen: ['Mondkarpfen', 3],
+  tiefenaal: ['Tiefenaal', 3],
+  sturmmakrele: ['Sturmmakrele', 3],
+  blindling: ['Höhlenblindling', 1],
+  bartkoenig: ['Bartkönig', 6],
+} as const;
+export type FishKey = keyof typeof FISH_KINDS;
+export const FISH_ITEMS = {} as Record<FishKey, number>;
+for (const key of Object.keys(FISH_KINDS) as FishKey[]) FISH_ITEMS[key] = food(key, FISH_KINDS[key][0], FISH_KINDS[key][1], 0.5);
+export const COOKED_FISH = food('fisch_gebraten', 'Gebratener Fisch', 6, 8);
+
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [
   [WHEAT, WHEAT_SEEDS],

@@ -135,7 +135,14 @@ test('Angeln: auswerfen, auf den Biss warten, Fang einholen', async ({ page }) =
     const b = (window as any).__bc;
     for (let i = 0; i < 1500 && !b.fishing().bite; i++) b.tick();
   });
-  await page.evaluate(() => (window as any).__bc.send({ t: 'useRod' }));
+  // Kein Krempel, sondern ein Fisch: Grösse und Rekord werden gemeldet
+  await page.evaluate(() => {
+    const b = (window as any).__bc;
+    b.sim().random = () => 0.4;
+    b.send({ t: 'useRod' });
+    delete b.sim().random;
+  });
+  await expect(page.locator('.catch-toast')).toContainText(/\d+ cm · dein erster!/);
   await page.waitForFunction(() => (window as any).__bc.goals().includes('angeln'));
   await page.waitForFunction(() => (window as any).__bc.state().main.filter(Boolean).length > 1);
   expect(errors).toEqual([]);

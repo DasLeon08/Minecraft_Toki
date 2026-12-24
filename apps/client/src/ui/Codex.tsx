@@ -9,6 +9,7 @@ import {
   codexFor,
   codexReward,
   defs,
+  fishDef,
   getBlock,
   getItem,
   getItemByKey,
@@ -26,7 +27,7 @@ import { currentGame } from './controller';
 import { itemIcon } from './icons';
 import { PixelText } from './PixelText';
 import { drawPortrait } from './portrait';
-import { chapterToast, codex, foundToasts, screen, textureVersion } from './state';
+import { catchToast, chapterToast, codex, fishRecords, foundToasts, screen, textureVersion } from './state';
 
 const firstBlock = (e: CodexEntry): number => defs.find((d) => d?.key === `bc:${e.blocks?.[0]}`)?.id ?? 0;
 /** Bild eines Eintrags als Item-ID (Kreaturen haben eigene Bilder). */
@@ -151,6 +152,33 @@ function BlockFacts({ entry }: { entry: CodexEntry }) {
   );
 }
 
+function FishFacts({ entry }: { entry: CodexEntry }) {
+  const f = fishDef(entry.fish!)!;
+  const best = fishRecords.value[f.id];
+  return (
+    <div class="codex-facts">
+      <div class="codex-row">
+        <span>Ort</span>
+        <b>{f.where}</b>
+      </div>
+      <div class="codex-row">
+        <span>Beisst</span>
+        <b>{f.when}</b>
+      </div>
+      <div class="codex-row">
+        <span>Grösse</span>
+        <b>
+          {f.size[0]} bis {f.size[1]} cm
+        </b>
+      </div>
+      <div class="codex-row">
+        <span>Dein Rekord</span>
+        <b>{best ? `${best} cm` : 'noch keiner'}</b>
+      </div>
+    </div>
+  );
+}
+
 function Detail({ entry }: { entry: CodexEntry }) {
   void textureVersion.value;
   const known = codex.value.has(entry.id);
@@ -162,6 +190,7 @@ function Detail({ entry }: { entry: CodexEntry }) {
         <p>{known ? entry.text : entry.hint}</p>
         {known && entry.mob !== undefined && <MobFacts entry={entry} close={codex.value.has(knows(entry.id))} />}
         {known && entry.blocks && <BlockFacts entry={entry} />}
+        {known && entry.fish && <FishFacts entry={entry} />}
       </div>
     </div>
   );
@@ -246,6 +275,29 @@ export function CodexScreen() {
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Fang an der Angel: Art, Grösse und ob es ein Rekord ist. */
+export function CatchToast() {
+  const c = catchToast.value;
+  useEffect(() => {
+    if (!c) return;
+    const t = setTimeout(() => (catchToast.value = null), 4200);
+    return () => clearTimeout(t);
+  }, [c]);
+  const f = c && fishDef(c.fish);
+  if (!c || !f) return null;
+  return (
+    <div class={`catch-toast ${c.best && !c.first ? 'best' : ''}`} key={c.at}>
+      <img src={itemIcon(f.item)} alt="" />
+      <span>
+        <b>{codexEntry(`f:${f.id}`)?.name}</b>
+        <small>
+          {c.cm} cm{c.first ? ' · dein erster!' : c.best ? ' · neuer Rekord!' : ` · Rekord ${fishRecords.value[f.id]} cm`}
+        </small>
+      </span>
     </div>
   );
 }

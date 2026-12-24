@@ -4,8 +4,9 @@ import { Biome } from '../gen/biomes';
 import type { LandmarkKind } from '../gen/landmarks';
 import { MobType } from '../mobs/registry';
 import type { DishKey } from '../registry/items';
+import type { FishId } from './fish';
 
-export type ChapterId = 'kreaturen' | 'pflanzen' | 'gestein' | 'orte' | 'kueche';
+export type ChapterId = 'kreaturen' | 'pflanzen' | 'gestein' | 'orte' | 'kueche' | 'fische';
 
 export interface CodexEntry {
   id: string;
@@ -23,6 +24,8 @@ export interface CodexEntry {
   biome?: Biome;
   cave?: CaveZone;
   landmark?: LandmarkKind;
+  /** Fischart (siehe `fish.ts`). */
+  fish?: FishId;
   /** Wird im Spiel ausdrücklich gemeldet (Dorf, Verlies …). */
   event?: true;
   /** Kommt erst in Welten ab dieser Generator-Version vor. */
@@ -41,12 +44,14 @@ export const CHAPTERS: readonly Chapter[] = [
   { id: 'pflanzen', name: 'Pflanzen', intro: 'Alles, was wächst. Ansehen genügt, abbauen geht auch.', icon: 'sonnenkelch' },
   { id: 'gestein', name: 'Gestein', intro: 'Was unter deinen Füssen liegt, von Lehm bis Lumit.', icon: 'kohleerz' },
   { id: 'orte', name: 'Orte', intro: 'Landschaften und Bauwerke, die du betreten hast.', icon: 'kompass' },
+  { id: 'fische', name: 'Fische', intro: 'Jede Art hat ihren Ort und ihre Zeit. Zieh die Angel ein, sobald der Schwimmer untertaucht: Wer schnell ist, fängt die Grossen.', icon: 'goldbarsch_roh' },
   { id: 'kueche', name: 'Küche', intro: 'Wirf an einer Kochstelle Zutaten in den Topf und schöpfe mit einer Schale. Was hineinkommt, bestimmt das Gericht.', icon: 'kochstelle' },
 ];
 
 const mob = (type: MobType, id: string, name: string, hint: string, text: string, gen?: number): CodexEntry => ({ id: `k:${id}`, chapter: 'kreaturen', name, mob: type, hint, text, gen });
 const plant = (id: string, name: string, blocks: string[], hint: string, text: string, gen?: number): CodexEntry => ({ id: `p:${id}`, chapter: 'pflanzen', name, blocks, hint, text, gen });
 const rock = (id: string, name: string, blocks: string[], hint: string, text: string, gen?: number): CodexEntry => ({ id: `g:${id}`, chapter: 'gestein', name, blocks, hint, text, gen });
+const fish = (id: FishId, name: string, icon: string, hint: string, text: string, gen?: number): CodexEntry => ({ id: `f:${id}`, chapter: 'fische', name, icon, fish: id, hint, text, gen });
 const dish = (id: DishKey, name: string, hint: string, text: string): CodexEntry => ({ id: `e:${id}`, chapter: 'kueche', name, icon: id, hint, text });
 const place = (id: string, name: string, icon: string, hint: string, text: string, where: Partial<CodexEntry>): CodexEntry => ({ id: `o:${id}`, chapter: 'orte', name, icon, hint, text, ...where });
 
@@ -170,4 +175,19 @@ export const CODEX: readonly CodexEntry[] = [
   dish('kraeutertee', 'Kräutertee', 'Nur Blüten und Kräuter.', 'Macht nicht satt, aber die Wirkung der Blüten hält doppelt so lange wie in einer Mahlzeit.'),
   dish('festmahl', 'Festmahl', 'Von allem etwas: mindestens fünf verschiedene Zutaten.', 'Ein Topf, für den man die halbe Welt bereist hat. Er macht satt und heilt.'),
   dish('bruehe', 'Zweifelhafte Brühe', 'Dorn, Sporen und Moos gehören eigentlich nicht ins Essen.', 'Man kann es essen. Man sollte es nicht. Aber jetzt weiss man es wenigstens.'),
+
+  // --- Fische --------------------------------------------------------------
+  fish('silberling', 'Silberling', 'silberling_roh', 'Beisst fast überall.', 'Klein, flink und nie allein. Wer einen am Haken hat, hat den ganzen Schwarm erschreckt.'),
+  fish('goldbarsch', 'Goldbarsch', 'goldbarsch_roh', 'Glänzt in der Sonne.', 'Steht gern dort, wo das Licht bis zum Grund reicht. Schmeckt so gut, wie er aussieht.'),
+  fish('wiesenploetze', 'Wiesenplötze', 'wiesenploetze', 'Mag Regen über offenen Wiesen.', 'Wenn Tropfen Käfer vom Gras ins Wasser spülen, kommt sie an die Oberfläche. Angler freuen sich über schlechtes Wetter.'),
+  fish('kupferkarausche', 'Kupferkarausche', 'kupferkarausche', 'Liebt warme Tage zwischen Akazien und Birken.', 'Ihre Schuppen klimpern, wenn man sie schüttelt. Bitte nicht schütteln.', 3),
+  fish('sandgruendling', 'Sandgründling', 'sandgruendling', 'Vergräbt sich am Strand und in Oasen.', 'Kaum grösser als eine Hand und so gut getarnt, dass man ihn erst am Haken sieht.'),
+  fish('eiszander', 'Eiszander', 'eiszander', 'Fühlt sich im kalten Wasser wohl.', 'Seine Augen leuchten im trüben Schmelzwasser. Er jagt langsam, aber er jagt immer.'),
+  fish('farnhecht', 'Farnhecht', 'farnhecht', 'Lauert in der Dämmerung zwischen Pflanzen.', 'Steht reglos im Kraut wie ein versunkener Ast. Bis er es nicht mehr tut.', 3),
+  fish('schlammwels', 'Schlammwels', 'schlammwels', 'Wühlt im Sumpf, wenn es dunkel oder nass ist.', 'Findet mit seinen Barteln alles, was andere übersehen. Erzählungen über seine Grösse sind selten übertrieben.'),
+  fish('mondkarpfen', 'Mondkarpfen', 'mondkarpfen', 'Steigt in klaren Nächten auf.', 'Er schimmert blass wie der Mond selbst. Bei Wolken bleibt er am Grund und wartet auf die nächste gute Nacht.'),
+  fish('tiefenaal', 'Tiefenaal', 'tiefenaal', 'Kommt nachts aus der Tiefe des Ozeans.', 'Tagsüber hat ihn noch niemand gesehen. Seine Augen reflektieren selbst das schwächste Licht.'),
+  fish('sturmmakrele', 'Sturmmakrele', 'sturmmakrele', 'Nur für Leute, die bei Gewitter am Meer stehen.', 'Je höher die Wellen, desto wilder springt sie. Danach riecht alles nach Salz und Donner.'),
+  fish('blindling', 'Höhlenblindling', 'blindling', 'Lebt, wo nie die Sonne hinkommt.', 'Augen braucht er keine. Er spürt jede Bewegung im Wasser, auch die der Schnur.'),
+  fish('bartkoenig', 'Bartkönig', 'bartkoenig', 'Alte Angler sprechen leise von ihm. Bei Sonnenaufgang.', 'Man sagt, es gebe nur einen. Man sagt auch, er lasse sich nur fangen, wenn er gerade Lust dazu hat.', 3),
 ];

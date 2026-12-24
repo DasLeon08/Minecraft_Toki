@@ -31,7 +31,7 @@ import { EffectList } from './Effects';
 import { SignScreen } from './SignScreen';
 import { Button } from './Button';
 import { DailyEnd, DailyHud, DailyScreen } from './DailyScreens';
-import { CodexScreen, CodexToasts } from './Codex';
+import { CatchToast, CodexScreen, CodexToasts } from './Codex';
 import { PixelText } from './PixelText';
 import { PotInfo } from './PotInfo';
 import { TouchControls } from './TouchControls';
@@ -589,6 +589,7 @@ function Hud() {
       {playing && <PotInfo />}
       <GoalToast />
       <CodexToasts />
+      {playing && <CatchToast />}
       {buildInfo.value && <BuildBar info={buildInfo.value} />}
       {bossInfo.value && <BossBar />}
       <DailyHud />

@@ -152,6 +152,7 @@ der Kampf dreht sich um Licht, das die Spieler entzünden und die Motte wieder f
 | `huepfer` / Steppenhüpfer | riesige Springmaus mit Quastenschwanz; springt statt zu laufen, lädt Riesensätze auf |
 | Sattel | Ledersattel mit türkiser Decke und Steigbügeln |
 | Kochstelle | Eisentopf auf vier Steinen; kein Fenster, alles geschieht am Block (`sim/cooking.ts`) |
+| Fischarten | Silberling, Goldbarsch, Wiesenplötze, Kupferkarausche, Sandgründling, Eiszander, Farnhecht, Schlammwels, Mondkarpfen, Tiefenaal, Sturmmakrele, Höhlenblindling, Bartkönig (`sim/fish.ts`) |
 | Gerichte | Gemüsesuppe, Bauerntopf, Jägertopf, Grillplatte, Fischsuppe, Meeresallerlei, Pilzpfanne, Kornbrei, Süsser Brei, Beerengrütze, Kräutertee, Festmahl, Zweifelhafte Brühe |
 
 Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –
