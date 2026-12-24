@@ -107,6 +107,10 @@ test('Punkte, Tage, Erfolge und Ereignisse werden gemeldet – im Kreativmodus n
   await page.evaluate(() => {
     const b = window.__bc;
     b.mobSpawning(false);
+    // Entdeckungen fürs Naturkundebuch geben ebenfalls Punkte; hier wird genau gerechnet
+    const p = b.sim().getPlayer(1);
+    b.sim().codex.enabled = false;
+    p.score = 0;
     b.addXp(120);
     b.setTime(b.time + 24000 * 3);
     b.tick(25);

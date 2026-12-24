@@ -41,6 +41,9 @@ Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
 
 - **Soll das Spiel auf Toki auch als «spielbar am Handy» gelten?** Annahme: ja, darum kommt die
   Handy-Steuerung zuerst. Die Angaben für Toki selbst ändere ich erst, wenn du es live stellst.
+- **Sollen Entdeckungen im Naturkundebuch Punkte für die Bestenliste geben?** Annahme: ja, 2 je Eintrag plus die
+  Belohnungen (zusammen rund 850 für das ganze Buch, nur einmal je Welt). Abschalten geht mit einer Zeile in
+  `sim/codex.ts`.
 
 ## Probleme
 
