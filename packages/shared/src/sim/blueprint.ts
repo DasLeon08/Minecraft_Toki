@@ -95,11 +95,13 @@ export function rotateBlock(id: number, times: number): number {
     case 'stairs':
     case 'bed':
     case 'tafel':
+    case 'staender':
     case 'linse':
     case 'furnace':
       return four(4);
     case 'seil':
-      return s < 4 ? four(0) : id;
+    case 'rahmen':
+      return s < 4 ? stateOf(d.base, (s + r) & 3) : id;
     case 'seilrolle':
       return group(6, 1);
     case 'chest':
@@ -152,7 +154,7 @@ export function rotateBlueprint(b: Blueprint, times: number): Blueprint {
 }
 
 /** Zweite Hälfte von Tür oder Bett: kostet nichts und steht nie allein. */
-const isPartner = (id: number): boolean => (defs[id].kind === 'door' && defs[id].state >= 8) || (defs[id].kind === 'bed' && defs[id].state >= 4);
+const isPartner = (id: number): boolean => (defs[id].kind === 'door' && defs[id].state >= 8) || ((defs[id].kind === 'bed' || defs[id].kind === 'staender') && defs[id].state >= 4);
 
 /** Benötigtes Material: Item → Anzahl. */
 export function blueprintCost(b: Blueprint): Map<number, number> {
@@ -207,7 +209,7 @@ function dropHalves(b: Blueprint): void {
       for (let x = 0; x < b.w; x++) {
         const id = at(x, y, z);
         const k = id ? defs[id].kind : 'normal';
-        if ((k === 'door' || k === 'bed') && !canStay((i, j, l) => (k === 'door' && j === y - 1 && defs[id].state < 8 ? DIRT : at(i, j, l)), x, y, z, id)) b.cells[planIndex(b, x, y, z)] = AIR;
+        if ((k === 'door' || k === 'bed' || k === 'staender') && !canStay((i, j, l) => ((k === 'door' || k === 'staender') && j === y - 1 && defs[id].state < (k === 'door' ? 8 : 4) ? DIRT : at(i, j, l)), x, y, z, id)) b.cells[planIndex(b, x, y, z)] = AIR;
       }
 }
 
@@ -373,6 +375,7 @@ export class Builder {
           const c = { x: m.x + x, y: m.y + y, z: m.z + z, id };
           const def = defs[id];
           if (def.kind === 'door') attached.push([c, { ...c, y: c.y + 1, id: stateOf(def.base, def.state + 8) }]);
+          else if (def.kind === 'staender') attached.push([c, { ...c, y: c.y + 1, id: stateOf(def.base, def.state + 4) }]);
           else if (def.kind === 'bed') attached.push([c, { x: c.x + [0, 1, 0, -1][def.state & 3], y: c.y, z: c.z + [-1, 0, 1, 0][def.state & 3], id: stateOf(def.base, (def.state & 3) + 4) }]);
           else (needsSupport(id) ? attached : solid).push([c]);
         }

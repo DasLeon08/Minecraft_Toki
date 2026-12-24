@@ -3,7 +3,7 @@ import { boatSeat, getItem, type RemotePlayer, type World } from '@blockcraft/sh
 import type { MobRenderer } from './MobRenderer';
 import { layoutPixelText, GLYPH_HEIGHT } from '../ui/pixelFont';
 import type { BoxBatch } from './BoxBatch';
-import { drawModel, WANDERER, type Pose, armMatrix, RIGHT } from './creatures';
+import { armorColors, drawModel, WANDERER, type Pose, armMatrix, RIGHT } from './creatures';
 import { approach, stepGait, SWING_SECONDS, turnBody, wrapAngle } from './motion';
 import { entityLight, type LightEnv } from './entityLight';
 import type { ItemMesh, ItemModels } from './itemModels';
@@ -40,19 +40,6 @@ const BOW_Y = new THREE.Vector3(0, 0, -1);
 const BOW_Z = new THREE.Vector3(-1, 0, 0);
 
 const INTERP_DELAY = 110; // ms Puffer für flüssige Bewegung
-
-const ARMOR_COLOR: [string, number][] = [
-  ['leder_', 0xa8622f],
-  ['kupfer_', 0xd07a4a],
-  ['eisen_', 0xd0d4dc],
-  ['lumit_', 0x9a5ada],
-];
-export function armorColors(ids: readonly number[] | undefined): number[] {
-  return [0, 1, 2, 3].map((i) => {
-    const key = getItem(ids?.[i] ?? 0)?.key;
-    return ARMOR_COLOR.find(([k]) => key?.includes(k))?.[1] ?? -1;
-  });
-}
 
 /** Namensschild in der eigenen Pixel-Schrift. */
 function nameTag(name: string): THREE.Sprite {

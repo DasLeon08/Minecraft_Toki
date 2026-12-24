@@ -306,7 +306,7 @@ export const FORGE_HEARTH = defineStates(237, 4, (s) => ({
   name: 'Esse',
   all: 'esse',
   shape: Shape.Box,
-  boxes: [[0, 0, 0, 16, 9, 16], ...RIM, [3, 9, 3, 13, 9.5 + s, 13]],
+  boxes: [[0, 0, 0, 16, 9, 16], ...RIM, [3, 9, 3, 13, [10, 10, 11, 12][s], 13]],
   boxTex: [undefined, undefined, undefined, undefined, undefined, (['asche', 'glutstein', 'glutstein', 'glutherz'] as const)[s]],
   opaque: false,
   lightEmission: [0, 5, 9, 14][s],
@@ -318,11 +318,11 @@ export const FORGE_HEARTH = defineStates(237, 4, (s) => ({
 /** Löschkübel: 0 = voll, 1 = gekippt. Holzdauben, ein Eisenreif und ein Bügel. */
 const BUCKET: { boxes: Box[]; tex: (TextureName | undefined)[] }[] = [
   {
-    boxes: [[3, 1, 3, 13, 2, 13], [2, 2, 2, 14, 12, 4], [2, 2, 12, 14, 12, 14], [2, 2, 4, 4, 12, 12], [12, 2, 4, 14, 12, 12], [1.5, 5, 1.5, 14.5, 7, 14.5], [4, 7, 4, 12, 11, 12], [7, 11, 1, 9, 16, 2], [7, 11, 14, 9, 16, 15]],
+    boxes: [[3, 1, 3, 13, 2, 13], [2, 2, 2, 14, 12, 4], [2, 2, 12, 14, 12, 14], [2, 2, 4, 4, 12, 12], [12, 2, 4, 14, 12, 12], [1, 5, 1, 15, 7, 15], [4, 7, 4, 12, 11, 12], [7, 11, 1, 9, 16, 2], [7, 11, 14, 9, 16, 15]],
     tex: [undefined, undefined, undefined, undefined, undefined, 'eisenblock', 'wasser', 'eisenblock', 'eisenblock'],
   },
   {
-    boxes: [[1, 3, 3, 2, 13, 13], [2, 12, 2, 12, 14, 14], [2, 2, 2, 12, 4, 14], [2, 4, 2, 12, 12, 4], [2, 4, 12, 12, 12, 14], [6, 1.5, 1.5, 8, 14.5, 2], [6, 1.5, 14, 8, 14.5, 14.5], [6, 14, 1.5, 8, 14.5, 14.5], [6, 1.5, 1.5, 8, 2, 14.5], [6, 14, 7, 8, 16, 9]],
+    boxes: [[1, 3, 3, 2, 13, 13], [2, 12, 2, 12, 14, 14], [2, 2, 2, 12, 4, 14], [2, 4, 2, 12, 12, 4], [2, 4, 12, 12, 12, 14], [6, 1, 1, 8, 15, 2], [6, 1, 14, 8, 15, 15], [6, 14, 2, 8, 15, 14], [6, 1, 2, 8, 2, 14], [6, 14, 7, 8, 16, 9]],
     tex: [undefined, undefined, undefined, undefined, undefined, 'eisenblock', 'eisenblock', 'eisenblock', 'eisenblock', 'eisenblock'],
   },
 ];
@@ -342,3 +342,81 @@ export const QUENCH_BUCKET = defineStates(238, 2, (s) => ({
 }));
 /** Glutherz: Schmelzen, Kessel und Kochstellen daneben brauchen keinen Brennstoff mehr. */
 export const EMBER_HEART = define(239, { key: 'glutherz', name: 'Glutherz', all: 'glutherz', hardness: 3, tool: 'spitzhacke', harvestTier: 0, lightEmission: 15, kind: 'glutherz', mapColor: 0xff7a2a });
+
+// ---------------------------------------------------------------------------
+// Ausstellen (sim/exhibits.ts)
+// ---------------------------------------------------------------------------
+/** Dreht einen Quader, der an der Südseite des Blocks sitzt, für die sechs Richtungen eines Rahmens. */
+function frameBox([x0, y0, z0, x1, y1, z1]: Box, state: number): Box {
+  switch (state) {
+    case 0:
+      return [x0, y0, z0, x1, y1, z1];
+    case 1:
+      return [16 - z1, y0, x0, 16 - z0, y1, x1];
+    case 2:
+      return [16 - x1, y0, 16 - z1, 16 - x0, y1, 16 - z0];
+    case 3:
+      return [z0, y0, 16 - x1, z1, y1, 16 - x0];
+    case 4:
+      return [x0, 16 - z1, y0, x1, 16 - z0, y1];
+    default:
+      return [x0, z0, y0, x1, z1, y1];
+  }
+}
+const FRAME_PARTS: Box[] = [[2, 2, 15, 14, 14, 16], [1, 1, 14, 15, 3, 16], [1, 13, 14, 15, 15, 16], [1, 3, 14, 3, 13, 16], [13, 3, 14, 15, 13, 16]];
+/** Schaurahmen: 0–3 = an der Wand (Richtung, in die er schaut), 4 = am Boden, 5 = an der Decke. */
+export const FRAME = defineStates(240, 6, (s) => ({
+  key: 'schaurahmen',
+  name: 'Schaurahmen',
+  icon: 'schaurahmen',
+  all: 'fichte_bretter',
+  shape: Shape.Box,
+  boxes: FRAME_PARTS.map((b) => frameBox(b, s)),
+  boxTex: ['rahmen_leinwand'],
+  solid: false,
+  opaque: false,
+  hardness: 0.2,
+  interactive: true,
+  kind: 'rahmen',
+  mapColor: 0x7a5836,
+}));
+/**
+ * Rüstungsständer, zwei Blöcke hoch: 0–3 = unten, 4–7 = oben; Richtung, in die er schaut.
+ * Arme und Rüstung zeichnet der Client, weil sie sich bewegen.
+ */
+export const STAND = defineStates(241, 8, (s) => {
+  const turned = (s & 1) === 1;
+  const bar = (y0: number, y1: number, half: number, thick: number): Box => (turned ? [8 - thick, y0, 8 - half, 8 + thick, y1, 8 + half] : [8 - half, y0, 8 - thick, 8 + half, y1, 8 + thick]);
+  return {
+    key: 'ruestungsstaender',
+    name: 'Rüstungsständer',
+    icon: 'ruestungsstaender',
+    all: 'eiche_bretter',
+    shape: Shape.Box,
+    boxes: s < 4 ? [[2, 0, 2, 14, 1, 14], [7, 1, 7, 9, 16, 9], bar(11, 12, 3, 1)] : [[7, 0, 7, 9, 9, 9], bar(5, 7, 4, 1), [6, 9, 6, 10, 13, 10]],
+    boxTex: s < 4 ? ['polierter_stein'] : undefined,
+    opaque: false,
+    hardness: 1,
+    tool: 'axt',
+    interactive: true,
+    kind: 'staender',
+    mapColor: 0xb08a54,
+  };
+});
+/** Vitrine: 0 = leer, 1 = etwas liegt darin (dann brennt das Licht im Deckel). */
+export const VITRINE = defineStates(242, 2, (s) => ({
+  key: 'vitrine',
+  name: 'Vitrine',
+  all: 'glas',
+  shape: Shape.Box,
+  layer: RenderLayer.Cutout,
+  boxes: [[1, 0, 1, 15, 3, 15], [2, 3, 2, 14, 14, 14], [1, 14, 1, 15, 16, 15], [6, 13, 6, 10, 14, 10], [1, 3, 1, 2, 14, 2], [14, 3, 1, 15, 14, 2], [1, 3, 14, 2, 14, 15], [14, 3, 14, 15, 14, 15]],
+  boxTex: ['fichte_bretter', undefined, 'fichte_bretter', s ? 'leuchtkristall' : 'eisenblock', 'eisenblock', 'eisenblock', 'eisenblock', 'eisenblock'],
+  opaque: false,
+  hardness: 0.5,
+  lightEmission: s ? 10 : 0,
+  interactive: true,
+  kind: 'vitrine',
+  mapColor: 0xb8d8e0,
+}));
+export const EXHIBIT_KINDS: ReadonlySet<string> = new Set(['rahmen', 'vitrine', 'staender']);

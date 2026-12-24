@@ -3046,6 +3046,12 @@ button.plan-card:focus-visible {
   width: max-content;
 }
 
+@media (max-height: 480px) {
+  .touch-ui .pot-info {
+    top: 12%;
+  }
+}
+
 /* Fische: Bild kleiner, damit Grösse und Rekord ohne Scrollen zu sehen sind */
 .codex-detail .codex-big {
   width: 72px;

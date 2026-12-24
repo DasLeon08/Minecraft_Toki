@@ -40,6 +40,7 @@ import {
   type Facing, FLUID_KIND } from '../registry/blocks';
 import { WORLD_HEIGHT } from '../constants';
 import { placedShape } from '../world/rails';
+import { frameAxes } from './exhibits';
 
 export type GetBlock = (x: number, y: number, z: number) => number;
 
@@ -123,6 +124,17 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
       if (d.state >= 8) return defs[below]?.base === d.base && defs[below].state < 8;
       const up = get(x, y + 1, z);
       return supportsTop(below) && defs[up]?.base === d.base && defs[up].state >= 8;
+    }
+    case 'staender': {
+      if (d.state >= 4) return defs[below]?.base === d.base && defs[below].state < 4;
+      const up = get(x, y + 1, z);
+      return supportsTop(below) && (up < 0 || (defs[up]?.base === d.base && defs[up].state >= 4));
+    }
+    case 'rahmen': {
+      const o = frameAxes(d.state).out;
+      if (y - o[1] < 0 || y - o[1] >= WORLD_HEIGHT) return false;
+      const w = get(x - o[0], y - o[1], z - o[2]);
+      return w < 0 || defs[w].solid;
     }
     case 'glimmstaub':
     case 'platte':
@@ -228,7 +240,7 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
   return true;
 }
 
-const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf', 'teppich', 'topf', 'tafel', 'schiene', 'triebschiene', 'meldeschiene', 'ranke', 'druse', 'zapfen', 'seil', 'seilrolle', 'riesenmuschel']);
+const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf', 'teppich', 'topf', 'tafel', 'schiene', 'triebschiene', 'meldeschiene', 'ranke', 'druse', 'zapfen', 'seil', 'seilrolle', 'riesenmuschel', 'rahmen', 'staender']);
 
 /** Blöcke mit eigenen Regeln für `canStay` (sonst muss nichts geprüft werden). */
 export function needsSupport(id: number): boolean {
@@ -315,6 +327,19 @@ export function resolvePlacement(get: GetBlock, base: number, hit: PlaceHit, yaw
         { x, y: y + 1, z, id: stateOf(def.base, look + 8) },
       ];
     }
+    case 'staender': {
+      const up = get(x, y + 1, z);
+      if (y + 1 >= WORLD_HEIGHT || !defs[up]?.replaceable) return 'Kein Platz für den Rüstungsständer';
+      if (!supportsTop(get(x, y - 1, z))) return 'Braucht festen Boden';
+      const f = (look + 2) & 3;
+      return [
+        { x, y, z, id: stateOf(def.base, f) },
+        { x, y: y + 1, z, id: stateOf(def.base, f + 4) },
+      ];
+    }
+    case 'rahmen':
+      id = stateOf(def.base, hit.ny === 1 || inPlace ? 4 : hit.ny === -1 ? 5 : facingOf(hit.nx, hit.nz));
+      break;
     case 'bed': {
       const hx = x + FDX[look];
       const hz = z + FDZ[look];

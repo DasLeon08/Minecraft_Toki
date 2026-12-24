@@ -112,6 +112,7 @@ export const NACHT_BLOCK_PAINTERS: Partial<Record<TextureName, Painter>> = {
     for (let i = 0; i < 7; i++) c.set(rng.int(0, 15), rng.int(0, 3) * 4 + 3, [0xff8a2a, 0xe04a18][i % 2]);
     for (let i = 0; i < 9; i++) c.set(rng.int(0, 15), rng.int(0, 15), 0x2a2022);
   },
+  rahmen_leinwand: (c, rng) => c.fill((x, y) => [0xd8c8a0, 0xcfbd92, 0xe0d2ae][(x * 5 + y * 3 + (rng.next() < 0.3 ? 1 : 0)) % 3]),
   glutherz: (c, rng) => {
     // Schwarze Schale, aus deren Rissen es weissglühend leuchtet
     patches(c, rng, [0x2a1c1c, 0x382424, 0x201416], 4, 0.4);
@@ -340,6 +341,9 @@ export const NACHT_ITEM_PAINTERS: Partial<Record<TextureName, Painter>> = {
     ['', '......kkkk......', '......kbbk......', '......kkkk......', '.......kk.......', '......k  k......', '.....kwssk......', '....kwsssSk.....', '...kwsssSSSk....', '...kwssssSSk....', '...ksssaSSSk....', '...kssaaaSSk....', '...kSssaSSSk....', '....kSSSSSk.....', '.....kkkkk......'],
     { k: 0x5a3414, b: 0xa87848, w: 0xffe0a0, s: 0xe8982c, S: 0xb8661a, a: 0xc8381c },
   ),
+  schaurahmen: sprite(['', '.kkkkkkkkkkkkk..', '.kBbbbbbbbbbBk..', '.kbppppppppPbk..', '.kbpppggpppPbk..', '.kbppgGGgppPbk..', '.kbpgGWGGgpPbk..', '.kbpgGGGGgpPbk..', '.kbpgGGGDgpPbk..', '.kbppgGDgppPbk..', '.kbpppggpppPbk..', '.kbPPPPPPPPPbk..', '.kBbbbbbbbbbBk..', '.kkkkkkkkkkkkk..'], { k: 0x33210f, b: 0x7a5432, B: 0x9a7044, p: 0xe0d2ae, P: 0xc8b68a, g: 0x1f6f74, G: 0x3fb8b0, W: 0xe8fffb, D: 0x2a8f90 }),
+  ruestungsstaender: sprite(['......kkkk......', '......kbbk......', '......kbBk......', '...kkkkbBkkkk...', '..kbbbbbBbbbbk..', '..kbkkkbBkkkbk..', '..kk..kbBk..kk..', '......kbBk......', '....kkkbBkkk....', '....kbbbBbbk....', '....kkkbBkkk....', '......kbBk......', '......kbBk......', '...kkkkkkkkkk...', '..kssssssssSSk..', '..kkkkkkkkkkkk..'], { k: 0x33210f, b: 0xb08a54, B: 0x8a683a, s: 0xa4a4ac, S: 0x7c7c86 }),
+  landkarte: sprite(['', '..kkkkkkkkkkkk..', '.kpppppppppppPk.', '.kpggggpppbbbPk.', '.kpgGggpppbBbPk.', '.kppggpppbbBbPk.', '.kpppppprrbbpPk.', '.kppppprppppppk.', '.kpggppprppgpPk.', '.kpgGgppprpgGPk.', '.kppgggppprxggk.', '.kpppggppppppPk.', '.kPPPPPPPPPPPPk.', '..kkkkkkkkkkkk..'], { k: 0x4a3418, p: 0xe8d8a8, P: 0xc8b480, g: 0x6aa048, G: 0x4a7a34, b: 0x5a94d0, B: 0x3a6cae, r: 0xb0452c, x: 0xd8261a }),
   kolosshammer: sprite(['', '....kkkkkk......', '...kiIIIIik.....', '..kiIooooIik....', '..kIoyyyyoIkk...', '..kIoyWWyoIIk...', '..kiIoyyoIiik...', '...kiIooIikk....', '....kkkskk......', '......kSsk......', '.......kSsk.....', '........kSsk....', '.........kSsk...', '..........kSsk..', '...........kSk..', '............k...'], { k: 0x1e1614, i: 0x8a8e99, I: 0x5a5e68, o: 0xd8481c, y: 0xffa030, W: 0xfff4b0, s: 0x7a5230, S: 0x9c6c40 }),
   perle: sprite(['', '', '', '.....kkkkk......', '....kwwwllk.....', '...kwWWwlllk....', '...kwWwllllk....', '...kwwllllpk....', '...klllllppk....', '...kllllppdk....', '....klppddk.....', '.....kkkkk......'], { k: 0x7a7090, w: 0xf6f2fa, W: 0xffffff, l: 0xe4dcee, p: 0xf0c8dc, d: 0xb8b0cc }),
   perlmutt: sprite(['', '', '....kkkk........', '...kwwllk.......', '..kwwllmmk......', '..kwlpplmmkk....', '..kllppllmmmk...', '...kmlllblmmk...', '...kmmlbblllk...', '....kkmmbllk....', '......kkmmk.....', '........kk......'], { k: 0x6a6084, w: 0xffffff, l: 0xe0d8ec, p: 0xf4b8d0, b: 0xa8d8f0, m: 0xb8e8d4 }),

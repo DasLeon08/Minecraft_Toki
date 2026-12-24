@@ -14,6 +14,7 @@ import type { ItemEntity, ItemEntitySnapshot } from '../entity/ItemEntity';
 import type { WorldGenerator } from '../gen/generator';
 import { EMBER_STONE, LEAF_PILE, ROPE, SEA_PLANT } from '../registry/blocksNacht';
 import { ventBelow } from '../physics/geyser';
+import { Exhibits } from './exhibits';
 import { Forge } from './forge';
 import { isTang } from './placement';
 import { Caravan } from './caravan';
@@ -200,6 +201,7 @@ export class Sim {
   readonly raids = new Raids(this);
   readonly caravan = new Caravan(this);
   readonly forge = new Forge(this);
+  readonly exhibits = new Exhibits(this);
   /** Geräusche der letzten Sekunden (Lauscher, Horchsteine). */
   readonly noises: Noise[] = [];
   readonly itemManager: ItemManager;
@@ -462,7 +464,10 @@ export class Sim {
         this.actions.place(p, msg.seq, msg);
         break;
       case 'useBlock':
-        this.actions.use(p, msg.x, msg.y, msg.z);
+        this.actions.use(p, msg.x, msg.y, msg.z, typeof msg.hy === 'number' && msg.hy >= 0 && msg.hy <= 1 ? msg.hy : 0.5);
+        break;
+      case 'knock':
+        if ([msg.x, msg.y, msg.z].every(Number.isInteger) && inReach(p, msg.x, msg.y, msg.z)) this.exhibits.knock(p, msg.x, msg.y, msg.z);
         break;
       case 'useItem':
         this.actions.useItem(p, msg.hit);
@@ -1170,6 +1175,7 @@ export class Sim {
 
   /** Entfernt einen Block mit seinen üblichen Drops (ohne Werkzeug). */
   breakNaturally(x: number, y: number, z: number, id: number): void {
+    this.exhibits.spill(x, y, z);
     if (!this.noDrops) for (const d of blockDrops(id, null, () => this.random())) this.spawnItem(d, x + 0.5, y + 0.3, z + 0.5);
     this.setBlock(x, y, z, AIR);
   }

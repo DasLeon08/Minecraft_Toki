@@ -22,6 +22,7 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 - *Drei neue Landschaften* (nur in neuen Welten): Herbstwald mit Ahornen in Gold, Orange und Rot, Laubhaufen und Ahornsirup; Geysirfeld mit bunten Becken, die langsam heilen, und Geysiren, die einen 15 Blöcke hoch tragen; Aschenland mit Glutspalten, verkohlten Bäumen und Vulkankratern. Geysire lassen sich ausgraben und zu Hause als Aufzug einbauen
 - *Unterwasserwelt* (Landschaft nur in neuen Welten): Korallenriffe und Tangwälder, Riesenmuscheln, in denen man Perlen züchtet, Luftquellen zum Atmen, Taucherhelm und Flossen, Riffrochen, die einen gegen Seegras mitnehmen, Lanzenmuränen und die trockene Versunkene Halle einer alten Tauchergilde. Wasser ist überall klarer
 - *Schlackenkoloss* (nur in neuen Welten): zweiter Endgegner in der Glutschmiede im Aschenland. Glühend ist er unverwundbar, unter einem gekippten Löschkübel wird er spröde. Sein Glutherz heizt Schmelzen für immer oder wird zum Kolosshammer, der 3 × 3 Blöcke abbaut
+- *Ausstellen*: Schaurahmen, beleuchtete Vitrine mit Glimmwerk-Signal, Rüstungsständer mit fünf Haltungen und Schnellwechsel, Landkarten, die in Rahmen nebeneinander zur grossen Wandkarte werden
 
 **Neu in 0.6.1: Bewegungen**
 - Schlagen, Abbauen, Essen, Bogenspannen, Laufen, Schleichen, Treffer und Umfallen neu animiert, für Hand, Figuren und Kreaturen

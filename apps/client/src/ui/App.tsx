@@ -33,6 +33,7 @@ import { Button } from './Button';
 import { DailyEnd, DailyHud, DailyScreen } from './DailyScreens';
 import { CatchToast, CodexScreen, CodexToasts } from './Codex';
 import { PixelText } from './PixelText';
+import { ExhibitInfo } from './ExhibitInfo';
 import { PotInfo } from './PotInfo';
 import { TouchControls } from './TouchControls';
 import { Hotbar, InventoryScreen } from './Inventory';
@@ -588,6 +589,7 @@ function Hud() {
       <CompassBar />
       <EffectList />
       {playing && <PotInfo />}
+      {playing && <ExhibitInfo />}
       <GoalToast />
       <CodexToasts />
       {playing && <CatchToast />}

@@ -623,6 +623,9 @@ function exposeTestHooks(): void {
       return game?.sim;
     },
     /** Zahl der gerade gezeichneten Tafeltexte. */
+    exhibits() {
+      return game?.renderer.exhibits.stats ?? { shown: 0, walls: [] };
+    },
     signs() {
       return game?.renderer.signs.count ?? 0;
     },

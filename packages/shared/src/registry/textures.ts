@@ -482,6 +482,10 @@ export const TEXTURE_NAMES = [
   'esse',
   'glutherz',
   'kolosshammer',
+  'rahmen_leinwand',
+  'schaurahmen',
+  'ruestungsstaender',
+  'landkarte',
 ] as const;
 
 export type TextureName = (typeof TEXTURE_NAMES)[number];

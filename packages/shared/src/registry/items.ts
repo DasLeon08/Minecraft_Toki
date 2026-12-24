@@ -147,6 +147,8 @@ export interface ItemDef {
   horn?: boolean;
   /** Rechtsklick halten: vergrössert die Sicht. */
   zoom?: boolean;
+  /** Landkarte: Rechtsklick öffnet die Karte. */
+  chart?: boolean;
   /** Baut eine Fläche von 3 × 3 Blöcken ab (schleichend nur einen). */
   area?: boolean;
   /** Bauplan-Werkzeug: Ecken markieren und Pläne einsetzen. */
@@ -451,6 +453,8 @@ export const DIVE_HELMET = item('taucherhelm', 'Taucherhelm', 'armor', 'taucherh
 export const FINS = item('flossen', 'Flossen', 'armor', 'flossen', { armor: { slot: 3, points: 1, durability: 200 } });
 /** Aus dem Glutherz geschmiedet. */
 export const COLOSSUS_HAMMER = item('kolosshammer', 'Kolosshammer', 'tool', 'kolosshammer', { tool: { type: 'spitzhacke', tier: 3, speed: 7, durability: 2400, attack: 8, attackSpeed: 0.9 }, area: true });
+/** Öffnet die Karte; im Schaurahmen wird sie zur Wandkarte. */
+export const WORLD_CHART = mat('landkarte', 'Landkarte', { maxStack: 16, chart: true });
 
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [

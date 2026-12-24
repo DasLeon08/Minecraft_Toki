@@ -1,5 +1,5 @@
 /** Was Spieler mit Blöcken tun: abbauen, platzieren, benutzen, Items auf Blöcke anwenden. */
-import { CLAM, clamState, MAPLE_LOG, ROPE, STAR_ROCK } from '../registry/blocksNacht';
+import { CLAM, clamState, EXHIBIT_KINDS, MAPLE_LOG, ROPE, STAR_ROCK } from '../registry/blocksNacht';
 import { useKitchen } from './cooking';
 import { REACH_CREATIVE, REACH_SURVIVAL, WORLD_HEIGHT } from '../constants';
 import {
@@ -208,7 +208,7 @@ export class BlockActions {
   }
 
   /** Rechtsklick auf einen Block mit eigener Funktion. */
-  use(p: PlayerState, x: number, y: number, z: number): void {
+  use(p: PlayerState, x: number, y: number, z: number, hy = 0.5): void {
     const { sim } = this;
     if (![x, y, z].every(Number.isInteger) || !inReach(p, x, y, z)) return;
     const id = sim.world.getBlock(x, y, z);
@@ -220,6 +220,10 @@ export class BlockActions {
     if (d.kind === 'kochstelle') {
       const k = sim.ensureBlockEntity(x, y, z, id);
       if (k?.type === 'kochstelle') useKitchen(sim, p, k, x, y, z);
+      return;
+    }
+    if (EXHIBIT_KINDS.has(d.kind)) {
+      sim.exhibits.use(p, x, y, z, hy);
       return;
     }
     if (sim.windows.openBlock(p, x, y, z)) return;

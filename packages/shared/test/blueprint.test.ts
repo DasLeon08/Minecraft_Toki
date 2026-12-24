@@ -225,7 +225,7 @@ describe('Baupläne', () => {
 
   it('auch der ungünstigste erlaubte Plan passt in Tokis Grenzen', () => {
     const rng = new Rng(3);
-    const ids = defs.filter((d) => d && d.id !== AIR && planBlock(d.id) === d.id && !['door', 'bed'].includes(d.kind)).map((d) => d.id);
+    const ids = defs.filter((d) => d && d.id !== AIR && planBlock(d.id) === d.id && !['door', 'bed', 'staender'].includes(d.kind)).map((d) => d.id);
     const cells = new Uint16Array(32 * 32 * 32);
     for (let i = 0; i < PLAN_MAX_BLOCKS; i++) cells[i * 5] = ids[rng.int(0, ids.length - 1)];
     const b: Blueprint = { name: 'x'.repeat(32), w: 32, h: 32, d: 32, cells };

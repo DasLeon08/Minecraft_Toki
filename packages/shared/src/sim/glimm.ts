@@ -40,6 +40,7 @@ import type { ChunkColumn } from '../world/ChunkColumn';
 import { isWire, wireLinks, wirePoints } from '../world/glimmWire';
 import { fertilize } from './blockActions';
 import { blockEntityTypeFor } from './blockEntities';
+import { isExhibit } from './exhibits';
 import { BREW_PLANTS, isAgent, isBottle } from './effects';
 import { keyPos, posKey } from './fluids';
 import type { ItemStack } from './inventory';
@@ -59,7 +60,7 @@ const EMITS = new Uint8Array(4096);
 for (const d of defs) {
   if (!d) continue;
   if (GLIMM_KINDS.has(d.kind) || d.id === BLAST_BARREL) AWARE[d.id] = 1;
-  if (['glimmstaub', 'hebel', 'taster', 'platte', 'glimmfackel', 'verzoegerer', 'sonnenauge', 'merker', 'meldeschiene', 'horchstein'].includes(d.kind) || d.id === GLIMM_BLOCK) EMITS[d.id] = 1;
+  if (['glimmstaub', 'hebel', 'taster', 'platte', 'glimmfackel', 'verzoegerer', 'sonnenauge', 'merker', 'meldeschiene', 'horchstein', 'vitrine'].includes(d.kind) || d.id === GLIMM_BLOCK) EMITS[d.id] = 1;
 }
 
 /** Richtung, in der ein angebrachter Schalter seinen Halt hat. */
@@ -88,6 +89,7 @@ function weak(id: number, dir: number): number {
       return s >= 5 ? 15 : 0;
     case 'platte':
     case 'horchstein':
+    case 'vitrine':
       return s ? 15 : 0;
     case 'meldeschiene':
       return s >= 6 ? 15 : 0;
@@ -113,6 +115,7 @@ function strong(id: number, dir: number): number {
       return dir === mount(d) ? weak(id, dir) : 0;
     case 'platte':
     case 'horchstein':
+    case 'vitrine':
       return d.state && dir === 5 ? 15 : 0;
     case 'meldeschiene':
       return d.state >= 6 && dir === 5 ? 15 : 0;
@@ -949,7 +952,7 @@ export class Glimmwerk {
     const be = this.sim.getBlockEntity(x, y, z) ?? this.sim.ensureBlockEntity(x, y, z, id);
     if (!be) return false;
     const one: ItemStack = { ...stack, count: 1 };
-    if (be.type === 'tafel') return false;
+    if (be.type === 'tafel' || isExhibit(be.type)) return false;
     if (be.type === 'kessel') {
       // Von oben Pflanze und Zutat, von der Seite Brennstoff und Flaschen
       const c = be.container;
@@ -971,7 +974,7 @@ export class Glimmwerk {
     const id = this.get(x, y, z);
     if (id <= 0 || !blockEntityTypeFor(id)) return null;
     const be = this.sim.getBlockEntity(x, y, z);
-    if (!be) return null;
+    if (!be || isExhibit(be.type)) return null;
     const slots = be.container.slots;
     for (let i = be.type === 'furnace' ? 2 : be.type === 'kessel' ? 3 : 0; i < slots.length; i++) {
       const s = slots[i];

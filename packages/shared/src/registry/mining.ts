@@ -159,6 +159,7 @@ export function blockDrops(blockId: number, toolItem: number | null, rand: () =>
     case 'door':
       return def.state >= 8 ? [] : one(def.item);
     case 'bed':
+    case 'staender':
       return def.state >= 4 ? [] : one(def.item);
     case 'farmland':
       return one(DIRT);

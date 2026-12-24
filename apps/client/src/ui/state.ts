@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import type { RaidView, ChapterId, PlayerSnapshot, WindowSnapshot, WorldRules } from '@blockcraft/shared';
+import type { ItemStack, RaidView, ChapterId, PlayerSnapshot, WindowSnapshot, WorldRules } from '@blockcraft/shared';
 import type { Waypoint } from '../map/WorldMap';
 import type { ShareState } from '../net/toki';
 
@@ -129,6 +129,8 @@ export const chapterToast = signal<{ chapter: ChapterId; step: number } | null>(
 export const fishRecords = signal<Readonly<Record<string, number>>>({});
 export const catchToast = signal<{ fish: string; cm: number; best: boolean; first: boolean; at: number } | null>(null);
 /** Anvisierte Kochstelle: Zutaten, Feuer, Restzeit in Sekunden. */
+/** Ausgestelltes, auf das man gerade schaut. */
+export const exhibitInfo = signal<{ items: ItemStack[]; note: string } | null>(null);
 export const potInfo = signal<{ items: number[]; burning: boolean; ready: boolean; served: number; left: number } | null>(null);
 /** Blick durch das Fernglas. */
 export const zooming = signal(false);

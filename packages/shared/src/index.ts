@@ -37,6 +37,7 @@ export * from './registry/mining';
 export * from './sim/inventory';
 export * from './sim/recipes';
 export * from './sim/blockEntities';
+export * from './sim/exhibits';
 export * from './sim/PlayerState';
 export * from './sim/fluids';
 export * from './sim/rules';

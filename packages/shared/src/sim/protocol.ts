@@ -54,7 +54,10 @@ export type ClientMessage =
   /** Doppelklick: gleiche Items am Mauszeiger sammeln. */
   | { t: 'windowCollect' }
   | { t: 'setRules'; rules: Partial<WorldRules> }
-  | { t: 'useBlock'; x: number; y: number; z: number }
+  /** `hy` = Höhe des Treffers im Block (0–1), wo es darauf ankommt. */
+  | { t: 'useBlock'; x: number; y: number; z: number; hy?: number }
+  /** Erster Schlag auf Rahmen oder Vitrine: nur den Inhalt herausnehmen. */
+  | { t: 'knock'; x: number; y: number; z: number }
   | { t: 'openInventory' }
   | { t: 'closeWindow' }
   | { t: 'windowClick'; slot: number; button: 0 | 1; shift: boolean }
@@ -206,6 +209,8 @@ export type ServerEvent =
   | { t: 'lid'; x: number; y: number; z: number; open: boolean }
   /** Inhalt und Zustand einer Kochstelle. */
   | { t: 'pot'; x: number; y: number; z: number; items: number[]; cook: number; burn: number; ready: boolean; served: number }
+  /** Inhalt von Schaurahmen, Vitrine oder Rüstungsständer. */
+  | { t: 'show'; x: number; y: number; z: number; items: Slot[]; turn: number }
   /** Stand eines Nachtansturms in der Nähe (null = vorbei). */
   | { t: 'raid'; raid: RaidView | null }
   /** Verbindungen einer Seilrolle. */

@@ -65,6 +65,14 @@ import {
   cleanLinks,
   Biome,
   isSandy,
+  blockEntityTypeFor,
+  CHART_SPANS,
+  exhibitAt,
+  exhibitItems,
+  isExhibit,
+  STAND_POSES,
+  WORLD_CHART,
+  type ExhibitEntity,
 } from '@blockcraft/shared';
 import * as THREE from 'three';
 import type { BinaryFrame, WsTransport } from '../net/WsTransport';
@@ -123,6 +131,7 @@ import {
   codex,
   foundToasts,
   zooming,
+  exhibitInfo,
   potInfo,
   catchToast,
   fishRecords,
@@ -314,6 +323,7 @@ export class Game {
       onSelection: () => this.openPlans(),
     });
     this.player.onSketch = () => this.readSketch();
+    this.player.onChart = () => this.openMap();
     this.player.onPlan = (use) => (use ? this.planTool.use(this.planTarget) : this.planTool.cancel());
     this.renderer.scene.add(this.players.group, this.planTool.group);
     this.players.boats = this.renderer.mobs;
@@ -695,6 +705,9 @@ export class Game {
       case 'pot':
         if (this.remote) this.setPot(ev);
         break;
+      case 'show':
+        if (this.remote) this.setExhibit(ev);
+        break;
       case 'lid':
         this.renderer.lids.set(ev.x, ev.y, ev.z, ev.open, this.world);
         break;
@@ -801,9 +814,34 @@ export class Game {
     col.blockEntities.set(columnIndex(ev.x & 15, ev.y, ev.z & 15), be);
   }
 
+  /** Mehrspieler: Inhalt von Rahmen, Vitrine oder Rüstungsständer nachführen. */
+  private setExhibit(ev: Extract<ServerEvent, { t: 'show' }>): void {
+    const col = this.world.getColumn(ev.x >> 4, ev.z >> 4);
+    const type = blockEntityTypeFor(this.world.getBlock(ev.x, ev.y, ev.z));
+    if (!col || !type || !isExhibit(type)) return;
+    const be = createBlockEntity(type) as ExhibitEntity;
+    be.container.load(ev.items);
+    be.turn = ev.turn;
+    col.blockEntities.set(columnIndex(ev.x & 15, ev.y, ev.z & 15), be);
+  }
+
+  /** Schildchen zu dem, was gerade im Blick ausgestellt ist. */
+  private showExhibit(): void {
+    const t = screen.value === 'playing' ? this.player.gaze : null;
+    const be = t ? exhibitAt(this.world, t.x, t.y, t.z) : null;
+    const items = be ? exhibitItems(be) : [];
+    if (!be || !items.length) {
+      if (exhibitInfo.value) exhibitInfo.value = null;
+      return;
+    }
+    const note = be.type === 'rahmen' && items[0].id === WORLD_CHART ? `${CHART_SPANS[be.turn % CHART_SPANS.length]} Blöcke je Rahmen` : be.type === 'staender' ? `Haltung: ${STAND_POSES[be.turn] ?? STAND_POSES[0]}` : '';
+    const next = { items, note };
+    if (JSON.stringify(next) !== JSON.stringify(exhibitInfo.value)) exhibitInfo.value = { items: items.map((s) => ({ ...s })), note };
+  }
+
   /** Zeigt, was in der anvisierten Kochstelle steckt. */
   private showPot(): void {
-    const t = screen.value === 'playing' && !this.player.entity ? this.player.target : null;
+    const t = screen.value === 'playing' ? this.player.gaze : null;
     const be = t && getBlock(t.id).kind === 'kochstelle' ? this.world.getColumn(t.x >> 4, t.z >> 4)?.blockEntities.get(columnIndex(t.x & 15, t.y, t.z & 15)) : null;
     if (!t || (be && be.type !== 'kochstelle') || getBlock(t.id).kind !== 'kochstelle') {
       if (potInfo.value) potInfo.value = null;
@@ -1192,6 +1230,7 @@ export class Game {
     this.renderer.breakOverlay.update(t, this.player.breakProgress, outline);
     aiming.value = !!this.player.entity;
     this.showPot();
+    this.showExhibit();
     attackCharge.value = Math.round(this.player.attackCharge * 20) / 20;
     this.renderer.setFov(settings.value.fov * this.player.fovScale);
 
@@ -1291,9 +1330,11 @@ export class Game {
       r.ropes.trolley(r.figures, e.x, e.y - b.eyeHeight, e.z, Math.atan2(-zx, -zz), this.world, env);
     }
     for (const p of this.players.hanging) r.ropes.trolley(r.figures, p.x, p.y, p.z, p.yaw, this.world, env);
+    r.exhibits.drawStands(r.figures, this.world, env);
     r.figures.end();
     r.lids.update(dt, this.world, env);
     r.kitchens.update(dt, this.seconds, b.x, b.z, this.world, env);
+    r.exhibits.update(dt, this.seconds, b.x, b.z, this.world, env, this.map, { x: b.x, z: b.z, yaw: this.player.yaw });
     r.items.update(dt, this.seconds, this.world, env, cam, this.chest);
     r.objects.update(dt, this.seconds, this.world, env);
     r.signs.update(dt, b.x, b.z, this.world, env);

@@ -1,6 +1,6 @@
 /** Figuren aus Quadern: Bauplan und Bewegung jeder Kreatur (eigene Entwürfe). */
 import * as THREE from 'three';
-import { mobSkin, MobType, WOOL_COLORS } from '@blockcraft/shared';
+import { getItem, mobSkin, MobType, WOOL_COLORS } from '@blockcraft/shared';
 import type { Part } from './BoxBatch';
 import { figureSwing } from './motion';
 
@@ -608,6 +608,23 @@ MODELS[MobType.Fahlmotte] = [
   ]),
 ];
 
+const ARMOR_COLOR: [string, number][] = [
+  ['leder_', 0xa8622f],
+  ['kupfer_', 0xd07a4a],
+  ['eisen_', 0xd0d4dc],
+  ['lumit_', 0x9a5ada],
+  ['grubenhelm', 0xe0a040],
+  ['taucherhelm', 0xc8743c],
+  ['flossen', 0x3a7a5a],
+];
+/** Farben der vier Rüstungsteile an einer Figur (−1 = nichts). */
+export function armorColors(ids: readonly number[] | undefined): number[] {
+  return [0, 1, 2, 3].map((i) => {
+    const key = getItem(ids?.[i] ?? 0)?.key;
+    return ARMOR_COLOR.find(([k]) => key?.includes(k))?.[1] ?? -1;
+  });
+}
+
 const armorShow = (slot: number) => (p: Pose): boolean => (p.armor?.[slot] ?? -1) >= 0;
 const armorTint = (slot: number) => (p: Pose): number => Math.max(0, p.armor?.[slot] ?? 0xffffff);
 const WANDERER_HEAD: V3 = [0, 23, 0];
@@ -683,6 +700,37 @@ export const WANDERER: Limb[] = [
     onLeg(side, [4, 7, 4], 'metall', { show: armorShow(2), tint: armorTint(2), grow: () => 0.9 }),
     onLeg(side, [4, 4, 4.6], 'stiefel', { at: [0, -9.4, -0.2], grow: () => 0.4 }),
     onLeg(side, [4, 4, 4.6], 'metall', { at: [0, -9.4, -0.2], show: armorShow(3), tint: armorTint(3), grow: () => 1.3 }),
+  ]),
+];
+
+/** Arme des Rüstungsständers je Haltung: [rechts, links] als Drehung nach vorn, zur Seite und nach aussen. */
+const STAND_ARMS: [V3, V3][] = [
+  [[0.1, 0, 0.12], [0.1, 0, 0.12]],
+  [[2.75, 0, 0.42], [0.08, 0, 0.16]],
+  [[1.45, 0, 0.1], [0.55, 0, 0.35]],
+  [[1.15, -0.3, 0], [1.15, -0.3, 0]],
+  [[2.8, 0, 0.5], [2.8, 0, 0.5]],
+];
+const standRot = (turn: number, side: 1 | -1): V3 => {
+  const [x, y, z] = (STAND_ARMS[turn] ?? STAND_ARMS[0])[side === RIGHT ? 0 : 1];
+  return [x, y * -side, z * side];
+};
+const STAND_SHOULDER = (side: 1 | -1): V3 => [4.6 * side, 21.4, 0];
+/** Matrix eines Arms am Rüstungsständer relativ zu dessen Standfläche. */
+export function standArm(turn: number, side: 1 | -1, out: THREE.Matrix4): THREE.Matrix4 {
+  const [x, y, z] = standRot(turn, side);
+  const at = STAND_SHOULDER(side);
+  return out.makeRotationFromEuler(armEuler.set(x, y, z, 'YXZ')).setPosition(at[0] / 16, at[1] / 16, at[2] / 16);
+}
+/** Was am Rüstungsständer beweglich ist: Arme und Rüstung. Das Gestell ist ein gewöhnlicher Block. */
+export const STAND_FIGURE: Limb[] = [
+  onHead([0, 4.6, 0], [8, 8, 8], 'metall', undefined, { show: armorShow(0), tint: armorTint(0), grow: () => 1 }),
+  onBody([8, 12, 5], 6, 'metall', { show: armorShow(1), tint: armorTint(1), grow: () => 1.2 }),
+  ...BOTH.flatMap((side): Limb[] => [
+    { size: [1.8, 10, 1.8], pivot: STAND_SHOULDER(side), at: [0, -4.6, 0], side: s('ruder'), rot: (p) => standRot(p.variant, side) },
+    { size: [3.4, 4, 4.4], pivot: STAND_SHOULDER(side), at: [0, -1, 0], side: s('metall'), rot: (p) => standRot(p.variant, side), show: armorShow(1), tint: armorTint(1) },
+    onLeg(side, [4, 7, 4], 'metall', { show: armorShow(2), tint: armorTint(2), grow: () => 0.9 }),
+    onLeg(side, [4, 4, 4.6], 'metall', { at: [0, -9, -0.2], show: armorShow(3), tint: armorTint(3), grow: () => 1.3 }),
   ]),
 ];
 

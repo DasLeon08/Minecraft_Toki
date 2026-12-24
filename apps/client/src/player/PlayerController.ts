@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import {
+  exhibitAt,
   collides,
   AABB,
   ARROW,
@@ -121,6 +122,8 @@ export class PlayerController {
   onChip: ((t: RayHit) => void) | null = null;
   /** Lageskizze lesen; true, wenn sie einen neuen Ort verraten hat (und damit verbraucht ist). */
   onSketch: (() => boolean) | null = null;
+  /** Landkarte in der Hand benutzt. */
+  onChart: (() => void) | null = null;
   /** Vorhersage gesetzter Zellen (Mehrspieler). */
   onPredict: ((cells: Cell[]) => void) | null = null;
   /** Kahn, in dem der Spieler gerade sitzt. */
@@ -560,21 +563,29 @@ export class PlayerController {
     return def.food && (def.food.always || this.creative || (this.state?.hunger ?? 20) < 20) ? 2 : 0;
   }
 
+  /** Block, zu dem eine Anzeige gehört (am Handy auch ohne Berührung). */
+  gaze: RayHit | null = null;
+  private readonly gazeDir = new THREE.Vector3();
+
   private updateTargets(camera: THREE.PerspectiveCamera): void {
     const dir = this.aimDir(camera);
     this.ray.copy(dir);
     const o = camera.position;
     // Mit dem Finger gibt es ohne Berührung kein Ziel (ausser mit Fadenkreuz)
+    const reach = this.creative ? REACH_CREATIVE : REACH_SURVIVAL;
     if (this.fingerOnly && !this.input.aim) {
       this.target = this.entity = null;
+      // Schildchen gibt es trotzdem: zu dem, was in der Bildmitte steht
+      const mid = camera.getWorldDirection(this.gazeDir);
+      this.gaze = raycast(this.world, o.x, o.y, o.z, mid.x, mid.y, mid.z, reach);
       return;
     }
-    const reach = this.creative ? REACH_CREATIVE : REACH_SURVIVAL;
     this.target = raycast(this.world, o.x, o.y, o.z, dir.x, dir.y, dir.z, reach);
     const max = Math.min(this.creative ? REACH_CREATIVE : ENTITY_REACH, this.target?.distance ?? Infinity);
     const m = this.mobs.pick(o.x, o.y, o.z, dir.x, dir.y, dir.z, max, this.ride?.id);
     const p = this.players.pick(o.x, o.y, o.z, dir.x, dir.y, dir.z, m ? m.distance : max, rayBox);
     this.entity = p ? { kind: 'player', id: p.id, type: -1 } : m ? { kind: 'mob', id: m.id, type: m.type } : null;
+    this.gaze = this.entity ? null : this.target;
   }
 
   /** Linke Maustaste: angreifen oder abbauen. */
@@ -686,7 +697,7 @@ export class PlayerController {
     const reach = !inp.isDown('sneak') || !held || (t !== null && getBlock(t.id).kind === 'riesenmuschel');
     if (t && !this.entity && getBlock(t.id).interactive && reach) {
       if (click) {
-        this.send({ t: 'useBlock', x: t.x, y: t.y, z: t.z });
+        this.send({ t: 'useBlock', x: t.x, y: t.y, z: t.z, hy: t.hy });
         this.onSwing?.();
         this.placeCooldown = 0.3;
       }
@@ -732,6 +743,10 @@ export class PlayerController {
         this.send({ t: 'throwItem' });
         this.onSwing?.();
       }
+      return true;
+    }
+    if (def.chart) {
+      if (click) this.onChart?.();
       return true;
     }
     if (def.sketch) {
@@ -805,6 +820,16 @@ export class PlayerController {
   }
 
   private updateBreaking(t: RayHit, dt: number, fresh: boolean): void {
+    // Der erste Schlag auf Rahmen und Vitrine nimmt nur heraus, was darin steckt
+    const show = exhibitAt(this.world, t.x, t.y, t.z);
+    if (show && show.type !== 'staender' && show.container.slots[0]) {
+      if (!fresh && this.breakCooldown > 0) return;
+      this.send({ t: 'knock', x: t.x, y: t.y, z: t.z });
+      this.resetBreak();
+      this.breakCooldown = 0.5;
+      this.onSwing?.();
+      return;
+    }
     if (this.creative) {
       if (fresh || this.breakCooldown <= 0) {
         this.send({ t: 'breakBlock', seq: ++this.seq, x: t.x, y: t.y, z: t.z });

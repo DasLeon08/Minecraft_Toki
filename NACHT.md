@@ -5,7 +5,6 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 
 ## Ideenliste (nach Nutzen sortiert)
 
-13. **Ausstellen** – Rahmen, Rüstungsständer, Vitrine
 14. **Fahnen und Muster** – eigene Muster am Webstuhl, auch auf dem Schild
 15. **Spieldose** – eigene Melodien aufnehmen, Notenrollen finden
 16. **Bestäuber und Waben** – leuchtende Hummeln, Honig, Kerzen, schneller wachsende Felder
@@ -98,6 +97,14 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
     *Glutherz*. Neben Schmelze, Kessel oder Kochstelle ersetzt es für immer den Brennstoff, oder man schmiedet daraus den
     *Kolosshammer*, der 3 × 3 Blöcke auf einmal abbaut (schleichend nur einen).
     *Testen:* neue Welt «Tal», Glutschmiede bei −216/88. Glutstein und Schwert mitnehmen, dann in den Überlebensmodus.
+
+13. **Ausstellen** – *Schaurahmen* an Wand, Boden und Decke: Rechtsklick legt hinein und dreht, der erste Schlag nimmt
+    nur den Inhalt heraus. *Vitrine:* Das Stück schwebt und dreht sich im Licht, und solange etwas darin liegt, gibt
+    sie ein Glimmwerk-Signal (für Alarmanlagen). *Rüstungsständer:* zwei Blöcke hoch, fünf Haltungen (mit einem Stock
+    anklicken), schleichend tauscht man die ganze Rüstung auf einmal. *Landkarte:* öffnet in der Hand die Karte, und in
+    Rahmen nebeneinander wird sie zur grossen Wandkarte mit eigenem Standort und Wegpunkten; Klicken ändert den Massstab.
+    Beim Hinsehen nennt ein Schildchen Name und Runen, am Handy jetzt auch beim Kochtopf ohne Berührung.
+    *Testen:* zwölf Rahmen 4 × 3 an eine Wand, zwölf Landkarten hinein.
 
 ## Fragen an Leon
 
