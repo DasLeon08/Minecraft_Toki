@@ -14,6 +14,7 @@
 - [x] Generator 6: Generatoren 2–5 unverändert, Becken und Glutspalten laufen nicht aus, Geysirflug mit sanfter Landung, Sirup zapfen, Laubhaufen, Glutstein, warme Becken; keine Textur mit schwarzen Flächen
 - [x] Geräte mit nur 256 Bildebenen (zwei Texturen), überlastete Grafik (Bilder auslassen statt stauen), ebener Startpunkt
 - [x] Unterwasserwelt: Pflanzen hinterlassen Wasser, Tang wächst und verliert den Halt, Muschel und Perlenzucht, Luftquelle, Helm und Flossen, Rochen (auch zu zweit), Muräne droht zuerst, Halle ist ringsum dicht
+- [x] Schlackenkoloss: Esse und Kübel, glühend unverwundbar, Druckwelle überspringbar, Sturm endet benommen, Wassereimer hilft nur einmal, zerfällt ohne Publikum, Glutherz und Hammer; zu zweit geprüft
 
 ## Manuell
 

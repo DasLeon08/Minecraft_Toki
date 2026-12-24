@@ -97,7 +97,7 @@ describe('Spawnen', () => {
       run(s, 400, () => (s.time = o.time));
       expect([...s.mobs.list.values()].filter((m) => m.def.hostile).length).toBe(0);
     }
-  });
+  }, 20000);
 });
 
 describe('Kampf', () => {

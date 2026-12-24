@@ -42,7 +42,9 @@ import {
   FINS,
   NACRE_SHARD,
   PEARL,
+  WATER_BUCKET,
 } from '../registry/items';
+import { EMBER_STONE } from '../registry/blocksNacht';
 import { hashInts, Rng } from '../util/hash';
 import type { Container, ItemStack } from './inventory';
 import { rollRunes } from './runes';
@@ -96,6 +98,16 @@ const THEMES: Record<LootTheme, Entry[]> = {
     [POWER_RAIL[0], 4, 10, 6],
     [LISTENER_FUR, 2, 5, 5],
     [TOOLS.spitzhacke[3], 1, 1, 3, true],
+  ],
+  schmiede: [
+    [EMBER_STONE, 1, 3, 12],
+    [IRON_INGOT, 5, 12, 10],
+    [GOLD_INGOT, 3, 8, 8],
+    [LUMIT, 1, 4, 7],
+    [ELIXIRS.feuerschutz.lang!, 1, 2, 9],
+    [WATER_BUCKET, 1, 1, 7],
+    [ARMOR.eisen[2], 1, 1, 4, true],
+    [TOOLS.schwert[2], 1, 1, 5, true],
   ],
   halle: [
     [DIVE_HELMET, 1, 1, 9, true],

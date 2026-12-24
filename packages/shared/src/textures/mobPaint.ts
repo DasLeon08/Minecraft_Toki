@@ -218,6 +218,34 @@ const PAINTERS: Record<string, Painter> = {
   },
   rochen_gesicht: face(plain(0xdfeaee), ['........', '.k....k.', '........', '..mmmm..'], { k: 0x101820, m: 0x6a8494 }),
   rochen_schwanz: (c) => c.fill((x, y) => ((x + y) % 4 === 0 ? 0xc8e4ec : 0x1e3448)),
+  // Schlackenkoloss: glühende Risse in schwarzer Schlacke; abgeschreckt grau mit hellen Sprüngen
+  schlacke: (c, rng) => {
+    patches(c, rng, [0x2a2426, 0x363030, 0x1e1a1c], 4, 0.5);
+    for (let i = 0; i < 4; i++) {
+      let [x, y] = [rng.int(0, 15), rng.int(0, 15)];
+      for (let k = 0; k < 10; k++) {
+        c.set(x, y, [0xffd05a, 0xff8a2a, 0xf0641c][k % 3]);
+        if (rng.next() < 0.5) x = (x + 1) % S;
+        else y = (y + 1) % S;
+      }
+    }
+  },
+  schlacke_kalt: (c, rng) => {
+    patches(c, rng, [0x7c7c86, 0x8c8c96, 0x6c6c78], 4, 0.45);
+    for (let i = 0; i < 4; i++) {
+      let [x, y] = [rng.int(0, 15), rng.int(0, 15)];
+      for (let k = 0; k < 10; k++) {
+        c.set(x, y, k % 3 ? 0x3a3a48 : 0xd8e8f4);
+        if (rng.next() < 0.5) x = (x + 1) % S;
+        else y = (y + 1) % S;
+      }
+    }
+  },
+  // In der Mitte weiss, nach oben und unten rot; das Muster folgt dem 9 Texel hohen Spalt im Rumpf
+  koloss_kern: (c, rng) => c.fill((x, y) => [0xfff8d8, 0xffe488, 0xffb838, 0xff8420, 0xe05014][Math.min(4, Math.max(0, Math.round(Math.abs(y - 4) + Math.sin(x * 1.3) * 0.7 + rng.next() * 0.6 - 0.3)))]),
+  koloss_kern_kalt: (c, rng) => c.fill((x, y) => [0xffa860, 0xe0703a, 0xb04a28, 0x803424, 0x5a2a24][Math.min(4, Math.max(0, Math.round(Math.abs(y - 4) + Math.sin(x * 1.3) * 0.7 + rng.next() * 0.6 - 0.3)))]),
+  koloss_gesicht: face((c, rng) => patches(c, rng, [0x2a2426, 0x363030], 4, 0.5), ['...........', 'kk.......kk', 'ooo.....ooo', '.oyoo.ooyo.', '..oyo.oyo..', '...o...o...', '...........', '.o..o.o..o.', '.yooyoyooy.', '..o..o..o..'], { o: 0xff6a14, y: 0xfff4b0, k: 0x141012 }),
+  koloss_gesicht_kalt: face((c, rng) => patches(c, rng, [0x7c7c86, 0x8c8c96], 4, 0.5), ['...........', 'kk.......kk', 'kkk.....kkk', '.kOkk.kkOk.', '..kok.kok..', '...k...k...', '...........', '.k..k.k..k.', '.kkkkkkkkk.', '..k..k..k..'], { o: 0xa04a30, O: 0xe08050, k: 0x34343f }),
   // Lanzenmuräne: olivgrün marmoriert, helle Spitze
   muraene: (c, rng) => {
     patches(c, rng, [0x4a5a26, 0x5e7030, 0x38461c], 4, 0.55);

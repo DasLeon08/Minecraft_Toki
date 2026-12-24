@@ -178,6 +178,9 @@ der Kampf dreht sich um Licht, das die Spieler entzünden und die Motte wieder f
 | Lanzenmuräne | Olivgrün marmoriert, mit langem Zahn an der Schnauze; droht, bevor sie zustösst |
 | Riffling | Kleiner Schwarmfisch in vier eigenen Zeichnungen |
 | Versunkene Halle | Glaskuppel auf Säulen mit Tauchloch im Boden, gebaut wie eine Taucherglocke (`gen/landmarks.ts`) |
+| Schlackenkoloss | Endgegner aus Schlackebrocken um einen glühenden Kern; Kälteschock macht ihn spröde wie falsch gehärteten Stahl (`sim/forge.ts`) |
+| Glutschmiede, Esse, Löschkübel | Runde Arena mit Schmiedefeuer und vier Kübeln an Galgen (`gen/landmarks.ts`) |
+| Glutherz, Kolosshammer | Kern des Kolosses als ewige Hitzequelle und der Hammer daraus |
 | Gerichte | Gemüsesuppe, Bauerntopf, Jägertopf, Grillplatte, Fischsuppe, Meeresallerlei, Pilzpfanne, Kornbrei, Süsser Brei, Beerengrütze, Kräutertee, Festmahl, Zweifelhafte Brühe |
 
 Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –

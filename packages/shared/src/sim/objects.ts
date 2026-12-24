@@ -5,7 +5,7 @@ import type { Mob } from '../mobs/Mob';
 import { AABB } from '../physics/aabb';
 import { moveBox } from '../physics/move';
 import { BLAST_BARREL, defs, DIR_X, DIR_Y, DIR_Z, FLUID_KIND, isLava } from '../registry/blocks';
-import { ROPE } from '../registry/blocksNacht';
+import { EMBER_STONE, ROPE } from '../registry/blocksNacht';
 import { ARROW, EGG, THORN } from '../registry/items';
 import { rayBox, raycast } from '../world/raycast';
 import { tickBobber } from './fishing';
@@ -79,6 +79,43 @@ export class ObjectManager {
     o.damage = m.def.attack;
     o.owner = -m.id;
     this.sim.sound('bow', m.x, m.y + 1, m.z);
+  }
+
+  /** Glutbrocken im hohen Bogen; `spread` = Streuung in Blöcken. */
+  hurl(m: Mob, p: PlayerState, spread: number): void {
+    const o = this.add(ObjKind.Ember, m.x, m.y + m.height + 0.3, m.z);
+    o.data = EMBER_STONE;
+    o.owner = -m.id;
+    o.damage = m.def.attack * 0.75;
+    const r = (): number => (this.sim.random() - 0.5) * 2 * spread;
+    const [dx, dz] = [p.x + r() - o.x, p.z + r() - o.z];
+    // Flugzeit nach Entfernung: weit genug, um auszuweichen
+    const t = 16 + Math.hypot(dx, dz) * 0.9;
+    o.vx = dx / t;
+    o.vz = dz / t;
+    o.vy = (p.y - o.y) / t + 0.02 * t;
+  }
+
+  private tickEmber(o: ObjectEntity): void {
+    const sim = this.sim;
+    o.vy -= 0.04;
+    const box = new AABB(o.x - 0.3, o.y, o.z - 0.3, o.x + 0.3, o.y + 0.6, o.z + 0.3);
+    const r = moveBox(sim.world, box, o.vx, o.vy, o.vz, 0, false);
+    o.x = (r.box.minX + r.box.maxX) / 2;
+    o.y = r.box.minY;
+    o.z = (r.box.minZ + r.box.maxZ) / 2;
+    if (o.age % 3 === 0) sim.particles('flame', o.x, o.y + 0.3, o.z, 1);
+    const near = (p: PlayerState, range: number): boolean => !p.dead && p.mode !== 'creative' && Math.hypot(p.x - o.x, p.y + 0.8 - o.y - 0.3, p.z - o.z) < range;
+    const wet = FLUID_KIND[sim.world.getBlock(Math.floor(o.x), Math.floor(o.y + 0.3), Math.floor(o.z))] === 1;
+    if (!wet && !r.hitX && !r.hitZ && !r.hitY && o.age < 200 && ![...sim.players.values()].some((p) => near(p, 0.9))) return;
+    o.dead = true;
+    sim.sound(wet ? 'fizz' : 'break', o.x, o.y, o.z, EMBER_STONE);
+    sim.particles(wet ? 'steam' : 'flame', o.x, o.y + 0.3, o.z, 18);
+    if (wet) return;
+    for (const p of sim.players.values()) {
+      if (!near(p, 2.1)) continue;
+      if (sim.hurtPlayer(p, o.damage * sim.mobs.damageFactor(), 'mob', { x: o.x, z: o.z, strength: 0.3, killer: 'einem Glutbrocken' })) p.fire = Math.max(p.fire, 40);
+    }
   }
 
   /** Geschoss aus einem Werfer. */
@@ -167,6 +204,9 @@ export class ObjectManager {
           break;
         case ObjKind.Hook:
           this.tickHook(o);
+          break;
+        case ObjKind.Ember:
+          this.tickEmber(o);
           break;
         case ObjKind.Bobber:
           tickBobber(sim, o);

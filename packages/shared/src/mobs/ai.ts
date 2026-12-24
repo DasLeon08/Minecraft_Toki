@@ -510,6 +510,7 @@ export function think(sim: Sim, m: Mob): void {
   else if (m.def.brain === 'falter') thinkMoth(sim, m);
   else if (m.def.brain === 'fahlfalter') thinkPale(sim, m);
   else if (m.def.brain === 'motte') sim.rim.thinkMoth(m);
+  else if (m.def.brain === 'koloss') sim.forge.think(m);
   else if (m.def.brain === 'irrlicht') thinkWisp(sim, m);
   else if (m.def.brain === 'begleiter') thinkFox(sim, m);
   else if (m.def.brain === 'huepfer') thinkHopper(sim, m);

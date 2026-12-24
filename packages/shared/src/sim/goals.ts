@@ -45,6 +45,7 @@ export const GOALS: readonly GoalDef[] = [
   { id: 'fuchs', name: 'Freund auf vier Pfoten', info: 'Zähme einen Moosfuchs mit Waldbeeren.', icon: 'waldbeeren', needs: 'holz', toki: false },
   { id: 'sternenbrocken', name: 'Vom Himmel gefallen', info: 'Baue einen Sternenbrocken ab, solange er noch glüht.', icon: 'sternenbrocken', needs: 'eisen', toki: false },
   { id: 'irrlicht', name: 'Dem Licht nach', info: 'Folge an einem Nebelmorgen einem Irrlicht bis zu seinem Versteck.', icon: 'fundstelle', needs: 'holz', toki: false },
+  { id: 'koloss', name: 'Abgeschreckt', info: 'Besiege den Schlackenkoloss in der Glutschmiede.', icon: 'glutherz', needs: 'lumit', toki: false },
   { id: 'perle', name: 'Perlentaucher', info: 'Hol eine Perle aus einer offenen Riesenmuschel.', icon: 'perle', needs: 'holz', toki: false },
   { id: 'rochen', name: 'Anhalter', info: 'Lass dich gegen Seegras von einem Riffrochen mitnehmen.', icon: 'seegras', needs: 'holz', toki: false },
   { id: 'halle', name: 'Trockenen Fusses', info: 'Tauche durch das Loch im Boden in eine Versunkene Halle.', icon: 'taucherhelm', needs: 'holz', toki: false },

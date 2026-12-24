@@ -262,6 +262,11 @@ export class Sound {
         this.voice({ freq: 132 * k, len: 1.1, glide: [1.5, 0.8], type: 'sine', form: [240, 420], wobble: 3, vol: 0.55 }, x, y, z);
         setTimeout(() => this.voice({ freq: 198 * k, len: 0.8, glide: [0.8, 1.25], type: 'sine', form: [300, 520], wobble: 4, vol: 0.35 }, x, y, z), 700);
         return;
+      case MobType.Schlackenkoloss:
+        // Mahlendes Gestein und ein Grollen wie aus einem Hochofen
+        this.burst('stone', 0.9, x, y, z, 0.28);
+        setTimeout(() => this.burst('stone', 0.6, x, y, z, 0.4), 140);
+        return v(38, 'sawtooth', [130, 260], { noise: 0.9, wobble: 11, vol: 0.95, glide: kind === 'death' ? 0.5 : 1.3 });
       case MobType.Lanzenmuraene:
         // Fauchen und ein trockenes Klacken der Kiefer
         this.burst('sand', 0.45, x, y, z, 0.7);

@@ -709,7 +709,7 @@ export class Game {
         this.travel(ev.x, ev.y, ev.z);
         break;
       case 'boss':
-        bossInfo.value = ev.health > 0 ? { name: ev.name, health: ev.health, lit: ev.lit, blind: ev.blind } : null;
+        bossInfo.value = ev.health > 0 ? { name: ev.name, health: ev.health, lit: ev.lit, blind: ev.blind, kind: ev.kind } : null;
         break;
       case 'raid':
         raidInfo.value = ev.raid;

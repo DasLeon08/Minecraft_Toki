@@ -295,3 +295,50 @@ export const NACRE = defineStates(236, 2, (s) => ({
   inCatalog: s === 0,
   mapColor: 0xdcd4e6,
 }));
+
+// ---------------------------------------------------------------------------
+// Glutschmiede (sim/forge.ts)
+// ---------------------------------------------------------------------------
+const RIM: Box[] = [[0, 9, 0, 16, 13, 3], [0, 9, 13, 16, 13, 16], [0, 9, 3, 3, 13, 13], [13, 9, 3, 16, 13, 13]];
+/** Esse. Zustand = Zahl der Glutsteine (0–3), bei 3 ist sie entfacht. */
+export const FORGE_HEARTH = defineStates(237, 4, (s) => ({
+  key: 'esse',
+  name: 'Esse',
+  all: 'esse',
+  shape: Shape.Box,
+  boxes: [[0, 0, 0, 16, 9, 16], ...RIM, [3, 9, 3, 13, 9.5 + s, 13]],
+  boxTex: [undefined, undefined, undefined, undefined, undefined, (['asche', 'glutstein', 'glutstein', 'glutherz'] as const)[s]],
+  opaque: false,
+  lightEmission: [0, 5, 9, 14][s],
+  hardness: -1,
+  interactive: true,
+  kind: 'esse',
+  mapColor: 0x4a3a38,
+}));
+/** Löschkübel: 0 = voll, 1 = gekippt. Holzdauben, ein Eisenreif und ein Bügel. */
+const BUCKET: { boxes: Box[]; tex: (TextureName | undefined)[] }[] = [
+  {
+    boxes: [[3, 1, 3, 13, 2, 13], [2, 2, 2, 14, 12, 4], [2, 2, 12, 14, 12, 14], [2, 2, 4, 4, 12, 12], [12, 2, 4, 14, 12, 12], [1.5, 5, 1.5, 14.5, 7, 14.5], [4, 7, 4, 12, 11, 12], [7, 11, 1, 9, 16, 2], [7, 11, 14, 9, 16, 15]],
+    tex: [undefined, undefined, undefined, undefined, undefined, 'eisenblock', 'wasser', 'eisenblock', 'eisenblock'],
+  },
+  {
+    boxes: [[1, 3, 3, 2, 13, 13], [2, 12, 2, 12, 14, 14], [2, 2, 2, 12, 4, 14], [2, 4, 2, 12, 12, 4], [2, 4, 12, 12, 12, 14], [6, 1.5, 1.5, 8, 14.5, 2], [6, 1.5, 14, 8, 14.5, 14.5], [6, 14, 1.5, 8, 14.5, 14.5], [6, 1.5, 1.5, 8, 2, 14.5], [6, 14, 7, 8, 16, 9]],
+    tex: [undefined, undefined, undefined, undefined, undefined, 'eisenblock', 'eisenblock', 'eisenblock', 'eisenblock', 'eisenblock'],
+  },
+];
+export const QUENCH_BUCKET = defineStates(238, 2, (s) => ({
+  key: 'loeschkuebel',
+  name: 'Löschkübel',
+  all: 'fichte_bretter',
+  shape: Shape.Box,
+  boxes: BUCKET[s].boxes,
+  boxTex: BUCKET[s].tex,
+  opaque: false,
+  hardness: -1,
+  interactive: true,
+  randomTicks: s === 1,
+  kind: 'loeschkuebel',
+  mapColor: 0x6a4a30,
+}));
+/** Glutherz: Schmelzen, Kessel und Kochstellen daneben brauchen keinen Brennstoff mehr. */
+export const EMBER_HEART = define(239, { key: 'glutherz', name: 'Glutherz', all: 'glutherz', hardness: 3, tool: 'spitzhacke', harvestTier: 0, lightEmission: 15, kind: 'glutherz', mapColor: 0xff7a2a });

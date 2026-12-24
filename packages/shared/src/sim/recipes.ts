@@ -57,6 +57,7 @@ import {
   PULLEY,
   ROPE,
   ASH,
+  EMBER_HEART,
   NACRE,
   MAPLE_LOG,
   MAPLE_PLANKS,
@@ -158,6 +159,7 @@ import {
   DIVE_HELMET,
   FINS,
   MORAY_TOOTH,
+  COLOSSUS_HAMMER,
   SEA_ITEMS,
   COOKED_FISH,
   COOKED_GOLDBARSCH,
@@ -431,6 +433,7 @@ shaped(['nn', 'nn'], { n: NACRE[0] }, NACRE_BRICKS, 4);
 shaped(['ccc', 'cgc', ' p '], { c: COPPER_INGOT, g: GLASS, p: PEARL }, DIVE_HELMET);
 shaped(['l l', 't t', 'tzt'], { l: LEATHER, t: TANG, z: MORAY_TOOTH }, FINS);
 shaped(['ttt', 'tit', 'ttt'], { t: TANG, i: IRON_INGOT }, ROPE[0], 4);
+shaped(['ehe', ' s ', ' s '], { e: IRON_BLOCK, h: EMBER_HEART, s: STICK }, COLOSSUS_HAMMER);
 shapeless([SEA_ITEMS[1], GLASS], LANTERN);
 shaped([' t ', 'tIt', ' t '], { t: THREAD, I: IRON_INGOT }, ROPE[0], 12);
 shaped([' I ', 'IHI', ' P '], { I: IRON_INGOT, H: LOGS, P: PLANKS }, PULLEY[0], 2);

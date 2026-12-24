@@ -5,7 +5,6 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 
 ## Ideenliste (nach Nutzen sortiert)
 
-12. **Zweiter Endgegner** im Aschenland (nur neue Welten)
 13. **Ausstellen** – Rahmen, Rüstungsständer, Vitrine
 14. **Fahnen und Muster** – eigene Muster am Webstuhl, auch auf dem Schild
 15. **Spieldose** – eigene Melodien aufnehmen, Notenrollen finden
@@ -92,6 +91,14 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
     *Testen:* neue Welt «Tal», Kreativmodus: Halle bei 72/−24 (gut 10 Blöcke unter Wasser), Tangwald bei 104/−24, Riff
     bei −392/−360. Seegras in die Hand nehmen, dann kommt ein Rochen von selbst näher.
 
+12. **Schlackenkoloss** (nur in neuen Welten) – zweiter Endgegner, in der *Glutschmiede* im Aschenland. Drei Glutsteine
+    in die Esse, und er steht auf. Solange er glüht, prallt alles an ihm ab. Man lockt ihn unter einen der vier
+    *Löschkübel* und kippt diesen mit Rechtsklick: Abgeschreckt wird er grau und spröde, dann schlägt jeder Treffer
+    durch. Über seine Druckwelle springt man, im Sturm rennt er gegen die Mauer und ist kurz benommen. Beute: das
+    *Glutherz*. Neben Schmelze, Kessel oder Kochstelle ersetzt es für immer den Brennstoff, oder man schmiedet daraus den
+    *Kolosshammer*, der 3 × 3 Blöcke auf einmal abbaut (schleichend nur einen).
+    *Testen:* neue Welt «Tal», Glutschmiede bei −216/88. Glutstein und Schwert mitnehmen, dann in den Überlebensmodus.
+
 ## Fragen an Leon
 
 Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
@@ -105,6 +112,9 @@ Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
   «Sprengschäden» an ist. Sonst liegt der Brocken einfach auf dem Boden.
 - **Wie schwer soll der Nachtansturm sein?** Annahme: allein mit Eisenschwert gut machbar. Ohne Gegenwehr hält das
   Dorf gut eine halbe Minute, nachdem die Angreifer am Stein sind. Die Zahlen stehen oben in `sim/raids.ts`.
+
+- **Wie schwer soll der Schlackenkoloss sein?** Annahme: allein mit Eisenrüstung und gutem Schwert machbar, etwa vier
+  gekippte Kübel lang. Leben und Schaden stehen in `mobs/registry.ts`, wie lange er spröde bleibt oben in `sim/forge.ts`.
 
 ## Probleme
 

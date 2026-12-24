@@ -37,8 +37,10 @@ import {
   WHEAT_ITEM,
   WHEAT_SEEDS,
   MORAY_TOOTH,
+  GOLD_INGOT,
 } from '../registry/items';
 import { CLAY, GLIMM_DUST, LIGHT_HEART, WOOL } from '../registry/blocks';
+import { BASALT, EMBER_HEART } from '../registry/blocksNacht';
 import type { ItemStack } from '../sim/inventory';
 
 export enum MobType {
@@ -74,9 +76,10 @@ export enum MobType {
   Riffling = 29,
   Riffrochen = 30,
   Lanzenmuraene = 31,
+  Schlackenkoloss = 32,
 }
 
-export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter' | 'fahlfalter' | 'motte' | 'lauscher' | 'huepfer' | 'irrlicht' | 'schattling' | 'vogt' | 'kraemer' | 'lasttier' | 'rochen' | 'muraene';
+export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter' | 'fahlfalter' | 'motte' | 'lauscher' | 'huepfer' | 'irrlicht' | 'schattling' | 'vogt' | 'kraemer' | 'lasttier' | 'rochen' | 'muraene' | 'koloss';
 
 export interface MobDef {
   type: MobType;
@@ -733,6 +736,26 @@ export const MOBS: readonly MobDef[] = [
     sunWeak: false,
     pitch: 0.8,
     loot: (r) => [...stack(MORAY_TOOTH, n(r, 0, 2)), ...stack(RAW_SILBERLING, n(r, 0, 1))],
+  },
+  {
+    // Endgegner der Glutschmiede (Verhalten in sim/forge.ts). Variante = Stufe 0–2
+    type: MobType.Schlackenkoloss,
+    key: 'schlackenkoloss',
+    name: 'Schlackenkoloss',
+    killer: 'dem Schlackenkoloss',
+    hostile: true,
+    brain: 'koloss',
+    health: 260,
+    width: 1.9,
+    height: 3.3,
+    speed: 0.075,
+    attack: 9,
+    heavy: 1,
+    xp: [180, 180],
+    food: [],
+    sunWeak: false,
+    pitch: 0.35,
+    loot: (r) => [{ id: EMBER_HEART, count: 1 }, ...stack(LUMIT, n(r, 4, 7)), ...stack(GOLD_INGOT, n(r, 6, 11)), ...stack(BASALT, n(r, 6, 12))],
   },
 ];
 

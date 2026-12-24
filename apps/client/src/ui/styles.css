@@ -2251,6 +2251,19 @@ button.plan-card:focus-visible {
   margin-right: 10px;
 }
 
+/* Schlackenkoloss: glühend orange, abgeschreckt eisblau; darunter die vier Löschkübel */
+.boss-bar.koloss .boss-life i {
+  background: #e8621c;
+}
+
+.boss-bar.koloss.blind .boss-life i {
+  background: #9ad4f0;
+}
+
+.boss-bar.koloss .boss-lamps i.on {
+  background: #4a9ae8;
+}
+
 /* ---------------- Handy: Knöpfe und Fenster für Finger ---------------- */
 .touch {
   --ts: 1;

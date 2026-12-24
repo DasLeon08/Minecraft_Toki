@@ -757,3 +757,43 @@ MODELS[MobType.Lanzenmuraene] = [
     { size: [0.7, 2.4, 6.6], pivot: [0, 8 - i * 0.35, -8 + i * 6], at: [0, 0, 0], side: s('muraene_flosse'), shift: (p) => [slither(p, i), 0, 0], rot: (p) => [0, (slither(p, i) - slither(p, i + 1)) * 0.13, 0] },
   ]),
 ];
+
+/**
+ * Schlackenkoloss: Brocken aus Schlacke, gehalten von einem glühenden Kern. Beim Ausholen gehen beide Fäuste
+ * über den Kopf; abgeschreckt sackt er zusammen, wird grau, und der Kern liegt frei.
+ */
+const cold = (p: Pose): boolean => p.grazing;
+const sag = (p: Pose): number => (p.graze ?? 0) * 1;
+const slag = (hot: string, dull: string, limb: Omit<Limb, 'side'> & { front?: number }): Limb[] => [
+  { ...limb, side: s(hot), show: (p) => !cold(p) },
+  { ...limb, side: s(dull), show: cold },
+];
+const heave = (p: Pose): number => Math.sin(p.time * 1.6) * 0.03;
+const fist = (p: Pose, d: 1 | -1): V3 => {
+  const raise = p.attack * 2.5 - sag(p) * 0.35;
+  return [raise + Math.sin(p.walk * 0.6 + (d > 0 ? 0 : Math.PI)) * 0.35 * p.swing + heave(p), 0, d * (0.12 + sag(p) * 0.2)];
+};
+MODELS[MobType.Schlackenkoloss] = [
+  // Beine: kurze, schwere Klötze
+  ...([1, -1] as const).flatMap((d) => [
+    ...slag('schlacke', 'schlacke_kalt', { size: [9, 15, 10], pivot: [7 * d, 15, 0], at: [0, -7.5, 0], rot: (p) => [Math.sin(p.walk * 0.6 + (d > 0 ? Math.PI : 0)) * 0.42 * p.swing, 0, 0] }),
+    ...slag('schlacke', 'schlacke_kalt', { size: [11, 4, 13], pivot: [7 * d, 15, 0], at: [0, -13, -1], rot: (p) => [Math.sin(p.walk * 0.6 + (d > 0 ? Math.PI : 0)) * 0.42 * p.swing, 0, 0] }),
+  ]),
+  // Rumpf aus drei Brocken, dazwischen glimmt der Kern
+  ...slag('schlacke', 'schlacke_kalt', { size: [22, 9, 14], pivot: [0, 15, 0], at: [0, 4, 0], rot: (p) => [sag(p) * 0.2, 0, 0] }),
+  { size: [15, 9, 10], pivot: [0, 15, 0], at: [0, 12, 0], side: s('koloss_kern'), show: (p) => !cold(p), rot: (p) => [sag(p) * 0.3, 0, 0], grow: (p) => Math.sin(p.time * 5) * 0.5 },
+  { size: [15, 9, 10], pivot: [0, 15, 0], at: [0, 12, 0], side: s('koloss_kern_kalt'), show: cold, rot: (p) => [sag(p) * 0.3, 0, 0], grow: (p) => 1.2 + Math.sin(p.time * 9) * 0.6 },
+  ...slag('schlacke', 'schlacke_kalt', { size: [30, 14, 18], pivot: [0, 15, 0], at: [0, 23, 0], rot: (p) => [sag(p) * 0.42 + heave(p) - p.attack * 0.22, 0, 0] }),
+  ...slag('schlacke', 'schlacke_kalt', { size: [18, 6, 14], pivot: [0, 15, 0], at: [2, 32, 2], rot: (p) => [sag(p) * 0.42 + heave(p) - p.attack * 0.22, 0.2, 0] }),
+  // Kopf, tief zwischen den Schultern
+  { size: [11, 10, 11], pivot: [0, 41, -8], at: [0, 1, -3], side: s('schlacke'), front: s('koloss_gesicht'), show: (p) => !cold(p), rot: (p) => [p.headPitch * 0.7 + sag(p) * 0.5, p.headYaw * 0.8, 0] },
+  { size: [11, 10, 11], pivot: [0, 38, -12], at: [0, 0, -3], side: s('schlacke_kalt'), front: s('koloss_gesicht_kalt'), show: cold, rot: (p) => [0.5 + Math.sin(p.time * 2) * 0.05, p.headYaw * 0.3, 0.08] },
+  // Arme bis fast zum Boden, Fäuste wie Ambosse
+  ...([1, -1] as const).flatMap((d) => [
+    ...slag('schlacke', 'schlacke_kalt', { size: [9, 16, 10], pivot: [19 * d, 40, 0], at: [0, -7, 0], rot: (p) => fist(p, d) }),
+    ...slag('koloss_kern', 'koloss_kern_kalt', { size: [6, 5, 6], pivot: [19 * d, 40, 0], at: [0, -17, 0], rot: (p) => fist(p, d) }),
+    ...slag('schlacke', 'schlacke_kalt', { size: [13, 14, 13], pivot: [19 * d, 40, 0], at: [0, -26, -1], rot: (p) => fist(p, d) }),
+    // Zacken auf den Schultern
+    ...slag('schlacke', 'schlacke_kalt', { size: [5, 9, 5], pivot: [0, 15, 0], at: [11 * d, 33, 5], rot: (p) => [sag(p) * 0.42 + 0.25 - p.attack * 0.22, 0, d * -0.3] }),
+  ]),
+];

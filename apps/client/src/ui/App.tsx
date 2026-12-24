@@ -963,17 +963,18 @@ function RaidBar() {
 
 function BossBar() {
   const b = bossInfo.value!;
+  const lamps = b.kind === 'koloss' ? 4 : RIM_LANTERNS;
   return (
-    <div class={`boss-bar ${b.blind ? 'blind' : ''}`}>
+    <div class={`boss-bar ${b.kind ?? ''} ${b.blind ? 'blind' : ''}`}>
       <b>
         <PixelText text={b.name} px={2} />
       </b>
       <span class="boss-life">
         <i style={{ width: `${b.health * 100}%` }} />
       </span>
-      <span class="boss-lamps" title="Brennende Sternlaternen">
-        {Array.from({ length: RIM_LANTERNS }, (_, i) => (
-          <i key={i} class={`${i < b.lit ? 'on' : ''} ${i === BLIND_LANTERNS - 1 ? 'mark' : ''}`} />
+      <span class="boss-lamps" title={b.kind === 'koloss' ? 'Volle Löschkübel' : 'Brennende Sternlaternen'}>
+        {Array.from({ length: lamps }, (_, i) => (
+          <i key={i} class={`${i < b.lit ? 'on' : ''} ${!b.kind && i === BLIND_LANTERNS - 1 ? 'mark' : ''}`} />
         ))}
       </span>
     </div>

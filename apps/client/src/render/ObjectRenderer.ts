@@ -93,7 +93,7 @@ export class ObjectRenderer {
       let v = this.views.get(s[0]);
       if (!v) {
         const kind = s[1] as ObjKind;
-        const model = kind === ObjKind.Falling ? this.models.block(s[8]) : kind === ObjKind.Barrel ? this.models.block(BLAST_BARREL) : kind === ObjKind.Cloud || kind === ObjKind.Bobber || kind === ObjKind.Hook ? null : this.models.get(objectItem(kind));
+        const model = kind === ObjKind.Falling || kind === ObjKind.Ember ? this.models.block(s[8]) : kind === ObjKind.Barrel ? this.models.block(BLAST_BARREL) : kind === ObjKind.Cloud || kind === ObjKind.Bobber || kind === ObjKind.Hook ? null : this.models.get(objectItem(kind));
         const mesh = model ? this.models.mesh(model) : null;
         if (mesh) {
           mesh.scale.setScalar(kind === ObjKind.Falling || kind === ObjKind.Barrel ? 0.98 : kind === ObjKind.Egg ? 0.35 : 0.62);
@@ -129,8 +129,9 @@ export class ObjectRenderer {
           mesh.scale.setScalar(0.98 * urgent);
           mesh.flash = Math.floor(data / 5) % 2 === 0 ? 0.55 : 0;
         }
-      } else if (kind === ObjKind.Egg) {
+      } else if (kind === ObjKind.Egg || kind === ObjKind.Ember) {
         mesh.position.copy(pos);
+        if (kind === ObjKind.Ember) mesh.position.y += 0.3;
         mesh.rotation.set(seconds * 9, seconds * 7, 0);
       } else if (speed > 0.01) {
         // Sprites zeigen schräg nach oben rechts → Spitze in Flugrichtung drehen
@@ -139,6 +140,7 @@ export class ObjectRenderer {
         mesh.position.copy(pos).addScaledVector(this.dir, -0.2);
       }
       entityLight(world, pos.x, pos.y + 0.4, pos.z, env, mesh.light);
+      if (kind === ObjKind.Ember) mesh.light = [1.25, 1.05, 0.9];
     }
   }
 

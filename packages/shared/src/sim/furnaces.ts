@@ -1,12 +1,22 @@
 /** Schmelzen und Kräuterkessel aller geladenen Spalten. */
 import { maxStack } from '../registry/items';
-import { KETTLE } from '../registry/blocks';
+import { DIR_X, DIR_Y, DIR_Z, KETTLE } from '../registry/blocks';
+import { EMBER_HEART } from '../registry/blocksNacht';
 import { furnaceLit, type FurnaceEntity, type KettleEntity } from './blockEntities';
 import { tickKitchen } from './cooking';
 import { BREW_TICKS, brewResult } from './effects';
 import { fuelTicks, smeltResult, SMELT_TICKS, smeltXp } from './recipes';
 import { getItem } from '../registry/items';
 import type { Sim } from './Sim';
+
+/** So lange reicht eine Portion Hitze aus einem Glutherz. */
+const HEAT_TICKS = 40;
+
+/** Grenzt ein Glutherz an? Dann braucht es keinen Brennstoff. */
+function heated(sim: Sim, x: number, y: number, z: number): boolean {
+  for (let d = 0; d < 6; d++) if (sim.world.getBlock(x + DIR_X[d], y + DIR_Y[d], z + DIR_Z[d]) === EMBER_HEART) return true;
+  return false;
+}
 
 export function tickFurnaces(sim: Sim): void {
   for (const col of sim.world.columns.values()) {
@@ -16,14 +26,21 @@ export function tickFurnaces(sim: Sim): void {
       const z = col.cz * 16 + ((key >> 4) & 15);
       const y = key >> 8;
       if (be.type === 'kessel') {
+        if (be.burn <= 1 && be.container.slots.slice(3).some(Boolean) && heated(sim, x, y, z)) be.burn = be.burnMax = HEAT_TICKS;
         tickKettle(sim, be, x, y, z);
         continue;
       }
       if (be.type === 'kochstelle') {
+        if (be.burn <= 1 && !be.ready && be.container.slots.some(Boolean) && heated(sim, x, y, z)) {
+          be.changed ||= be.burn === 0;
+          be.burn = HEAT_TICKS;
+        }
         tickKitchen(sim, be, x, y, z);
         continue;
       }
-      if (be.type !== 'furnace' || !tickFurnace(be)) continue;
+      if (be.type !== 'furnace') continue;
+      if (be.burn <= 1 && be.container.slots[0] && heated(sim, x, y, z)) be.burn = be.burnMax = HEAT_TICKS;
+      if (!tickFurnace(be)) continue;
       col.modified = true;
       const cur = sim.world.getBlock(x, y, z);
       const want = furnaceLit(cur, be.burn > 0);

@@ -103,6 +103,26 @@ const nacre = (c: Parameters<Painter>[0], rng: Parameters<Painter>[1]): void => 
 };
 
 export const NACHT_BLOCK_PAINTERS: Partial<Record<TextureName, Painter>> = {
+  esse: (c, rng) => {
+    // Russige Steine mit glühenden Fugen
+    c.fill((x, y) => {
+      const row = Math.floor(y / 4);
+      return y % 4 === 3 || (x + (row % 2) * 4) % 8 === 7 ? 0x1c1416 : [0x4a3c3c, 0x544444, 0x3e3234][(x * 3 + row * 5) % 3];
+    });
+    for (let i = 0; i < 7; i++) c.set(rng.int(0, 15), rng.int(0, 3) * 4 + 3, [0xff8a2a, 0xe04a18][i % 2]);
+    for (let i = 0; i < 9; i++) c.set(rng.int(0, 15), rng.int(0, 15), 0x2a2022);
+  },
+  glutherz: (c, rng) => {
+    // Schwarze Schale, aus deren Rissen es weissglühend leuchtet
+    patches(c, rng, [0x2a1c1c, 0x382424, 0x201416], 4, 0.4);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const d = Math.abs(x - 7.5) + Math.abs(y - 7.5) * 0.9 + Math.sin(x * 1.7 + y) * 0.8;
+      if (d < 2.4) c.set(x, y, 0xfff6c0);
+      else if (d < 4) c.set(x, y, 0xffc040);
+      else if (d < 5.6) c.set(x, y, 0xff7a1c);
+      else if ((x === y || x === 15 - y) && d > 6) c.set(x, y, d > 11 ? 0xa02c10 : 0xff7a1c);
+    }
+  },
   tang: tang(false),
   tang_spitze: tang(true),
   seegras: sprite(
@@ -320,6 +340,7 @@ export const NACHT_ITEM_PAINTERS: Partial<Record<TextureName, Painter>> = {
     ['', '......kkkk......', '......kbbk......', '......kkkk......', '.......kk.......', '......k  k......', '.....kwssk......', '....kwsssSk.....', '...kwsssSSSk....', '...kwssssSSk....', '...ksssaSSSk....', '...kssaaaSSk....', '...kSssaSSSk....', '....kSSSSSk.....', '.....kkkkk......'],
     { k: 0x5a3414, b: 0xa87848, w: 0xffe0a0, s: 0xe8982c, S: 0xb8661a, a: 0xc8381c },
   ),
+  kolosshammer: sprite(['', '....kkkkkk......', '...kiIIIIik.....', '..kiIooooIik....', '..kIoyyyyoIkk...', '..kIoyWWyoIIk...', '..kiIoyyoIiik...', '...kiIooIikk....', '....kkkskk......', '......kSsk......', '.......kSsk.....', '........kSsk....', '.........kSsk...', '..........kSsk..', '...........kSk..', '............k...'], { k: 0x1e1614, i: 0x8a8e99, I: 0x5a5e68, o: 0xd8481c, y: 0xffa030, W: 0xfff4b0, s: 0x7a5230, S: 0x9c6c40 }),
   perle: sprite(['', '', '', '.....kkkkk......', '....kwwwllk.....', '...kwWWwlllk....', '...kwWwllllk....', '...kwwllllpk....', '...klllllppk....', '...kllllppdk....', '....klppddk.....', '.....kkkkk......'], { k: 0x7a7090, w: 0xf6f2fa, W: 0xffffff, l: 0xe4dcee, p: 0xf0c8dc, d: 0xb8b0cc }),
   perlmutt: sprite(['', '', '....kkkk........', '...kwwllk.......', '..kwwllmmk......', '..kwlpplmmkk....', '..kllppllmmmk...', '...kmlllblmmk...', '...kmmlbblllk...', '....kkmmbllk....', '......kkmmk.....', '........kk......'], { k: 0x6a6084, w: 0xffffff, l: 0xe0d8ec, p: 0xf4b8d0, b: 0xa8d8f0, m: 0xb8e8d4 }),
   tang_getrocknet: sprite(['', '....k.....k.....', '...kak...kak....', '...kAbk.kAbk....', '....kAbkAbk.....', '....kAbAAbk.....', '.....kAAbk......', '...kkkAAbkkk....', '..kaAAAAAbAbk...', '...kkbAAbbkk....', '.....kAAbk......', '....kAbAAbk.....', '...kAbk.kAbk....', '...kbk...kbk....', '....k.....k.....'], { k: 0x1c2412, a: 0x7a8a3c, A: 0x56662c, b: 0x3a481e }),

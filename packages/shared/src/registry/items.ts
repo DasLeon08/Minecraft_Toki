@@ -147,6 +147,8 @@ export interface ItemDef {
   horn?: boolean;
   /** Rechtsklick halten: vergrössert die Sicht. */
   zoom?: boolean;
+  /** Baut eine Fläche von 3 × 3 Blöcken ab (schleichend nur einen). */
+  area?: boolean;
   /** Bauplan-Werkzeug: Ecken markieren und Pläne einsetzen. */
   plan?: boolean;
   /** Wirkung beim Trinken (`effect` −1 = heilt sofort). */
@@ -447,6 +449,8 @@ export const MORAY_TOOTH = mat('muraenenzahn', 'Muränenzahn');
 export const DIVE_HELMET = item('taucherhelm', 'Taucherhelm', 'armor', 'taucherhelm', { armor: { slot: 0, points: 2, durability: 240 } });
 /** Schneller schwimmen. */
 export const FINS = item('flossen', 'Flossen', 'armor', 'flossen', { armor: { slot: 3, points: 1, durability: 200 } });
+/** Aus dem Glutherz geschmiedet. */
+export const COLOSSUS_HAMMER = item('kolosshammer', 'Kolosshammer', 'tool', 'kolosshammer', { tool: { type: 'spitzhacke', tier: 3, speed: 7, durability: 2400, attack: 8, attackSpeed: 0.9 }, area: true });
 
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [
@@ -464,6 +468,7 @@ export function repairMaterial(id: number): number | null {
   if (id === SHEARS || id === FIRE_STEEL || id === SHIELD) return IRON_INGOT;
   if (id === MINER_HELMET || id === DIVE_HELMET) return COPPER_INGOT;
   if (id === FINS) return LEATHER;
+  if (id === COLOSSUS_HAMMER) return LUMIT;
   if (def.tool) return [OAK_PLANKS, 18, IRON_INGOT, LUMIT][def.tool.tier];
   if (def.armor) return def.key.includes('leder') ? LEATHER : def.key.includes('kupfer') ? COPPER_INGOT : def.key.includes('eisen') ? IRON_INGOT : LUMIT;
   return null;

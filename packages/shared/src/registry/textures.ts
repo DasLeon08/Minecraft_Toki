@@ -479,6 +479,9 @@ export const TEXTURE_NAMES = [
   'taucherhelm',
   'flossen',
   'muraenenzahn',
+  'esse',
+  'glutherz',
+  'kolosshammer',
 ] as const;
 
 export type TextureName = (typeof TEXTURE_NAMES)[number];

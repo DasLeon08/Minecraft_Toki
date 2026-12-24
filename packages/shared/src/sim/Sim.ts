@@ -14,6 +14,7 @@ import type { ItemEntity, ItemEntitySnapshot } from '../entity/ItemEntity';
 import type { WorldGenerator } from '../gen/generator';
 import { EMBER_STONE, LEAF_PILE, ROPE, SEA_PLANT } from '../registry/blocksNacht';
 import { ventBelow } from '../physics/geyser';
+import { Forge } from './forge';
 import { isTang } from './placement';
 import { Caravan } from './caravan';
 import { Raids } from './raids';
@@ -198,6 +199,7 @@ export class Sim {
   readonly ropes = new Ropes(this);
   readonly raids = new Raids(this);
   readonly caravan = new Caravan(this);
+  readonly forge = new Forge(this);
   /** Geräusche der letzten Sekunden (Lauscher, Horchsteine). */
   readonly noises: Noise[] = [];
   readonly itemManager: ItemManager;
@@ -1446,6 +1448,7 @@ export class Sim {
     this.ropes.tick();
     this.raids.tick();
     this.caravan.tick();
+    this.forge.tick();
     while (this.noises.length && this.tickCount - this.noises[0].tick > 40) this.noises.shift();
     this.tickStructures();
     this.tickSleep();

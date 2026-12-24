@@ -2,7 +2,7 @@
  * Wahrzeichen ab Generator 4: Schiffswrack, Waldhütte, versunkener Wüstenbrunnen und Sternwarte.
  * Eigene Entwürfe. Lage und Form folgen nur aus dem Seed; jede Spalte zeichnet ihren Ausschnitt selbst.
  */
-import { AIR_VENT, CORAL, NACRE, SINTER } from '../registry/blocksNacht';
+import { AIR_VENT, ASH, BASALT, CHARRED_LOG, CORAL, EMBER_STONE, FORGE_HEARTH, NACRE, QUENCH_BUCKET, SINTER } from '../registry/blocksNacht';
 import { SEA_LEVEL } from '../constants';
 import {
   AIR,
@@ -39,17 +39,18 @@ import {
   SNOWY_GRASS,
   WATER,
   FLUID_KIND,
+  ANVIL,
 } from '../registry/blocks';
 import { hashInts, Rng } from '../util/hash';
 import { Biome, isSea } from './biomes';
 import { drawWorkshop, workshopRoom, type WorkshopRoom } from './workshop';
 import type { BlockWriter, TerrainGenerator } from './terrain';
 
-export type LandmarkKind = 'wrack' | 'huette' | 'brunnen' | 'sternwarte' | 'werkstatt' | 'halle';
+export type LandmarkKind = 'wrack' | 'huette' | 'brunnen' | 'sternwarte' | 'werkstatt' | 'halle' | 'schmiede';
 
 /** Reihenfolge steht in Spielständen (Aufträge): nur hinten anhängen. */
-export const LANDMARK_KINDS: readonly LandmarkKind[] = ['wrack', 'huette', 'brunnen', 'sternwarte', 'werkstatt', 'halle'];
-export const LANDMARK_NAMES: Record<LandmarkKind, string> = { wrack: 'Schiffswrack', huette: 'Waldhütte', brunnen: 'Wüstenbrunnen', sternwarte: 'Sternwarte', werkstatt: 'Alter Schornstein', halle: 'Versunkene Halle' };
+export const LANDMARK_KINDS: readonly LandmarkKind[] = ['wrack', 'huette', 'brunnen', 'sternwarte', 'werkstatt', 'halle', 'schmiede'];
+export const LANDMARK_NAMES: Record<LandmarkKind, string> = { wrack: 'Schiffswrack', huette: 'Waldhütte', brunnen: 'Wüstenbrunnen', sternwarte: 'Sternwarte', werkstatt: 'Alter Schornstein', halle: 'Versunkene Halle', schmiede: 'Glutschmiede' };
 
 export interface Landmark {
   kind: LandmarkKind;
@@ -73,6 +74,7 @@ const PLAN: [LandmarkKind, number, number, number, number, number?][] = [
   ['sternwarte', 24, 1104, 1, 11],
   ['werkstatt', 20, 1105, 0.95, 45, 5],
   ['halle', 18, 1106, 0.9, 13, 6],
+  ['schmiede', 20, 1107, 1, 14, 6],
 ];
 
 const DX = [0, 1, 0, -1];
@@ -109,12 +111,22 @@ export class LandmarkPlanner {
     const [, size, salt, chance, radius] = PLAN.find((p) => p[0] === kind)!;
     const rng = new Rng(hashInts(this.gen.seed, rx, rz, salt));
     if (rng.next() > chance) return null;
-    for (let attempt = 0; attempt < 8; attempt++) {
+    // Aschenland ist selten und klein: dort lohnt sich gründlicheres Suchen
+    const tries = kind === 'schmiede' ? 70 : 8;
+    for (let attempt = 0; attempt < tries; attempt++) {
       const x = (rx * size + rng.int(1, size - 2)) * 16 + 8;
       const z = (rz * size + rng.int(1, size - 2)) * 16 + 8;
       const rot = rng.int(0, 3);
       const seed = hashInts(this.gen.seed, x, z, salt);
       const s = this.gen.sample(x, z);
+      if (kind === 'schmiede') {
+        if (s.biome !== Biome.Ash) continue;
+        // Rundherum Asche oder Sinter, höchstens vier Blöcke Höhenunterschied
+        const ring = Array.from({ length: 8 }, (_, i) => this.gen.sample(Math.round(x + Math.cos(i * 0.785) * 11), Math.round(z + Math.sin(i * 0.785) * 11)));
+        const hs = ring.map((q) => q.height).sort((a, b) => a - b);
+        if (ring.some((q) => q.biome !== Biome.Ash && q.biome !== Biome.Geyser) || hs[7] - hs[0] > 4) continue;
+        return { kind, x, y: hs[4], z, rot, seed, radius, turf: ASH };
+      }
       if (kind === 'halle') {
         // Tief genug, dass die Kuppel ganz unter Wasser bleibt
         if (!isSea(s.biome) || SEA_LEVEL - s.height < 19) continue;
@@ -214,6 +226,7 @@ export class LandmarkPlanner {
   apply(w: BlockWriter): void {
     for (const l of this.near(w.x0 + 8, w.z0 + 8, 9)) {
       if (l.kind === 'halle') this.hall(w, l);
+      else if (l.kind === 'schmiede') this.smithy(w, l);
       else if (l.kind === 'wrack') this.wreck(w, l);
       else if (l.kind === 'huette') this.hut(w, l);
       else if (l.kind === 'brunnen') this.well(w, l);
@@ -283,6 +296,50 @@ export class LandmarkPlanner {
       put(u, y - 1, t, SPRUCE_PLANKS, 0);
       put(u, y, t, id, 0);
     }
+  }
+
+  /**
+   * Glutschmiede: runde Arena aus Basalt mit einer Esse in der Mitte und vier Löschkübeln an Galgen.
+   * Die Lage der Kübel gehört zum Kampf (`BUCKET_SPOTS` in sim/forge.ts).
+   */
+  private smithy(w: BlockWriter, l: Landmark): void {
+    const { at, face } = this.frame(l);
+    const y0 = l.y;
+    const put = (u: number, y: number, t: number, id: number): void => {
+      const [x, z] = at(u, t);
+      w.set(x, y0 + y, z, id);
+    };
+    for (let t = -14; t <= 14; t++)
+      for (let u = -14; u <= 14; u++) {
+        const d = Math.hypot(u, t);
+        if (d > 14.2) continue;
+        const spoke = d < 11.6 && (Math.abs(u) === Math.abs(t) || u === 0 || t === 0);
+        const band = Math.abs(d - 5.5) < 0.5 || Math.abs(d - 11) < 0.5;
+        this.pad(w, ...at(u, t), y0, d > 13 ? ASH : band || (spoke && d > 5.5) ? POLISHED_DEEPSTONE : BASALT, 14);
+        if (d <= 12.1 || d > 13.2) continue;
+        // Mauer mit vier Eingängen in den Diagonalen, oben ungleich abgebrochen
+        const gate = Math.abs(Math.abs(u) - Math.abs(t)) < 3;
+        const high = 2 + (hashInts(l.seed, u, t) % 3 === 0 ? 1 : 0);
+        if (!gate) for (let y = 1; y <= high; y++) put(u, y, t, y === 1 ? POLISHED_DEEPSTONE : BASALT);
+      }
+    // Feuerschalen an den Eingängen
+    for (const [u, t] of [[7, 10], [10, 7], [-7, 10], [-10, 7], [7, -10], [10, -7], [-7, -10], [-10, -7]]) {
+      for (let y = 1; y <= 4; y++) put(u, y, t, y === 4 ? POLISHED_DEEPSTONE : BASALT);
+      put(u, 5, t, EMBER_STONE);
+    }
+    // Vier Galgen mit Löschkübeln, hoch genug für den Koloss
+    for (const [u, t] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+      for (let y = 1; y <= 5; y++) put(u * 10, y, t * 10, CHARRED_LOG);
+      for (let k = 7; k <= 10; k++) put(u * k, 6, t * k, CHARRED_LOG);
+      put(u * 7, 5, t * 7, QUENCH_BUCKET[0]);
+    }
+    // Esse in der Mitte, auf einem Sockel bündig mit dem Boden
+    put(0, 1, 0, FORGE_HEARTH[0]);
+    // Werkplatz eines Schmieds an der Mauer
+    put(-11, 1, 3, ANVIL);
+    put(-11, 1, -3, LOOT_CHEST);
+    put(11, 1, 3, FURNACES[face(3)]);
+    put(11, 1, -3, LOOT_CHEST);
   }
 
   /**

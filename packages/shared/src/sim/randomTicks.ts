@@ -97,6 +97,9 @@ export function randomTick(sim: Sim, x: number, y: number, z: number, id: number
       if (near < 3) sim.setBlock(x, y + 1, z, SEA_PLANT[4 + defs[id].state]);
       return;
     }
+    case 'loeschkuebel':
+      sim.forge.refill(x, y, z);
+      return;
     case 'riesenmuschel': {
       const s = defs[id].state;
       // Ein Sandkorn wird mit der Zeit zur Perle; sonst öffnet und schliesst sie sich gemächlich

@@ -19,6 +19,7 @@ import {
   isValidBlock,
   isSeaBlock,
   isWater,
+  Shape,
   SAND,
   LAVA,
   LAVA_LEVEL,
@@ -142,6 +143,7 @@ export class BlockActions {
       if (be.type === 'furnace' && be.xp >= 1 && !creative) sim.dropXp(Math.floor(be.xp), x + 0.5, y + 0.5, z + 0.5);
     }
     sim.withoutDrops(creative, () => sim.setBlock(x, y, z, AIR));
+    if (getItem(tool ?? 0)?.area && !p.sneaking) this.breakAround(p, x, y, z, id, creative);
     if (def.kind === 'seil') sim.ropes.cut(x, y, z);
     sim.sound('break', x + 0.5, y + 0.5, z + 0.5, id);
     sim.particles('break', x + 0.5, y + 0.5, z + 0.5, 24, id);
@@ -236,6 +238,14 @@ export class BlockActions {
     }
     if (d.kind === 'kokon') {
       sim.rim.useCocoon(p, x, y, z, d.state);
+      return;
+    }
+    if (d.kind === 'esse') {
+      sim.forge.useHearth(p, x, y, z, d.state);
+      return;
+    }
+    if (d.kind === 'loeschkuebel') {
+      sim.forge.useBucket(p, x, y, z, d.state);
       return;
     }
     if (d.kind === 'sternlaterne') {
@@ -376,6 +386,40 @@ export class BlockActions {
     sim.setBlock(x, y, z, kind === 'wasser' ? WATER : LAVA);
     sim.sound('bucket', x + 0.5, y + 0.5, z + 0.5, kind === 'wasser' ? WATER : LAVA);
     this.swapBucket(p, getItem(p.heldId() ?? 0)?.craftRemainder ?? 0);
+  }
+
+  /**
+   * Kolosshammer: nimmt die acht Nachbarn in der Fläche quer zur Blickrichtung mit. Nur Gestein, das nicht
+   * härter ist als der getroffene Block, und nie etwas mit Inhalt oder Funktion.
+   */
+  private breakAround(p: PlayerState, x: number, y: number, z: number, hit: number, creative: boolean): void {
+    const { sim } = this;
+    const main = getBlock(hit);
+    if (main.tool !== 'spitzhacke') return;
+    const c = Math.cos(p.pitch);
+    const [ax, ay, az] = [Math.abs(Math.sin(p.yaw) * c), Math.abs(Math.sin(p.pitch)), Math.abs(Math.cos(p.yaw) * c)];
+    const axis = ay >= ax && ay >= az ? 1 : ax >= az ? 0 : 2;
+    for (let a = -1; a <= 1; a++)
+      for (let b = -1; b <= 1; b++) {
+        if (!a && !b) continue;
+        const [bx, by, bz] = axis === 1 ? [x + a, y, z + b] : axis === 0 ? [x, y + a, z + b] : [x + a, y + b, z];
+        if (by < 0 || by >= WORLD_HEIGHT || !sim.world.hasColumn(bx >> 4, bz >> 4)) continue;
+        const id = sim.world.getBlock(bx, by, bz);
+        const d = getBlock(id);
+        const held = p.held();
+        const tool = held?.id ?? null;
+        if (id === AIR || d.tool !== 'spitzhacke' || d.hardness <= 0 || d.hardness > main.hardness || d.interactive || d.shape !== Shape.Cube || sim.getBlockEntity(bx, by, bz)) continue;
+        if (!creative && (!getItem(tool ?? 0)?.area || !canHarvest(id, tool))) continue;
+        sim.withoutDrops(creative, () => sim.setBlock(bx, by, bz, AIR));
+        sim.particles('break', bx + 0.5, by + 0.5, bz + 0.5, 6, id);
+        if (creative) continue;
+        const silk = runeLevel(held, Rune.SanfteHand) > 0;
+        const rand = (): number => sim.random();
+        for (const drop of blockDrops(id, tool, rand, { fortune: runeLevel(held, Rune.Gluecksgriff), silk })) sim.spawnItem(drop, bx + 0.5, by + 0.3, bz + 0.5);
+        const xp = blockXp(id, rand, silk);
+        if (xp > 0) sim.dropXp(xp, bx + 0.5, by + 0.5, bz + 0.5);
+        if (p.damageHeldTool(1)) sim.sound('toolBreak', p.x, p.y, p.z);
+      }
   }
 
   /** Riesenmuschel: Perle herausnehmen (schleichend, sonst schnappt sie zu) oder ein Sandkorn hineinlegen. */

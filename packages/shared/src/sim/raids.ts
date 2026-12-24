@@ -276,7 +276,7 @@ export class Raids {
         }
     let n = 0;
     for (const m of sim.mobs.list.values()) {
-      if (!m.def.hostile || m.dying > 0 || m.def.brain === 'motte' || m.def.brain === 'vogt' || Math.hypot(m.x - p.x, m.y - p.y, m.z - p.z) > 18) continue;
+      if (!m.def.hostile || m.dying > 0 || m.def.brain === 'motte' || m.def.brain === 'koloss' || m.def.brain === 'vogt' || Math.hypot(m.x - p.x, m.y - p.y, m.z - p.z) > 18) continue;
       m.panic = 140;
       m.lastPlayer = p.id;
       m.target = 0;

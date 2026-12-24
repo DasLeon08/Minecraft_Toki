@@ -146,7 +146,7 @@ export class MobManager {
 
   private despawn(m: Mob): boolean {
     // Die Fahlmotte räumt sich selbst auf (Kokon und Laternen)
-    if (m.persistent || m.raid || m.def.brain === 'motte' || m.def.brain === 'irrlicht') return false;
+    if (m.persistent || m.raid || m.def.brain === 'motte' || m.def.brain === 'koloss' || m.def.brain === 'irrlicht') return false;
     let near = Infinity;
     for (const p of this.sim.players.values()) near = Math.min(near, Math.hypot(p.x - m.x, p.y - m.y, p.z - m.z));
     if (near > 110 || (near > 40 && this.sim.rand(600) === 0)) {
@@ -182,7 +182,7 @@ export class MobManager {
       }
     }
     // Im Schein eines Lichtherzens zerfallen feindliche Kreaturen
-    if (m.def.hostile && m.def.brain !== 'motte' && !m.persistent && sim.tickCount % 20 === m.id % 20 && sim.rim.guarded(m.x, m.y, m.z)) {
+    if (m.def.hostile && m.def.brain !== 'motte' && m.def.brain !== 'koloss' && !m.persistent && sim.tickCount % 20 === m.id % 20 && sim.rim.guarded(m.x, m.y, m.z)) {
       sim.particles('rune', m.x, m.y + m.height / 2, m.z, 4);
       this.hurt(m, 4, null);
     }
@@ -245,7 +245,7 @@ export class MobManager {
     const sim = this.sim;
     // Gezähmte Begleiter nehmen von Spielern keinen Schaden
     if (by && m.def.brain === 'begleiter' && m.variant > 0) return false;
-    if (m.def.brain === 'motte' && sim.rim.deflects(m, by)) {
+    if ((m.def.brain === 'motte' && sim.rim.deflects(m, by)) || (m.def.brain === 'koloss' && sim.forge.deflects(m, by))) {
       m.hurtTime = 10;
       return false;
     }
@@ -296,6 +296,10 @@ export class MobManager {
       sim.rim.wounded(m);
       return true;
     }
+    if (m.def.brain === 'koloss') {
+      sim.forge.wounded(m);
+      return true;
+    }
     if (m.def.brain === 'tier') {
       if (m.def.attack > 0 && by && !m.baby) {
         m.angry = 100;
@@ -324,6 +328,7 @@ export class MobManager {
     m.swell = 0;
     sim.mobSound('mobDeath', m);
     if (m.def.brain === 'motte') sim.rim.defeated(m);
+    if (m.def.brain === 'koloss') sim.forge.defeated(m);
     if (m.baby) return;
     const killer = sim.tickCount - m.lastPlayerHit < 200 ? sim.players.get(m.lastPlayer) : undefined;
     for (const s of m.def.loot(() => sim.random(), { burning: m.fire > 0, sheared: m.sheared, variant: m.variant })) sim.spawnItem(s, m.x, m.y + 0.4, m.z);

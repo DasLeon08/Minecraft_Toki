@@ -11,6 +11,8 @@ export enum ObjKind {
   Bobber = 6,
   /** Geworfener Haken eines Kletterseils. */
   Hook = 7,
+  /** Glutbrocken des Schlackenkolosses. */
+  Ember = 8,
 }
 
 /** [id, art, x, y, z, vx, vy, vz, daten] – `daten` = Block-ID, Restzeit bzw. Spieler-ID (Schwimmer). */
