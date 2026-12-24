@@ -21,6 +21,8 @@ export enum Biome {
   Autumn = 15,
   Geyser = 16,
   Ash = 17,
+  Reef = 18,
+  Kelp = 19,
 }
 
 export const BIOME_NAMES: Record<Biome, string> = {
@@ -42,6 +44,8 @@ export const BIOME_NAMES: Record<Biome, string> = {
   [Biome.Autumn]: 'Herbstwald',
   [Biome.Geyser]: 'Geysirfeld',
   [Biome.Ash]: 'Aschenland',
+  [Biome.Reef]: 'Korallenriff',
+  [Biome.Kelp]: 'Tangwald',
 };
 
 /** Farbfaktoren für Gras und Laub je Biom (werden mit der Textur multipliziert). */
@@ -64,6 +68,8 @@ export const BIOME_TINT: Record<Biome, { grass: [number, number, number]; leaves
   [Biome.Autumn]: { grass: [1.56, 0.95, 0.52], leaves: [1.25, 0.95, 0.7] },
   [Biome.Geyser]: { grass: [1.12, 1, 0.8], leaves: [1, 1, 0.9] },
   [Biome.Ash]: { grass: [1.1, 0.72, 0.6], leaves: [0.9, 0.7, 0.6] },
+  [Biome.Reef]: { grass: [1, 1, 1], leaves: [1, 1, 1] },
+  [Biome.Kelp]: { grass: [1, 1, 1], leaves: [1, 1, 1] },
 };
 /** Ist es hier kalt genug für Schnee statt Regen? In der Höhe fällt überall Schnee. */
 export function isSnowy(biome: Biome, y: number): boolean {
@@ -73,6 +79,9 @@ export function isSnowy(biome: Biome, y: number): boolean {
 export function isDry(biome: Biome): boolean {
   return biome === Biome.Desert || biome === Biome.Savanna || biome === Biome.Rim || biome === Biome.Ash;
 }
+
+/** Offenes Meer samt Riffen und Tangwäldern. */
+export const isSea = (biome: Biome): boolean => biome === Biome.Ocean || biome === Biome.Reef || biome === Biome.Kelp;
 
 /** Hier ziehen Sandstürme durch. */
 export const isSandy = (biome: Biome): boolean => biome === Biome.Desert || biome === Biome.Savanna;

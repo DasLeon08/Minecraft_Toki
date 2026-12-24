@@ -36,6 +36,7 @@ import {
   THREAD,
   WHEAT_ITEM,
   WHEAT_SEEDS,
+  MORAY_TOOTH,
 } from '../registry/items';
 import { CLAY, GLIMM_DUST, LIGHT_HEART, WOOL } from '../registry/blocks';
 import type { ItemStack } from '../sim/inventory';
@@ -70,9 +71,12 @@ export enum MobType {
   Nachtvogt = 26,
   Kraemer = 27,
   Marktkroete = 28,
+  Riffling = 29,
+  Riffrochen = 30,
+  Lanzenmuraene = 31,
 }
 
-export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter' | 'fahlfalter' | 'motte' | 'lauscher' | 'huepfer' | 'irrlicht' | 'schattling' | 'vogt' | 'kraemer' | 'lasttier';
+export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter' | 'fahlfalter' | 'motte' | 'lauscher' | 'huepfer' | 'irrlicht' | 'schattling' | 'vogt' | 'kraemer' | 'lasttier' | 'rochen' | 'muraene';
 
 export interface MobDef {
   type: MobType;
@@ -672,6 +676,64 @@ export const MOBS: readonly MobDef[] = [
     pitch: 0.6,
     loot: () => [],
   },
+  {
+    // Variante 0–3: Zeichnung
+    type: MobType.Riffling,
+    key: 'riffling',
+    name: 'Riffling',
+    killer: 'einem Riffling',
+    hostile: false,
+    brain: 'fisch',
+    health: 2,
+    width: 0.35,
+    height: 0.35,
+    speed: 0.013,
+    attack: 0,
+    heavy: 0,
+    xp: [1, 2],
+    food: [],
+    sunWeak: false,
+    pitch: 2.4,
+    loot: (_r, c) => [{ id: c.burning ? COOKED_SILBERLING : RAW_SILBERLING, count: 1 }],
+  },
+  {
+    type: MobType.Riffrochen,
+    key: 'riffrochen',
+    name: 'Riffrochen',
+    killer: 'einem Riffrochen',
+    hostile: false,
+    brain: 'rochen',
+    health: 24,
+    width: 1.7,
+    height: 0.5,
+    speed: 0.014,
+    attack: 0,
+    heavy: 0.7,
+    xp: [2, 4],
+    food: [],
+    sunWeak: false,
+    pitch: 0.7,
+    loot: (r) => stack(LEATHER, n(r, 1, 2)),
+  },
+  {
+    type: MobType.Lanzenmuraene,
+    key: 'lanzenmuraene',
+    name: 'Lanzenmuräne',
+    killer: 'einer Lanzenmuräne',
+    hostile: true,
+    brain: 'muraene',
+    health: 16,
+    width: 0.7,
+    height: 0.6,
+    speed: 0.02,
+    attack: 5,
+    heavy: 0.3,
+    xp: [5, 8],
+    food: [],
+    sunWeak: false,
+    pitch: 0.8,
+    loot: (r) => [...stack(MORAY_TOOTH, n(r, 0, 2)), ...stack(RAW_SILBERLING, n(r, 0, 1))],
+  },
 ];
 
 export const HOSTILE_TYPES = [MobType.Moderling, MobType.Dornling, MobType.Krabbler, MobType.Sporling];
@@ -681,7 +743,7 @@ export const ANIMAL_TYPES = [MobType.Wollbock, MobType.Grunzel, MobType.Hornrind
 export function reactsTo(type: number, held: number): boolean {
   const def = MOBS[type];
   if (!def) return false;
-  if (def.brain === 'gefaehrt' || def.brain === 'siedler' || def.brain === 'kraemer' || def.brain === 'lasttier' || def.brain === 'begleiter' || def.brain === 'huepfer' || def.food.includes(held)) return true;
+  if (def.brain === 'gefaehrt' || def.brain === 'siedler' || def.brain === 'kraemer' || def.brain === 'lasttier' || def.brain === 'begleiter' || def.brain === 'huepfer' || def.brain === 'rochen' || def.food.includes(held)) return true;
   if (type === MobType.Wollbock) return held === SHEARS;
   if (type === MobType.Hornrind) return getItem(held)?.bucket === 'leer';
   if (type === MobType.Grottling) return held === GLOW_BERRY;

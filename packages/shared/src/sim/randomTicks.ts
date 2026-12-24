@@ -11,6 +11,7 @@ import {
   GRASS,
   IS_OPAQUE,
   isWater,
+  WATER,
   JUNGLE_LOG,
   OAK_LOG,
   PUMPKIN,
@@ -23,7 +24,7 @@ import {
   VINE,
   WHEAT,
 } from '../registry/blocks';
-import { LEAF_PILE, MAPLE_LEAVES, MAPLE_LOG, MAPLE_SAPLING, STAR_ROCK } from '../registry/blocksNacht';
+import { CLAM, clamState, SEA_PLANT, LEAF_PILE, MAPLE_LEAVES, MAPLE_LOG, MAPLE_SAPLING, STAR_ROCK } from '../registry/blocksNacht';
 import { isLeaves } from '../registry/mining';
 import { buildTree, SAPLING_TREES } from '../gen/trees';
 import { Rng } from '../util/hash';
@@ -82,6 +83,25 @@ export function randomTick(sim: Sim, x: number, y: number, z: number, id: number
         if (id !== FARMLAND[1]) sim.setBlock(x, y, z, FARMLAND[1]);
       } else if (id === FARMLAND[1]) sim.setBlock(x, y, z, FARMLAND[0]);
       else if (defs[w.getBlock(x, y + 1, z)]?.kind !== 'crop') sim.setBlock(x, y, z, DIRT);
+      return;
+    }
+    case 'meerespflanze': {
+      // Wächst bis dicht unter die Oberfläche
+      if (sim.random() < 0.16 && sim.lightAt(x, y, z) >= 1 && isOpenWater(sim, x, y + 1, z) && isOpenWater(sim, x, y + 2, z)) sim.setBlock(x, y + 1, z, SEA_PLANT[1]);
+      return;
+    }
+    case 'korallenstein': {
+      if (sim.random() > 0.08 || !isOpenWater(sim, x, y + 1, z) || !isOpenWater(sim, x, y + 2, z) || sim.lightAt(x, y + 1, z) < 4) return;
+      let near = 0;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (SEA_PLANT.includes(sim.world.getBlock(x + dx, y + 1, z + dz))) near++;
+      if (near < 3) sim.setBlock(x, y + 1, z, SEA_PLANT[4 + defs[id].state]);
+      return;
+    }
+    case 'riesenmuschel': {
+      const s = defs[id].state;
+      // Ein Sandkorn wird mit der Zeit zur Perle; sonst öffnet und schliesst sie sich gemächlich
+      if (s >> 1 === 1 && sim.random() < 0.3) sim.setBlock(x, y, z, CLAM[clamState(false, 2)]);
+      else if (sim.random() < 0.6) sim.setBlock(x, y, z, CLAM[s ^ 1]);
       return;
     }
     case 'ahornstamm':
@@ -203,6 +223,9 @@ export function growSapling(sim: Sim, x: number, y: number, z: number): boolean 
   if (w.getBlock(x, y - 1, z) === GRASS) sim.setBlock(x, y - 1, z, DIRT);
   return true;
 }
+
+/** Freies stehendes Wasser (keine Pflanze). */
+const isOpenWater = (sim: Sim, x: number, y: number, z: number): boolean => sim.world.getBlock(x, y, z) === WATER;
 
 /** Unter Ahornen sammelt sich mit der Zeit Laub an. */
 function dropLeaves(sim: Sim, x: number, y: number, z: number): void {

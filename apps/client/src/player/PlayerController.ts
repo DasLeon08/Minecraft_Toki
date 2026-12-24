@@ -49,6 +49,11 @@ import {
   ropeEnd,
   type Point,
   geyserLift,
+  FLUID_KIND,
+  RayBody,
+  RAY_SEAT,
+  FINS,
+  ventBelow,
 } from '@blockcraft/shared';
 import type { Input } from '../input/Input';
 import type { MobRenderer } from '../render/MobRenderer';
@@ -77,6 +82,8 @@ function hitOf(t: RayHit): PlaceHit {
 }
 
 const STEAM_GLIDE = 240;
+/** Augenhöhe über den Füssen, wenn man sich am Rochen festhält. */
+const RAY_EYE = 0.72;
 
 export class PlayerController {
   readonly body = new PlayerBody();
@@ -117,7 +124,7 @@ export class PlayerController {
   /** Vorhersage gesetzter Zellen (Mehrspieler). */
   onPredict: ((cells: Cell[]) => void) | null = null;
   /** Kahn, in dem der Spieler gerade sitzt. */
-  ride: { id: number; seat: number; boat: BoatBody | HopperBody; armed: boolean; cart: boolean } | null = null;
+  ride: { id: number; seat: number; boat: BoatBody | HopperBody | RayBody; armed: boolean; cart: boolean } | null = null;
   /** Riesensatz des Reittiers: 0–1 aufgeladen (Anzeige). */
   leapCharge = 0;
   /** Das Reittier ist abgesprungen (0–1 = Kraft). */
@@ -189,6 +196,7 @@ export class PlayerController {
       yaw: this.yaw,
       speed: slow,
       haste: this.effect(Effect.Eile),
+      fins: this.state?.armor[3]?.id === FINS,
       leap: this.effect(Effect.Sprung),
       glide: (this.effect(Effect.Federleicht) > 0 || this.steam > 0) && !inp.isDown('sneak'),
       gravity: inRim(this.body.x) ? RIM_GRAVITY : 1,
@@ -226,6 +234,8 @@ export class PlayerController {
         this.body.fallDistance = 0;
         this.steam = STEAM_GLIDE;
       }
+      // Blasen tragen sanft nach oben
+      if (this.body.inWater && !move.sneak && ventBelow(this.world, this.body.x, this.body.y + 0.6, this.body.z) >= 0) this.body.vy = Math.min(0.22, this.body.vy + 0.05);
       this.lastEvents = this.body.tick(this.world, move);
       const dy = this.body.y - this.body.prevY;
       // Automatisch erklommene Stufen nicht ruckartig zeigen
@@ -258,16 +268,16 @@ export class PlayerController {
   }
 
   /** Ein- bzw. Aussteigen, wie es die Simulation meldet (`mob` = 0: ausgestiegen). */
-  setRide(mob: number, seat: number, x: number, y: number, z: number, yaw: number, cart = false, hopper = false): void {
+  setRide(mob: number, seat: number, x: number, y: number, z: number, yaw: number, cart = false, hopper = false, ray = false): void {
     if (!mob) {
       this.ride = null;
       this.leapCharge = 0;
       return;
     }
-    const boat = hopper ? new HopperBody() : new BoatBody();
+    const boat = ray ? new RayBody() : hopper ? new HopperBody() : new BoatBody();
     boat.place(x, y, z, yaw);
     this.ride = { id: mob, seat, boat, armed: false, cart };
-    const s = hopper ? { x, y: y + HOPPER_SEAT, z } : cart ? { x, y: y + 0.12, z } : boatSeat(x, y, z, yaw, seat, seat === 1);
+    const s = ray ? { x, y: y + RAY_SEAT, z } : hopper ? { x, y: y + HOPPER_SEAT, z } : cart ? { x, y: y + 0.12, z } : boatSeat(x, y, z, yaw, seat, seat === 1);
     this.body.setPosition(s.x, s.y, s.z);
     this.body.sneaking = this.body.sprinting = this.body.flying = false;
   }
@@ -337,7 +347,8 @@ export class PlayerController {
     }
     const seen = this.mobs.where(r.id);
     const boat = r.boat;
-    if (boat instanceof HopperBody) {
+    if (boat instanceof RayBody) boat.tick(this.world, { forward: move.forward, yaw: this.yaw, pitch: this.pitch, gravity: move.gravity });
+    else if (boat instanceof HopperBody) {
       boat.tick(this.world, { forward: move.forward, strafe: move.strafe, jump: move.jump, yaw: this.yaw, gravity: move.gravity });
       this.leapCharge = boat.charge;
       if (boat.leapt) this.onLeap?.(boat.leapt);
@@ -351,11 +362,15 @@ export class PlayerController {
       boat.yaw += turn;
       this.yaw += turn;
     }
-    const s = boat instanceof HopperBody ? { x: boat.x, y: boat.y + HOPPER_SEAT, z: boat.z } : r.cart ? { x: boat.x, y: boat.y + 0.12, z: boat.z } : boatSeat(boat.x, boat.y, boat.z, boat.yaw, r.seat, !!seen?.both);
+    const s = boat instanceof RayBody ? { x: boat.x, y: boat.y + RAY_SEAT, z: boat.z } : boat instanceof HopperBody ? { x: boat.x, y: boat.y + HOPPER_SEAT, z: boat.z } : r.cart ? { x: boat.x, y: boat.y + 0.12, z: boat.z } : boatSeat(boat.x, boat.y, boat.z, boat.yaw, r.seat, !!seen?.both);
     [b.prevX, b.prevY, b.prevZ] = [b.x, b.y, b.z];
     [b.x, b.y, b.z] = [s.x, s.y, s.z];
     b.vx = b.vy = b.vz = b.fallDistance = 0;
     b.onGround = b.inWater = b.eyesInWater = b.inLava = b.onLadder = b.sneaking = b.sprinting = false;
+    if (boat instanceof RayBody) {
+      b.inWater = boat.inWater;
+      b.eyesInWater = FLUID_KIND[this.world.getBlock(Math.floor(b.x), Math.floor(b.y + RAY_EYE), Math.floor(b.z))] === 1;
+    }
     this.prevBobPhase = this.bobPhase;
     this.prevMoving = this.moving;
     this.moving *= 0.6;
@@ -367,8 +382,8 @@ export class PlayerController {
       z: b.z,
       yaw: this.yaw,
       pitch: this.pitch,
-      inWater: false,
-      eyesInWater: false,
+      inWater: b.inWater,
+      eyesInWater: b.eyesInWater,
       sprinting: false,
       jumped: false,
       landedFrom: 0,
@@ -458,7 +473,7 @@ export class PlayerController {
       const k = this.ride.boat;
       if (this.ride.seat === 0 && !this.ride.cart) this.mobs.pinned = { id: this.ride.id, x: k.prevX + (k.x - k.prevX) * alpha, y: k.prevY + (k.y - k.prevY) * alpha, z: k.prevZ + (k.z - k.prevZ) * alpha, yaw: k.prevYaw + (k.yaw - k.prevYaw) * alpha, duck: this.leapCharge };
     }
-    this.eye += ((this.sleeping ? 0.35 : this.ride ? 1.12 - this.leapCharge * 0.22 : this.zip ? 1.28 : b.eyeHeight) - this.eye) * approach(0.5, dt);
+    this.eye += ((this.sleeping ? 0.35 : this.ride ? (this.ride.boat instanceof RayBody ? RAY_EYE : 1.12 - this.leapCharge * 0.22) : this.zip ? 1.28 : b.eyeHeight) - this.eye) * approach(0.5, dt);
     this.stepOffset *= Math.max(0, 1 - dt * 14);
     camera.position.set(x, y + this.eye - this.stepOffset, z);
     this.eyeAt.copy(camera.position);
@@ -667,7 +682,9 @@ export class PlayerController {
       this.placeCooldown = 0.3;
       return true;
     }
-    if (t && !this.entity && getBlock(t.id).interactive && !inp.isDown('sneak')) {
+    // Schleichend setzt man an Truhen und Co. Blöcke an; mit leerer Hand oder an einer Muschel greift man trotzdem zu
+    const reach = !inp.isDown('sneak') || !held || (t !== null && getBlock(t.id).kind === 'riesenmuschel');
+    if (t && !this.entity && getBlock(t.id).interactive && reach) {
       if (click) {
         this.send({ t: 'useBlock', x: t.x, y: t.y, z: t.z });
         this.onSwing?.();

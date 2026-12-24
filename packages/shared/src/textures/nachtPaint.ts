@@ -63,7 +63,105 @@ const embers: Painter = (c, rng) => {
   }
 };
 
+/** Fächeralge: Adern verzweigen sich von einem Stiel aus. */
+const fan = (dark: number, mid: number, light: number): Painter => sprite(
+  ['', '....d.lm.d......', '..m.dmldmd.lm...', '.dmldmdmdmldmd..', '.lmdmmdlmdmmdl..', 'dmdlmdmmdmdlmdm.', 'mdmmdlmdmlmdmmd.', '.dlmdmmdmdmmdl..', '.mdmmdlmmdlmdm..', '..dlmdmmdmmdl...', '...dmmdmlmdm....', '....dlmdmdl.....', '.....dmmmd......', '......dmd.......', '.......d........', '......ddd.......'],
+  { d: dark, m: mid, l: light },
+);
+/** Korallenstein: rundliche Poren mit hellen Kelchen. */
+const coral = (dark: number, mid: number, light: number): Painter => (c, rng) => {
+  patches(c, rng, [mid, shade(mid, 0.9), shade(mid, 1.1)], 4, 0.45);
+  // Gewundene Rillen wie bei einer Hirnkoralle, dazwischen helle Kuppen
+  for (let i = 0; i < 6; i++) {
+    let [x, y] = [rng.int(0, 15), rng.int(0, 15)];
+    let [dx, dy] = rng.next() < 0.5 ? [1, 0] : [0, 1];
+    for (let k = 0; k < 9; k++) {
+      c.set(x, y, k % 4 === 3 ? shade(dark, 1.25) : dark);
+      c.set((x + dy + S) % S, (y + dx + S) % S, light);
+      if (rng.next() < 0.45) [dx, dy] = [dy, dx];
+      [x, y] = [(x + dx) % S, (y + dy) % S];
+    }
+  }
+};
+const tang = (tip: boolean): Painter => sprite(
+  tip
+    ? ['.......a........', '......aA........', '......Ab........', '.....aAb..a.....', '..a..aAb.aA.....', '..Aa.aAbaAb.....', '..bAaaAbAb......', '...bAaAbb.......', '....bAAb..a.....', '.a...AAb.aA.....', '.Aa..aAbaAb.....', '.bAa.aAbAb......', '..bAaaAbb.......', '...bAaAb........', '....bAAb........', '.....AAb........']
+    : ['.....AAb........', '.a...AAb..a.....', '.Aa..aAb.aA.....', '.bAa.aAbaAb.....', '..bAaaAbAb......', '...bAaAbb.......', '....bAAb........', '.....AAb..a.....', '..a..AAb.aA.....', '..Aa.aAbaAb.....', '..bAaaAbAb......', '...bAaAbb.......', '....bAAb........', '.....AAb.a......', '.....aAbaA......', '.....aAbAb......'],
+  { a: 0x7aa848, A: 0x4f8234, b: 0x335c28 },
+);
+const nacre = (c: Parameters<Painter>[0], rng: Parameters<Painter>[1]): void => {
+  patches(c, rng, [0xe4dcec, 0xd6d8ec, 0xf0e4ea], 8, 0.4);
+  // Schimmernde Schlieren in Rosa, Mint und Hellblau
+  for (let i = 0; i < 5; i++) {
+    let [x, y] = [rng.int(0, 15), rng.int(0, 15)];
+    for (let k = 0; k < 7; k++) {
+      c.set(x, y, [0xf4c8dc, 0xc4ecdc, 0xc8d8f8][i % 3]);
+      x = (x + 1) % S;
+      if (rng.next() < 0.4) y = (y + 1) % S;
+    }
+  }
+};
+
 export const NACHT_BLOCK_PAINTERS: Partial<Record<TextureName, Painter>> = {
+  tang: tang(false),
+  tang_spitze: tang(true),
+  seegras: sprite(
+    ['', '', '', '...a......a.....', '...A..a...A..a..', '..aA..A..aA..A..', '..Ab..Aa.Ab.aA..', '..Ab.aAA.Ab.Ab..', '.aAb.Ab..Aa.Ab..', '.Ab..Ab.aAA.Aa..', '.Ab.aAb.Ab..bA..', '.bA.Ab..Ab..aA..', '..Aa.Ab.bA..Ab..', '..bA.bA..Aa.Ab..', '..aA.aA..bA.Ab..', '..Ab.Ab..Ab.Ab..'],
+    { a: 0x8ad888, A: 0x4fa85a, b: 0x2f7a44 },
+  ),
+  leuchttang: sprite(
+    ['', '......l.........', '.....lLl........', '......l...l.....', '......t..lLl....', '..l...t...l.....', '.lLl..T...t.....', '..l..tT..tT.....', '..t...T..T..l...', '..Tt..T.tT.lLl..', '...T..TtT...l...', '...Tt.TT...tT...', '....T.T..tTT....', '....TtT.tT......', '.....TTtT.......', '......TT........'],
+    { l: 0x6af0dc, L: 0xe8fff8, t: 0x3aa89a, T: 0x20706c },
+  ),
+  faecher_rot: fan(0x8c2418, 0xd84c34, 0xff8c68),
+  faecher_gelb: fan(0xa86a14, 0xe8b030, 0xffe070),
+  faecher_violett: fan(0x54267c, 0x9a54c8, 0xd098f4),
+  anemone: sprite(
+    ['', '', '..p....p...p....', '..P.p..P..pP.p..', '.pP.P.pP..P..P..', '.P..Pp.P.pP.pP..', '.Pp..P.Pp.P.P...', '..P.pP..P.PpP...', '..PpP.pPPpP.....', '...PPpPPPPPp....', '...mPPPPPPPm....', '...mMPPPPPMm....', '....mMMMMMm.....', '....mMMMMMm.....', '.....mMMMm......', '.....mmmmm......'],
+    { p: 0xffe4f0, P: 0xf48ab8, M: 0xb8508a, m: 0x7c3262 },
+  ),
+  koralle_rot: coral(0x8c2c22, 0xd0503e, 0xf08a70),
+  koralle_gelb: coral(0x9a6a18, 0xdca838, 0xfcdc80),
+  koralle_violett: coral(0x542a7c, 0x9458c0, 0xc898ec),
+  koralle_blau: coral(0x1e4488, 0x4478d4, 0x88b4f8),
+  muschel: (c, rng) => {
+    // Geriffelte Schale
+    c.fill((x, y) => [0x7a5a9c, 0xa484c4, 0xd0b4e8, 0xb090d0][x % 4] - (y % 5 === 4 ? 0x141414 : 0));
+    for (let i = 0; i < 9; i++) c.set(rng.int(0, 15), rng.int(0, 15), [0x6ac0a0, 0x64488a][i % 2]);
+  },
+  muschel_innen: (c, rng) => {
+    patches(c, rng, [0xf0c8d8, 0xe8b8cc, 0xf8dce4], 4, 0.4);
+    for (let x = 0; x < S; x += 3) c.set(x, 0, 0xc890ac);
+  },
+  perle_block: (c) => c.fill((x, y) => ((x % 5) + (y % 5) < 3 ? 0xffffff : (x + y) % 5 === 4 ? 0xd4c8e0 : 0xf0eaf4)),
+  luftquelle_oben: (c, rng) => {
+    patches(c, rng, [0x4a5a64, 0x586a74, 0x3e4c56], 4, 0.4);
+    for (const [x, y, r] of [[4, 4, 2.3], [11, 6, 2.8], [6, 11, 2.6]]) for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
+      const d = Math.hypot(i, j);
+      if (d <= r) c.set(x + i, y + j, d > r - 0.9 ? 0x8ae4f4 : 0x123848);
+    }
+  },
+  luftquelle_seite: (c, rng) => {
+    patches(c, rng, [0x4a5a64, 0x586a74, 0x3e4c56], 4, 0.4);
+    for (let i = 0; i < 8; i++) c.set(rng.int(0, 15), rng.int(0, 15), [0x8ae4f4, 0x2a3840][i % 2]);
+  },
+  perlmutt_block: (c, rng) => {
+    nacre(c, rng);
+    for (let i = 0; i < S; i++) {
+      c.set(i, 0, 0xfaf6fc);
+      c.set(0, i, 0xfaf6fc);
+      c.set(i, 15, 0xb4acc4);
+      c.set(15, i, 0xb4acc4);
+    }
+  },
+  perlmuttziegel: (c, rng) => {
+    nacre(c, rng);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const row = Math.floor(y / 4);
+      if (y % 4 === 3 || (x + (row % 2) * 4) % 8 === 7) c.set(x, y, 0x9a92b0);
+      else if (y % 4 === 0) c.set(x, y, 0xf6f0fa);
+    }
+  },
   ahorn_kern: rings(MAPLE),
   ahorn_rinde: bark(MAPLE),
   ahorn_rinde_zapf: (c, rng) => {
@@ -222,6 +320,12 @@ export const NACHT_ITEM_PAINTERS: Partial<Record<TextureName, Painter>> = {
     ['', '......kkkk......', '......kbbk......', '......kkkk......', '.......kk.......', '......k  k......', '.....kwssk......', '....kwsssSk.....', '...kwsssSSSk....', '...kwssssSSk....', '...ksssaSSSk....', '...kssaaaSSk....', '...kSssaSSSk....', '....kSSSSSk.....', '.....kkkkk......'],
     { k: 0x5a3414, b: 0xa87848, w: 0xffe0a0, s: 0xe8982c, S: 0xb8661a, a: 0xc8381c },
   ),
+  perle: sprite(['', '', '', '.....kkkkk......', '....kwwwllk.....', '...kwWWwlllk....', '...kwWwllllk....', '...kwwllllpk....', '...klllllppk....', '...kllllppdk....', '....klppddk.....', '.....kkkkk......'], { k: 0x7a7090, w: 0xf6f2fa, W: 0xffffff, l: 0xe4dcee, p: 0xf0c8dc, d: 0xb8b0cc }),
+  perlmutt: sprite(['', '', '....kkkk........', '...kwwllk.......', '..kwwllmmk......', '..kwlpplmmkk....', '..kllppllmmmk...', '...kmlllblmmk...', '...kmmlbblllk...', '....kkmmbllk....', '......kkmmk.....', '........kk......'], { k: 0x6a6084, w: 0xffffff, l: 0xe0d8ec, p: 0xf4b8d0, b: 0xa8d8f0, m: 0xb8e8d4 }),
+  tang_getrocknet: sprite(['', '....k.....k.....', '...kak...kak....', '...kAbk.kAbk....', '....kAbkAbk.....', '....kAbAAbk.....', '.....kAAbk......', '...kkkAAbkkk....', '..kaAAAAAbAbk...', '...kkbAAbbkk....', '.....kAAbk......', '....kAbAAbk.....', '...kAbk.kAbk....', '...kbk...kbk....', '....k.....k.....'], { k: 0x1c2412, a: 0x7a8a3c, A: 0x56662c, b: 0x3a481e }),
+  muraenenzahn: sprite(['', '.............k..', '............kwk.', '...........kwek.', '..........kwek..', '.........kweek..', '........kwedk...', '.......kweek....', '......kweedk....', '.....kweedk.....', '....kweedk......', '...krreddk......', '...krRrkk.......', '....kkk.........'], { k: 0x3a3428, w: 0xffffff, e: 0xf0e8d0, d: 0xc8b890, r: 0xa86a5a, R: 0x7c4438 }),
+  taucherhelm: sprite(['', '......kkkk......', '....kkcccckk....', '...kccCCCCddk...', '..kccCCCCCCddk..', '..kcCkkkkkkCdk..', '..kcCkgggGkCdk..', '..kCCkgggGkCdk..', '..kCCkgGGGkCdk..', '..kCCkkkkkkCdk..', '..kCCCCCCCCddk..', '...kbbbbbbbbk...', '...kbBbBbBbBk...', '....kkkkkkkk....'], { k: 0x3c1e10, c: 0xf0a878, C: 0xd07a4a, d: 0x94482a, g: 0xb8ecf8, G: 0x6ab8d4, b: 0x8a7a50, B: 0xd8c880 }),
+  flossen: sprite(['', '', '...kk......kk...', '..kllk....kllk..', '..kLlk....kLlk..', '..kLLk....kLLk..', '..kttk....kttk..', '.ktTTtk..ktTTtk.', '.ktTtTk..ktTtTk.', 'kttTtTtkkttTtTtk', 'ktTtTtTkktTtTtTk', 'ktTtTtTkktTtTtTk', 'kTtTtTtkkTtTtTtk', '.kkkkkk..kkkkkk.'], { k: 0x14302e, l: 0xa86a38, L: 0x7c4824, t: 0x4ab890, T: 0x2c8068 }),
   kastanie: sprite(['', '', '', '.......kk.......', '......kLlk......', '.....kLllmk.....', '....kLlllmmk....', '...kLllllmmmk...', '...kllllmmmmk...', '...kllllmmmmk...', '...kmllmmmmdk...', '....kwwwwwdk....', '.....kwwwwk.....', '......kkkk......'], { k: 0x2a1208, l: 0x8a4420, L: 0xc87848, m: 0x6c3014, d: 0x4c200c, w: 0xd8b888 }),
   kastanie_geroestet: sprite(['....w......w....', '.....w....w.....', '....w......w....', '.......kk.......', '......kLlk......', '.....kLyymk.....', '....kLyyyymk....', '...kLlyyyymmk...', '...kllyyyymmk...', '...kllyyymmmk...', '...kmllyymmdk...', '....kwwwwwdk....', '.....kwwwwk.....', '......kkkk......'], { k: 0x1c0c06, l: 0x5c2c14, L: 0x9a5830, m: 0x44200e, d: 0x2e1408, w: 0xc8c0b8, y: 0xf0c878 }),
   bruehe: bowl(0x6a7a3a, 0x86964a, [[5, 6, 0x9a4a8a], [9, 7, 0x3a4a20], [7, 8, 0xb0c060], [10, 6, 0x3a4a20], [4, 8, 0x9a4a8a]]),

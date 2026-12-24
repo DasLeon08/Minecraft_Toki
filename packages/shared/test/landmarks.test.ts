@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { WORLD_HEIGHT } from '../src/constants';
-import { Biome } from '../src/gen/biomes';
+import { Biome, isSea } from '../src/gen/biomes';
+import { AIR_VENT } from '../src/registry/blocksNacht';
 import { LANDMARK_KINDS, type Landmark, type LandmarkKind } from '../src/gen/landmarks';
 import { TerrainGenerator } from '../src/gen/terrain';
 import { AIR, BED, DEEP_GLIMM_ORE, defs, GLIMM_ORE, KETTLE, LADDER, LOOT_CHEST, SANDSTONE, SPAWNER, STAR_LENS, WATER } from '../src/registry/blocks';
@@ -56,7 +57,9 @@ describe('Wahrzeichen (Generator 4)', () => {
     const { gen, l } = nearest('brunnen');
     expect(gen.sample(l.x, l.z).biome).toBe(Biome.Desert);
     const w = nearest('wrack');
-    expect(w.gen.sample(w.l.x, w.l.z).biome).toBe(Biome.Ocean);
+    expect(isSea(w.gen.sample(w.l.x, w.l.z).biome)).toBe(true);
+    const h = nearest('halle');
+    expect(isSea(h.gen.sample(h.l.x, h.l.z).biome)).toBe(true);
   });
 
   // Die Werkstatt hat ihre eigenen Tests (werkstatt.test.ts)
@@ -75,7 +78,8 @@ describe('Wahrzeichen (Generator 4)', () => {
       }
       expect(loose).toEqual([]);
       const has = (ids: readonly number[]): number => ids.reduce((n, id) => n + (count.get(id) ?? 0), 0);
-      expect(has([LOOT_CHEST])).toBe({ wrack: 2, huette: 1, brunnen: 2, sternwarte: 3 }[kind]);
+      expect(has([LOOT_CHEST])).toBe({ wrack: 2, huette: 1, brunnen: 2, sternwarte: 3, halle: 2 }[kind]);
+      if (kind === 'halle') expect([has(BED), has(KETTLE), has([AIR_VENT]) > 0]).toEqual([2, 1, true]);
       if (kind === 'sternwarte') expect([has(STAR_LENS), has(BED), has(KETTLE), has(LADDER)]).toEqual([1, 2, 1, 12]);
       if (kind === 'huette') expect([has(BED), has(KETTLE)]).toEqual([2, 1]);
       if (kind === 'brunnen') expect([has([SPAWNER]), has(LADDER)]).toEqual([1, 14]);

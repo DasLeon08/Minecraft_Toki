@@ -33,6 +33,7 @@ import {
   GRAVEL,
   GUARD_STONE,
   isLava,
+  isSeaBlock,
   isWater,
   JUNGLE_LEAVES,
   LOOT_CHEST,
@@ -56,9 +57,9 @@ import {
   VILLAGE_STONE,
   WHEAT,
 } from './blocks';
-import { APPLE, BERRIES, BOOK, CARROT, CHESTNUT, COAL, COPPER_INGOT, GOLD_INGOT, CRYSTAL_SHARD, FLINT, getItem, GLOW_BERRY, LUMIT, PUMPKIN_SEEDS, RUNE_CRYSTAL, SHEARS, STAR_SHARD, STICK, WHEAT_ITEM, WHEAT_SEEDS } from './items';
+import { NACRE_SHARD, PEARL, APPLE, BERRIES, BOOK, CARROT, CHESTNUT, COAL, COPPER_INGOT, GOLD_INGOT, CRYSTAL_SHARD, FLINT, getItem, GLOW_BERRY, LUMIT, PUMPKIN_SEEDS, RUNE_CRYSTAL, SHEARS, STAR_SHARD, STICK, WHEAT_ITEM, WHEAT_SEEDS } from './items';
 import { rollFinds } from './finds';
-import { CHARRED_LOG, FIND_SPOT, LEAF_PILE, MAPLE_LEAVES, MAPLE_SAPLING, STAR_ROCK } from './blocksNacht';
+import { CHARRED_LOG, CLAM, FIND_SPOT, LEAF_PILE, MAPLE_LEAVES, MAPLE_SAPLING, SEA_PLANT, STAR_ROCK } from './blocksNacht';
 import type { ItemStack } from '../sim/inventory';
 
 /** Laubart → Setzling (Index in SAPLINGS). */
@@ -127,11 +128,14 @@ const NEVER_SILK = new Set<number>([SPAWNER, LOOT_CHEST, VILLAGE_STONE[0], VILLA
 
 /** Drops eines abgebauten Blocks. `rand` liefert Zahlen in [0, 1). */
 export function blockDrops(blockId: number, toolItem: number | null, rand: () => number, ctx: DropContext = {}): ItemStack[] {
-  if (blockId === AIR || isWater(blockId) || isLava(blockId)) return [];
-  if (!canHarvest(blockId, toolItem)) return [];
+  if (blockId === AIR || (isWater(blockId) && !isSeaBlock(blockId)) || isLava(blockId)) return [];
   const def = getBlock(blockId);
   const one = (id: number, count = 1): ItemStack[] => (count > 0 ? [{ id, count }] : []);
   const range = (a: number, b: number): number => a + Math.floor(rand() * (b - a + 1));
+  if (SEA_PLANT.includes(blockId)) return one(defs[blockId].item);
+  // Mit der Hacke bleibt die Muschel ganz, sonst zerbricht sie zu Perlmutt
+  if (CLAM.includes(blockId)) return [...(canHarvest(blockId, toolItem) ? one(CLAM[0]) : one(NACRE_SHARD, range(1, 3))), ...(defs[blockId].state >> 1 === 2 ? one(PEARL) : [])];
+  if (!canHarvest(blockId, toolItem)) return [];
   const shears = toolItem === SHEARS;
   if (ctx.silk && !NEVER_SILK.has(blockId) && def.shape === Shape.Cube && def.kind !== 'crop') return one(def.item);
   // Glücksgriff: im Schnitt mehr Rohstoffe

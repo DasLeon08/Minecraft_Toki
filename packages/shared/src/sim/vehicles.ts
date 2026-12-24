@@ -6,6 +6,8 @@ import { AABB } from '../physics/aabb';
 import { BOAT_HALF_WIDTH, BOAT_HEIGHT, BoatBody, boatSeat } from '../physics/boat';
 import { CartBody } from '../physics/cart';
 import { HOPPER_SEAT } from '../physics/hopper';
+import { RAY_SEAT } from '../physics/ray';
+import { carryTick } from '../mobs/reef';
 import { collides } from '../physics/move';
 import { isRail } from '../world/rails';
 import type { PlaceHit } from './placement';
@@ -17,6 +19,7 @@ const SEATS = 2;
 const RIDE_GOAL = 60;
 
 export const isCart = (m: Mob): boolean => m.def.type === MobType.Lore;
+export const isRay = (m: Mob): boolean => m.def.type === MobType.Riffrochen;
 export const isHopper = (m: Mob): boolean => m.def.type === MobType.Huepfer;
 
 export class Vehicles {
@@ -92,7 +95,8 @@ export class Vehicles {
     if (p.vehicle || p.sleeping || p.dead) return;
     const cart = isCart(m);
     const hopper = isHopper(m);
-    const seat = [...Array(cart || hopper ? 1 : SEATS).keys()].find((s) => !m.riders[s]);
+    const ray = isRay(m);
+    const seat = [...Array(cart || hopper || ray ? 1 : SEATS).keys()].find((s) => !m.riders[s]);
     if (seat === undefined) {
       sim.notice(p, cart ? 'Die Lore ist besetzt.' : hopper ? 'Hier sitzt schon jemand.' : 'Der Kahn ist voll.');
       return;
@@ -104,8 +108,11 @@ export class Vehicles {
     p.dirty = true;
     this.bodies.delete(m.id);
     this.sit(p, m);
-    sim.emit({ t: 'ride', mob: m.id, seat, x: m.x, y: m.y, z: m.z, yaw: m.yaw, cart, hopper }, p.id);
-    if (hopper) {
+    sim.emit({ t: 'ride', mob: m.id, seat, x: m.x, y: m.y, z: m.z, yaw: m.yaw, cart, hopper, ray }, p.id);
+    if (ray) {
+      m.path = null;
+      sim.goal(p, 'rochen');
+    } else if (hopper) {
       m.path = null;
       sim.goal(p, 'huepfer');
     } else if (!cart) sim.goal(p, 'kahn');
@@ -114,6 +121,10 @@ export class Vehicles {
   private sit(p: PlayerState, m: Mob): void {
     if (isCart(m)) {
       [p.x, p.y, p.z] = [m.x, m.y + 0.12, m.z];
+      return;
+    }
+    if (isRay(m)) {
+      [p.x, p.y, p.z] = [m.x, m.y + RAY_SEAT, m.z];
       return;
     }
     if (isHopper(m)) {
@@ -177,6 +188,7 @@ export class Vehicles {
       return false;
     }
     m.fallDistance = 0;
+    if (isRay(m)) carryTick(this.sim, m, p);
     const w = this.sim.world;
     const at = FLUID_KIND[w.getBlock(Math.floor(m.x), Math.floor(m.y + 0.4), Math.floor(m.z))];
     m.inWater = at === 1;

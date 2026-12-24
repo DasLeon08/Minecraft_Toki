@@ -193,6 +193,39 @@ const PAINTERS: Record<string, Painter> = {
   silberling: (c) => c.fill((x, y) => (y >= 3 ? 0xf2f6fa : (x + y) % 3 === 0 ? 0x8ea6c4 : y === 0 ? 0x5a769c : 0xbccfe2)),
   silberling_kopf: face((c) => c.fill((_x, y) => (y >= 3 ? 0xf2f6fa : y === 0 ? 0x5a769c : 0xa4bad4)), ['....', '.wk.', '.kk.', '....'], { w: 0xffffff, k: 0x141822 }),
   silberling_flosse: (c) => c.fill((x, y) => ((x + y) % 2 ? 0x6f8cb4 : 0x5a769c)),
+  // Rifflinge: vier Zeichnungen
+  riffling0: (c) => c.fill((x) => (x % 8 < 2 ? 0xf6f4ea : x % 8 === 2 || x % 8 === 7 ? 0x2a2430 : 0xf08a2c)),
+  riffling1: (c) => c.fill((x, y) => (y % 5 === 2 ? 0xffe05a : (x + y) % 4 === 0 ? 0x2a62c8 : 0x3a86ec)),
+  riffling2: (c) => c.fill((x, y) => ((x + y * 2) % 7 < 2 ? 0xb03ab8 : (x + y) % 5 === 0 ? 0xffe886 : 0xf6cc3a)),
+  riffling3: (c) => c.fill((x, y) => (y % 5 < 2 ? 0xe04a6a : y % 5 === 2 ? 0xffd2dc : (x + y) % 3 ? 0x36b8a8 : 0x5ad8c4)),
+  riffling_auge: face(plain(0xf0ece0), ['....', '.wk.', '.kk.', '....'], { w: 0xffffff, k: 0x101018 }),
+  // Riffrochen: dunkler Rücken mit hellen Tupfen, weisser Bauch
+  rochen: (c, rng) => {
+    patches(c, rng, [0x2c4a68, 0x365a7c, 0x243e58], 4, 0.4);
+    for (let i = 0; i < 9; i++) {
+      const [x, y] = [rng.int(1, 14), rng.int(1, 14)];
+      c.set(x, y, 0xc8e4ec);
+      c.set(x + 1, y, 0x9cc4d4);
+    }
+  },
+  rochen2: (c, rng) => {
+    patches(c, rng, [0x6a4a58, 0x7c5a68, 0x583c4a], 4, 0.4);
+    for (let i = 0; i < 9; i++) {
+      const [x, y] = [rng.int(1, 14), rng.int(1, 14)];
+      c.set(x, y, 0xf4d8b8);
+      c.set(x + 1, y, 0xd8b090);
+    }
+  },
+  rochen_gesicht: face(plain(0xdfeaee), ['........', '.k....k.', '........', '..mmmm..'], { k: 0x101820, m: 0x6a8494 }),
+  rochen_schwanz: (c) => c.fill((x, y) => ((x + y) % 4 === 0 ? 0xc8e4ec : 0x1e3448)),
+  // Lanzenmuräne: olivgrün marmoriert, helle Spitze
+  muraene: (c, rng) => {
+    patches(c, rng, [0x4a5a26, 0x5e7030, 0x38461c], 4, 0.55);
+    for (let i = 0; i < 14; i++) c.set(rng.int(0, 15), rng.int(0, 15), 0xc8c05a);
+  },
+  muraene_kopf: face((c, rng) => patches(c, rng, [0x5e7030, 0x6e823a, 0x4a5a26], 4, 0.5), ['........', '.y....y.', '.k....k.', '........'], { y: 0xffe05a, k: 0x181408 }),
+  muraene_lanze: (c) => c.fill((x, y) => ((x + y) % 5 === 0 ? 0xffffff : 0xe8e0c8)),
+  muraene_flosse: (c) => c.fill((x, y) => (y % 4 === 0 ? 0xc8c05a : (x + y) % 3 ? 0x7a8a3a : 0x5e7030)),
   // Glimmqualle: bernsteinfarbener Schirm mit hellem Kern
   qualle: (c, rng) => patches(c, rng, [0xd88a2c, 0xf0a63a, 0xffc45c], 4, 0.5),
   qualle_rand: (c) => c.fill((x) => (x % 3 === 1 ? 0xfff0b0 : 0xc87420)),

@@ -3,7 +3,7 @@
  * Typen und `define` liegen in `blockCore.ts`, neuere Blöcke in `blocksExtra.ts`.
  */
 import { NAMESPACE } from '../constants';
-import { define, defs, MAX_BLOCK_ID, RenderLayer, Shape, type BlockDef } from './blockCore';
+import { CLEAR_WATER, define, defs, MAX_BLOCK_ID, RenderLayer, Shape, type BlockDef } from './blockCore';
 
 export * from './blockCore';
 export * from './blocksExtra';
@@ -100,7 +100,7 @@ export const WATER = define(13, {
   layer: RenderLayer.Translucent,
   solid: false,
   opaque: false,
-  lightFilter: 2,
+  lightFilter: CLEAR_WATER,
   cullSame: true,
   replaceable: true,
   selectable: false,
@@ -319,7 +319,7 @@ for (let level = 1; level <= 8; level++) {
     layer: RenderLayer.Translucent,
     solid: false,
     opaque: false,
-    lightFilter: 2,
+    lightFilter: CLEAR_WATER,
     cullSame: true,
     replaceable: true,
     selectable: false,
@@ -397,6 +397,11 @@ for (const d of ALL_BLOCKS) {
 
 export function isWater(id: number): boolean {
   return FLUID_KIND[id] === 1;
+}
+
+/** Pflanze oder Muschel, die im Wasser steht und selbst eine Wasserquelle ist. */
+export function isSeaBlock(id: number): boolean {
+  return FLUID_KIND[id] === 1 && WATER_LEVEL[id] === 0 && id !== WATER;
 }
 
 export function isLava(id: number): boolean {

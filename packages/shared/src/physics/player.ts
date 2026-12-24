@@ -40,6 +40,8 @@ export interface MoveInput {
   speed?: number;
   /** Elixiere: Stufe der Eile und der Sprungkraft, sanftes Gleiten. */
   haste?: number;
+  /** Flossen: schneller im Wasser. */
+  fins?: boolean;
   leap?: number;
   glide?: boolean;
   /** Anteil der normalen Schwerkraft (Sternenrand: weniger). */
@@ -145,8 +147,10 @@ export class PlayerBody {
       this.fallDistance = 0;
     } else if (this.inWater || this.inLava) {
       const drag = this.inLava ? 0.5 : 0.8;
-      this.moveRelative(forward, strafe, 0.02, input.yaw);
-      if (input.jump) this.vy += 0.04;
+      const kick = input.fins && this.inWater ? 1.8 : 1;
+      this.moveRelative(forward, strafe, 0.02 * kick, input.yaw);
+      if (input.jump) this.vy += 0.04 * (kick > 1 ? 1.35 : 1);
+      else if (input.sneak && this.inWater) this.vy -= 0.025 * kick;
       const startY = this.y;
       this.move(world, this.vx, this.vy, this.vz, false);
       this.vx *= drag;

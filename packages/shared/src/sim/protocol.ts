@@ -161,7 +161,7 @@ export type SoundName =
   | 'horn'
   | 'chime';
 
-export type ParticleKind = 'break' | 'hit' | 'crit' | 'smoke' | 'spores' | 'heart' | 'splash' | 'flame' | 'crumble' | 'rune' | 'land' | 'growth' | 'explosion' | 'note' | 'steam' | 'leaf' | 'ash';
+export type ParticleKind = 'break' | 'hit' | 'crit' | 'smoke' | 'spores' | 'heart' | 'splash' | 'flame' | 'crumble' | 'rune' | 'land' | 'growth' | 'explosion' | 'note' | 'steam' | 'leaf' | 'ash' | 'bubble';
 
 export type WeatherKind = 0 | 1 | 2;
 
@@ -192,7 +192,7 @@ export type ServerEvent =
   | { t: 'sound'; name: SoundName; x: number; y: number; z: number; block?: number; mob?: number; pitch?: number }
   | { t: 'teleport'; x: number; y: number; z: number }
   /** Ein- bzw. ausgestiegen (`mob` = 0); Lage des Kahns beim Einsteigen. */
-  | { t: 'ride'; mob: number; seat: number; x: number; y: number; z: number; yaw: number; cart?: boolean; hopper?: boolean }
+  | { t: 'ride'; mob: number; seat: number; x: number; y: number; z: number; yaw: number; cart?: boolean; hopper?: boolean; ray?: boolean }
   /** Ort auf der Karte eintragen (Auftrag). */
   | { t: 'mark'; x: number; z: number; name: string }
   /** Naturkundebuch: ganzer Stand (beim Beitreten) bzw. ein neuer Eintrag; `+` am Ende = Zusatzwissen. */

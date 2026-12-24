@@ -77,3 +77,4 @@ export * from './sim/raids';
 export * from './sim/caravan';
 export * from './mobs/peddler';
 export * from './physics/geyser';
+export * from './physics/ray';

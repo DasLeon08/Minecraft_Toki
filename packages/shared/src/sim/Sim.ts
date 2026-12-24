@@ -5,13 +5,16 @@
  */
 import { Biome } from '../gen/biomes';
 import { useHopper } from '../mobs/hopper';
+import { useRay } from '../mobs/reef';
 import { Codex } from './codex';
 import { CaveZone } from '../gen/caves';
-import { TICKS_PER_SECOND, WORLD_HEIGHT } from '../constants';
+import { TICKS_PER_SECOND, WORLD_HEIGHT, SEA_LEVEL } from '../constants';
 import type { ItemEntity, ItemEntitySnapshot } from '../entity/ItemEntity';
 
 import type { WorldGenerator } from '../gen/generator';
-import { EMBER_STONE, LEAF_PILE, ROPE } from '../registry/blocksNacht';
+import { EMBER_STONE, LEAF_PILE, ROPE, SEA_PLANT } from '../registry/blocksNacht';
+import { ventBelow } from '../physics/geyser';
+import { isTang } from './placement';
 import { Caravan } from './caravan';
 import { Raids } from './raids';
 import { Ropes } from './ropes';
@@ -33,6 +36,8 @@ import {
   GRAVITY,
   GUARD_STONE,
   isLava,
+  isSeaBlock,
+  WATER,
   isWater,
   LAVA_LEVEL,
   LIGHT_HEART,
@@ -65,7 +70,7 @@ import { ItemManager, type SavedItemEntity } from './items';
 import { fillLoot, lootTheme } from './loot';
 import { ObjectManager } from './objects';
 import { canStay, needsSupport, stateOf } from './placement';
-import { PlayerState, type DamageCause, type GameMode } from './PlayerState';
+import { MAX_AIR, PlayerState, type DamageCause, type GameMode } from './PlayerState';
 import type { ClientMessage, ParticleKind, ServerEvent, SoundName, WeatherKind } from './protocol';
 import { tickRandom } from './randomTicks';
 import { cleanRules, DEFAULT_RULES, type WorldRules } from './rules';
@@ -126,6 +131,7 @@ const DEATH_MESSAGES: Record<DamageCause, string> = {
   cactus: 'Du bist dem Kaktus zu nahe gekommen.',
   spores: 'Die Sporen waren zu stark.',
   cone: 'Ein Tropfsteinzapfen hat dich getroffen.',
+  clam: 'Eine Riesenmuschel hat zugeschnappt.',
 };
 
 /** Ein Geräusch: Ort, Hörweite, Verursacher (Spielernummer oder 0). */
@@ -810,6 +816,10 @@ export class Sim {
       this.mobs.useFox(p, m);
       return;
     }
+    if (m.def.brain === 'rochen') {
+      useRay(this, p, m);
+      return;
+    }
     if (m.def.brain === 'huepfer') {
       useHopper(this, p, m);
       return;
@@ -1065,6 +1075,8 @@ export class Sim {
   /** Setzt einen Block autoritativ, benachrichtigt alle Clients und aktualisiert die Umgebung. */
   setBlock(x: number, y: number, z: number, id: number): void {
     const old = this.world.getBlock(x, y, z);
+    // Wo eine Meerespflanze stand, bleibt Wasser
+    if (id === AIR && isSeaBlock(old)) id = WATER;
     if (!applyBlockChange(this.world, this.light, x, y, z, id)) return;
     const col = this.world.getColumn(x >> 4, z >> 4);
     if (col) {
@@ -1128,11 +1140,21 @@ export class Sim {
       this.checkSupport(x + dx, y + dy, z + dz);
       if (dy === 1) this.checkGravity(x, y + 1, z);
     }
+    if (y > 0) this.shapeTang(x, y - 1, z);
+    this.shapeTang(x, y, z);
     this.glimm.changed(x, y, z, old);
     this.rails.changed(x, y, z, old);
   }
 
   private readonly get = (x: number, y: number, z: number): number => (y < 0 || y >= WORLD_HEIGHT ? AIR : this.world.getBlockOrUnloaded(x, y, z));
+
+  /** Nur das oberste Stück einer Tangpflanze trägt die Spitze. */
+  private shapeTang(x: number, y: number, z: number): void {
+    const id = this.get(x, y, z);
+    if (!isTang(id)) return;
+    const want = SEA_PLANT[isTang(this.get(x, y + 1, z)) ? 0 : 1];
+    if (id !== want) this.swapState(x, y, z, want);
+  }
 
   private checkSupport(x: number, y: number, z: number): void {
     const id = this.get(x, y, z);
@@ -1253,6 +1275,7 @@ export class Sim {
 
   private tickStructures(): void {
     if (this.tickCount % 20 !== 0) return;
+    for (const p of this.players.values()) if (!p.dead && !p.inWater && !p.goals.has('halle') && p.y < SEA_LEVEL && this.generator?.landmarks?.insideHall(p.x, p.y, p.z)) this.goal(p, 'halle');
     for (const p of this.players.values()) if (!p.dead && p.y < 30 && !p.goals.has('werkstatt') && this.generator?.landmarks?.workshopRoom(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)) === 'schatz') this.goal(p, 'werkstatt');
     for (const p of this.players.values()) if (!p.dead && !p.goals.has('grotte') && p.y < 62 && this.caveZone(Math.floor(p.x), Math.floor(p.y + 1), Math.floor(p.z)) && !(this.world.getLight(Math.floor(p.x), Math.floor(p.y + 1), Math.floor(p.z)) >> 4)) this.goal(p, 'grotte');
     const near = (x: number, y: number, z: number, r: number): PlayerState | null => {
@@ -1451,6 +1474,8 @@ export class Sim {
       if (p.fire > 0 && this.isRainingAt(p.x, p.y + 1.9, p.z)) p.fire = 0;
       if (this.tickCount % 10 === 0 && this.touchesCactus(AABB.fromFeet(p.x, p.y, p.z, 0.3, 1.8))) this.hurtPlayer(p, 1, 'cactus');
       if (this.tickCount % 10 === 0 && p.onGround && !p.sneaking && this.world.getBlock(Math.floor(p.x), Math.floor(p.y - 0.1), Math.floor(p.z)) === EMBER_STONE) this.hurtPlayer(p, 1, 'fire');
+      // Blasen einer Luftquelle füllen die Lunge
+      if (this.tickCount % 4 === 0 && p.eyesInWater && p.air < MAX_AIR && ventBelow(this.world, p.x, p.y + 1.5, p.z) >= 0) p.breathe(36);
       // Die warmen Becken im Geysirfeld tun gut
       if (this.tickCount % 50 === 0 && p.inWater && p.health < 20 && p.y > 62 && this.biomeAt(Math.floor(p.x), Math.floor(p.z)) === Biome.Geyser) {
         p.heal(1);

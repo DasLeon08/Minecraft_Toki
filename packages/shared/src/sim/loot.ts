@@ -37,6 +37,11 @@ import {
   CART,
   CRYSTAL_SHARD,
   LISTENER_FUR,
+  CORAL_ITEMS,
+  DIVE_HELMET,
+  FINS,
+  NACRE_SHARD,
+  PEARL,
 } from '../registry/items';
 import { hashInts, Rng } from '../util/hash';
 import type { Container, ItemStack } from './inventory';
@@ -91,6 +96,16 @@ const THEMES: Record<LootTheme, Entry[]> = {
     [POWER_RAIL[0], 4, 10, 6],
     [LISTENER_FUR, 2, 5, 5],
     [TOOLS.spitzhacke[3], 1, 1, 3, true],
+  ],
+  halle: [
+    [DIVE_HELMET, 1, 1, 9, true],
+    [FINS, 1, 1, 8, true],
+    [PEARL, 1, 4, 10],
+    [NACRE_SHARD, 3, 9, 10],
+    [GOLD_COIN, 6, 18, 8],
+    [ELIXIRS.wasseratmung.lang!, 1, 2, 7],
+    [LUMIT, 1, 4, 5],
+    [CORAL_ITEMS[3], 2, 6, 5],
   ],
   gleis: [
     [RAIL[0], 4, 10, 10],

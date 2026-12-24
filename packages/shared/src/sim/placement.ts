@@ -2,7 +2,7 @@
  * Platzier-Regeln: Welche Zellen bekommen welchen Zustand, wenn ein Block-Item benutzt wird?
  * Wird vom Server (autoritativ) und vom Client (Vorhersage) genutzt.
  */
-import { ASH, ASH_BLOOM } from '../registry/blocksNacht';
+import { ASH, ASH_BLOOM, SEA_PLANT } from '../registry/blocksNacht';
 import {
   BED,
   CACTUS,
@@ -95,6 +95,9 @@ export function supportsTop(id: number): boolean {
 /** Lässt sich etwas an die Unterseite hängen? */
 const holdsBelow = (id: number): boolean => IS_OPAQUE[id] === 1 || (defs[id]?.solid === true && defs[id].shape === Shape.Cube);
 
+/** Stängel oder Spitze einer Tangpflanze. */
+export const isTang = (id: number): boolean => id === SEA_PLANT[0] || id === SEA_PLANT[1];
+
 const isSoil = (id: number): boolean => id === GRASS || id === DIRT || id === SNOWY_GRASS || id === STAR_MOSS || id === CAVE_MOSS || FARMLAND.includes(id);
 
 /** Kann der Block `id` an dieser Stelle stehen (Boden, Wand, Partnerhälfte)? */
@@ -175,6 +178,11 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
       const up = y + 1 < WORLD_HEIGHT ? get(x, y + 1, z) : 0;
       return up < 0 || holdsBelow(up);
     }
+    case 'meerespflanze':
+      // Tang steht auf Tang, alles andere auf festem Grund
+      return supportsTop(below) || (d.state < 2 && isTang(below));
+    case 'riesenmuschel':
+      return supportsTop(below);
     case 'teppich':
       return below !== 0;
     case 'topf':
@@ -220,7 +228,7 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
   return true;
 }
 
-const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf', 'teppich', 'topf', 'tafel', 'schiene', 'triebschiene', 'meldeschiene', 'ranke', 'druse', 'zapfen', 'seil', 'seilrolle']);
+const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf', 'teppich', 'topf', 'tafel', 'schiene', 'triebschiene', 'meldeschiene', 'ranke', 'druse', 'zapfen', 'seil', 'seilrolle', 'riesenmuschel']);
 
 /** Blöcke mit eigenen Regeln für `canStay` (sonst muss nichts geprüft werden). */
 export function needsSupport(id: number): boolean {
@@ -277,6 +285,7 @@ export function resolvePlacement(get: GetBlock, base: number, hit: PlaceHit, yaw
     if (SLABS[m].includes(at)) return [{ x, y, z, id: PART_MATERIALS[m].source }];
   }
   if (!defs[at]?.replaceable) return 'Platz belegt';
+  if ((def.kind === 'meerespflanze' || def.kind === 'riesenmuschel') && !(isWater(at) && WATER_LEVEL[at] === 0)) return 'Das gedeiht nur im Wasser';
   const look = facingFromYaw(yaw);
   const upper = hit.ny === -1 || (hit.ny === 0 && !inPlace && hit.hy > 0.5);
   let id = base;

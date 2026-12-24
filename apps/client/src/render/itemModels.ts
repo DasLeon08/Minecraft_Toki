@@ -140,7 +140,7 @@ export class ItemModels {
     if (!m) {
       const def = getItem(itemId);
       const block = def?.block !== undefined ? defs[def.block] : undefined;
-      const solid = block && itemId < 256 && (block.shape === Shape.Cube || block.shape === Shape.Box) && !FLAT_KINDS.has(block.kind) && block.icon < 0;
+      const solid = block && (block.shape === Shape.Cube || block.shape === Shape.Box) && !FLAT_KINDS.has(block.kind) && block.icon < 0;
       m = solid ? { geometry: blockGeometry(displayState(block.id)), flat: false } : { geometry: flatGeometry(def?.icon ?? 0, block?.kind === 'door' ? defs[stateOf(block.id, 8)].faces[0] : undefined), flat: true };
       this.cache.set(itemId, m);
     }

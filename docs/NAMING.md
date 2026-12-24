@@ -171,6 +171,13 @@ der Kampf dreht sich um Licht, das die Spieler entzünden und die Motte wieder f
 | Aschenland | Schwarze Ebene mit Glutspalten, verkohlten Stämmen und Vulkankratern voller Lava |
 | Sinter | Kalkablagerung in Weiss, Orange und Türkis |
 | Glutstein, Aschenblume | Heisser Stein mit Glutadern; glimmende Blume, als Gewürz gegen Feuer |
+| Korallenstein, Fächeralge | Leuchtender Stein in vier Farben, auf dem im Hellen passende Fächer wachsen |
+| Riesenmuschel | Öffnet und schliesst sich von selbst; aus einem Sandkorn wird eine Perle (`sim/blockActions.ts`) |
+| Luftquelle | Poröser Stein, aus dem Atemluft steigt (`physics/geyser.ts`) |
+| Riffrochen | Grosser Rochen mit hellen Tupfen; man hält sich bäuchlings an ihm fest (`mobs/reef.ts`, `physics/ray.ts`) |
+| Lanzenmuräne | Olivgrün marmoriert, mit langem Zahn an der Schnauze; droht, bevor sie zustösst |
+| Riffling | Kleiner Schwarmfisch in vier eigenen Zeichnungen |
+| Versunkene Halle | Glaskuppel auf Säulen mit Tauchloch im Boden, gebaut wie eine Taucherglocke (`gen/landmarks.ts`) |
 | Gerichte | Gemüsesuppe, Bauerntopf, Jägertopf, Grillplatte, Fischsuppe, Meeresallerlei, Pilzpfanne, Kornbrei, Süsser Brei, Beerengrütze, Kräutertee, Festmahl, Zweifelhafte Brühe |
 
 Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –

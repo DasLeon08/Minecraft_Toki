@@ -17,10 +17,12 @@ import { SkyShow } from './SkyShow';
 import { Weather } from './Weather';
 import type { LightEnv } from './entityLight';
 import { createSkyUniforms, Sky } from './Sky';
+import { SEA_LEVEL } from '@blockcraft/shared';
 import { maxTextureLayers } from '../config/env';
 import { createAtlas } from './textures';
 
-const UNDERWATER_FOG = new THREE.Color(0x163c7a);
+const SHALLOW_FOG = new THREE.Color(0x3a9cc8);
+const UNDERWATER_FOG = new THREE.Color(0x143a72);
 
 /** Bündelt WebGL-Renderer, Szene, Kamera, Chunk-Meshes, Himmel und Blockauswahl. */
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -71,6 +73,8 @@ export class Renderer {
   renderDistance = 8;
   renderScale = 1;
   underwater = false;
+  /** Trägt einen Taucherhelm. */
+  diving = false;
   contextLost = false;
   /** Bilder, an denen die Grafik noch zeichnet. */
   private readonly inFlight: { sync: WebGLSync; at: number }[] = [];
@@ -111,6 +115,7 @@ export class Renderer {
       uFogFar: { value: 120 },
       uGamma: { value: 0 },
       uTime: { value: 0 },
+      uFloor: { value: 0 },
       ...createSkyUniforms(),
     });
     const u = this.chunks.uniforms;
@@ -186,7 +191,7 @@ export class Renderer {
 
   /** Lichtumgebung für Figuren, Items und Partikel. */
   get lightEnv(): LightEnv {
-    return { daylight: this.sky.state.daylight, tint: this.sky.state.tint, gamma: this.gamma + this.vision };
+    return { daylight: this.sky.state.daylight, tint: this.sky.state.tint, gamma: this.gamma + this.vision, floor: this.chunks.uniforms.uFloor.value };
   }
 
   /** Umriss des anvisierten Blocks; `box` in 1/16-Block. */
@@ -230,10 +235,13 @@ export class Renderer {
     const u = this.chunks.uniforms;
     const st = this.sky.state;
     u.uDaylight.value = st.daylight;
-    this.vision += ((this.nightVision ? 4 : 0) - this.vision) * 0.08;
+    // Unter Wasser gewöhnen sich die Augen ans gedämpfte Licht, mit Taucherhelm noch besser
+    const wet = this.underwater && !this.inLava ? (this.diving ? 4 : 2.6) * (0.25 + 0.75 * st.daylight) : 0;
+    this.vision += ((this.nightVision ? 4 : wet) - this.vision) * 0.08;
     if (Math.abs(this.vision) < 0.01) this.vision = 0;
     u.uGamma.value = this.gamma + this.vision;
     u.uTime.value = seconds;
+    u.uFloor.value += ((wet ? (this.diving ? 0.3 : 0.2) : 0) - u.uFloor.value) * 0.1;
     u.uSkyTint.value.copy(st.tint);
     const full = this.renderDistance * 16;
     const goal = Math.min(full, Math.max(40, this.visibleDistance));
@@ -246,9 +254,12 @@ export class Renderer {
       u.uFogFar.value = 2.2;
       this.scene.background = u.uFogColor.value;
     } else if (this.underwater) {
-      u.uFogColor.value.copy(UNDERWATER_FOG).multiplyScalar(0.35 + 0.65 * st.daylight);
+      // Oben türkis, in der Tiefe dunkelblau
+      const deep = Math.max(0, Math.min(1, (SEA_LEVEL - this.camera.position.y) / 30));
+      u.uFogColor.value.copy(SHALLOW_FOG).lerp(UNDERWATER_FOG, Math.sqrt(deep)).multiplyScalar(0.3 + 0.7 * st.daylight);
       u.uFogNear.value = 2;
-      u.uFogFar.value = this.nightVision ? 60 : 28;
+      // Durch den Taucherhelm sieht man klarer
+      u.uFogFar.value = this.nightVision || this.diving ? 62 : 34;
       this.scene.background = u.uFogColor.value;
     } else {
       u.uFogColor.value.copy(st.fogColor);

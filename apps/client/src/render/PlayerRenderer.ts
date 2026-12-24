@@ -185,7 +185,8 @@ export class PlayerRenderer {
     // Im Kahn: genau dort sitzen, wo der Kahn gezeichnet wird, und mit ihm schauen
     const boat = p.ride ? this.boats?.where(p.ride) : null;
     if (boat) {
-      const s = boat.hopper ? { x: boat.x, y: boat.y + 1.28, z: boat.z } : boat.cart ? { x: boat.x, y: boat.y + 0.2, z: boat.z } : boatSeat(boat.x, boat.y, boat.z, boat.yaw, p.seat ?? 0, boat.both);
+      // Auf dem Rochen liegt man bäuchlings, die Füsse über seinem Schwanz
+      const s = boat.ray ? { x: boat.x + Math.sin(boat.yaw) * 0.95, y: boat.y + 1.02, z: boat.z + Math.cos(boat.yaw) * 0.95 } : boat.hopper ? { x: boat.x, y: boat.y + 1.28, z: boat.z } : boat.cart ? { x: boat.x, y: boat.y + 0.2, z: boat.z } : boatSeat(boat.x, boat.y, boat.z, boat.yaw, p.seat ?? 0, boat.both);
       [x, y, z] = [s.x, s.y - 0.5, s.z];
     }
     const [dx, dz] = [x - f.pos.x, z - f.pos.z];
@@ -195,16 +196,17 @@ export class PlayerRenderer {
     f.crouch += ((p.sneak && !boat ? 1 : 0) - f.crouch) * approach(0.5, dt);
     f.yaw = boat ? boat.yaw : p.sleeping ? look : turnBody(f.yaw, look, dx, dz, f.strike < 1, dt);
     const held = p.held ?? 0;
+    const prone = !!boat?.ray;
     const pose: Pose = {
       walk: 0,
       swing: 0,
       stride: f.stride,
       gait: f.gait,
-      sitting: !!boat,
-      hang: !!p.zip,
-      rowing: boat && !boat.cart && !boat.hopper && (p.seat ?? 0) === 0 ? boat.walk * 0.5 : undefined,
+      sitting: !!boat && !prone,
+      hang: !!p.zip || prone,
+      rowing: boat && !boat.cart && !boat.hopper && !boat.ray && (p.seat ?? 0) === 0 ? boat.walk * 0.5 : undefined,
       headYaw: p.sleeping ? 0 : Math.max(-1.3, Math.min(1.3, wrapAngle(look - f.yaw))),
-      headPitch: p.sleeping ? 0 : p.pitch,
+      headPitch: p.sleeping ? 0 : prone ? Math.min(1.3, p.pitch + 1.2) : p.pitch,
       time: seconds,
       attack: 0,
       strike: f.strike,
@@ -221,12 +223,13 @@ export class PlayerRenderer {
     };
     this.base.makeRotationY(f.yaw);
     if (p.sleeping) this.base.multiply(this.tmp.makeRotationX(-Math.PI / 2));
+    else if (prone) this.base.multiply(this.tmp.makeRotationX(-1.44));
     this.base.setPosition(x, y - f.crouch * 0.12, z);
     entityLight(world, x, y + 1.2, z, env, this.light);
     drawModel(this.batch, WANDERER, this.base, pose, this.light, p.hurt ? 0.42 : 0);
     f.tag.position.set(x, y + (p.sleeping ? 0.8 : 2.2 - f.crouch * 0.25), z);
     // Am Ruder sind beide Hände belegt
-    const busy = pose.rowing !== undefined || !!p.zip;
+    const busy = pose.rowing !== undefined || !!p.zip || prone;
     if (p.zip && p.id !== -1) this.hanging.push({ x, y, z, yaw: f.yaw });
     this.updateHeld(f.main, busy ? 0 : held, pose, RIGHT);
     this.updateHeld(f.off, busy ? 0 : (p.off ?? 0), pose, -RIGHT as 1 | -1);

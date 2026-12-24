@@ -20,6 +20,7 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 - *Nachtansturm*: Dörfer, in denen man bekannt ist, werden in manchen Nächten angegriffen. Drei Wellen lang den Dorfstein schützen; neu sind die Schattlinge und der Nachtvogt, dessen Horn man erbeuten kann
 - *Wanderkrämer*: zieht an manchen Tagen mit seiner Marktkröte vorbei (dem Glöckchen folgen), verkauft Seltenes und Wundertüten, tauscht Ware gegen Ware und zahlt gut für Gerichte und Fische
 - *Drei neue Landschaften* (nur in neuen Welten): Herbstwald mit Ahornen in Gold, Orange und Rot, Laubhaufen und Ahornsirup; Geysirfeld mit bunten Becken, die langsam heilen, und Geysiren, die einen 15 Blöcke hoch tragen; Aschenland mit Glutspalten, verkohlten Bäumen und Vulkankratern. Geysire lassen sich ausgraben und zu Hause als Aufzug einbauen
+- *Unterwasserwelt* (Landschaft nur in neuen Welten): Korallenriffe und Tangwälder, Riesenmuscheln, in denen man Perlen züchtet, Luftquellen zum Atmen, Taucherhelm und Flossen, Riffrochen, die einen gegen Seegras mitnehmen, Lanzenmuränen und die trockene Versunkene Halle einer alten Tauchergilde. Wasser ist überall klarer
 
 **Neu in 0.6.1: Bewegungen**
 - Schlagen, Abbauen, Essen, Bogenspannen, Laufen, Schleichen, Treffer und Umfallen neu animiert, für Hand, Figuren und Kreaturen

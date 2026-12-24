@@ -2,7 +2,7 @@
  * Item-Registry. IDs 0–255 sind Block-Items (gleiche ID wie der Block),
  * IDs ab 256 sind eigenständige Items (Werkzeuge, Rüstung, Nahrung, Material).
  */
-import { CHARRED_LOG, EMBER_STONE, LEAF_PILE, MAPLE_LOG, MAPLE_PLANKS, MAPLE_SAPLING } from './blocksNacht';
+import { CHARRED_LOG, CORAL, EMBER_STONE, LEAF_PILE, MAPLE_LOG, MAPLE_PLANKS, MAPLE_SAPLING, NACRE, SEA_PLANT, SINTER } from './blocksNacht';
 import { NAMESPACE } from '../constants';
 import {
   ACACIA_LOG,
@@ -425,6 +425,29 @@ export const SYRUP = food('ahornsirup', 'Ahornsirup', 3, 4, { always: true, left
 export const CHESTNUT = food('kastanie', 'Kastanie', 1, 0.2);
 export const ROAST_CHESTNUT = food('kastanie_geroestet', 'Geröstete Kastanie', 4, 5);
 
+// Zustände mit eigenem Item: Aufheben und Setzen behalten die Farbe
+const stateItem = (key: string, name: string, texture: TextureName, block: number): number => {
+  const id = item(key, name, 'block', texture, { block });
+  defs[block].item = id;
+  return id;
+};
+export const SINTER_ITEMS = [SINTER[0], stateItem('sinter_orange', 'Oranger Sinter', 'sinter_orange', SINTER[1]), stateItem('sinter_tuerkis', 'Türkiser Sinter', 'sinter_tuerkis', SINTER[2])];
+export const TANG = stateItem('tang', 'Tang', 'tang_spitze', SEA_PLANT[1]);
+defs[SEA_PLANT[0]].item = TANG;
+/** Meerespflanzen nach Zustand 2–7. */
+export const SEA_ITEMS = (['seegras', 'leuchttang', 'faecher_rot', 'faecher_gelb', 'faecher_violett', 'anemone'] as const).map((k, i) => stateItem(k, defs[SEA_PLANT[i + 2]].name, k, SEA_PLANT[i + 2]));
+export const SEAGRASS = SEA_ITEMS[0];
+export const CORAL_ITEMS = CORAL.map((id, i) => stateItem(`korallenstein_${['rot', 'gelb', 'violett', 'blau'][i]}`, defs[id].name, (['koralle_rot', 'koralle_gelb', 'koralle_violett', 'koralle_blau'] as const)[i], id));
+export const NACRE_BRICKS = stateItem('perlmuttziegel', 'Perlmuttziegel', 'perlmuttziegel', NACRE[1]);
+export const PEARL = mat('perle', 'Perle');
+export const NACRE_SHARD = mat('perlmutt', 'Perlmutt');
+export const DRIED_TANG = food('tang_getrocknet', 'Getrockneter Tang', 2, 1.6);
+export const MORAY_TOOTH = mat('muraenenzahn', 'Muränenzahn');
+/** Luft reicht viermal so lange, und man sieht unter Wasser weiter. */
+export const DIVE_HELMET = item('taucherhelm', 'Taucherhelm', 'armor', 'taucherhelm', { armor: { slot: 0, points: 2, durability: 240 } });
+/** Schneller schwimmen. */
+export const FINS = item('flossen', 'Flossen', 'armor', 'flossen', { armor: { slot: 3, points: 1, durability: 200 } });
+
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [
   [WHEAT, WHEAT_SEEDS],
@@ -439,7 +462,8 @@ export function repairMaterial(id: number): number | null {
   if (!def) return null;
   if (id === BOW || id === FISHING_ROD) return THREAD;
   if (id === SHEARS || id === FIRE_STEEL || id === SHIELD) return IRON_INGOT;
-  if (id === MINER_HELMET) return COPPER_INGOT;
+  if (id === MINER_HELMET || id === DIVE_HELMET) return COPPER_INGOT;
+  if (id === FINS) return LEATHER;
   if (def.tool) return [OAK_PLANKS, 18, IRON_INGOT, LUMIT][def.tool.tier];
   if (def.armor) return def.key.includes('leder') ? LEATHER : def.key.includes('kupfer') ? COPPER_INGOT : def.key.includes('eisen') ? IRON_INGOT : LUMIT;
   return null;

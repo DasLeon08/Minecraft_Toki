@@ -1,12 +1,14 @@
 /** Wassertiere: Silberlinge schwimmen in Schwärmen, Glimmquallen treiben in der Tiefe und leuchten. */
+import { Biome, isSea } from '../gen/biomes';
 import { FLUID_KIND, IS_OPAQUE } from '../registry/blocks';
 import { moveBox } from '../physics/move';
 import type { Sim } from '../sim/Sim';
 import type { World } from '../world/World';
 import type { Mob } from './Mob';
+import { thinkMoray, thinkRay } from './reef';
 import { MobType, type MobBrain } from './registry';
 
-export const isSwimmer = (b: MobBrain): boolean => b === 'fisch' || b === 'qualle';
+export const isSwimmer = (b: MobBrain): boolean => b === 'fisch' || b === 'qualle' || b === 'rochen' || b === 'muraene';
 
 /** So lange überlebt ein Fisch an Land (Ticks). */
 const DRY_TICKS = 220;
@@ -46,18 +48,18 @@ export function swim(m: Mob, world: World): void {
   m.fallDistance = 0;
 }
 
-function head(m: Mob, dx: number, dy: number, dz: number, speed: number): void {
+export function headTo(m: Mob, dx: number, dy: number, dz: number, speed: number, turn = 0.3): void {
   const l = Math.hypot(dx, dy, dz) || 1;
   m.moveX = dx / l;
   m.moveY = dy / l;
   m.moveZ = dz / l;
   m.moveSpeed = speed;
-  if (Math.hypot(dx, dz) > 0.05) m.turnTo(Math.atan2(-dx, -dz), 0.3);
+  if (Math.hypot(dx, dz) > 0.05) m.turnTo(Math.atan2(-dx, -dz), turn);
   m.headPitch = Math.max(-0.7, Math.min(0.7, Math.atan2(dy, Math.hypot(dx, dz))));
 }
 
 /** Neues Ziel im Wasser suchen (bleibt in der Nähe des Schwarms). */
-function newCourse(sim: Sim, m: Mob, reach: number, drop: number): void {
+export function newCourse(sim: Sim, m: Mob, reach: number, drop: number): void {
   for (let i = 0; i < 6; i++) {
     const x = m.x + (sim.random() * 2 - 1) * reach;
     const y = m.y + (sim.random() * 2 - 1) * drop;
@@ -86,6 +88,8 @@ export function thinkWater(sim: Sim, m: Mob): void {
     if (++m.special > DRY_TICKS && m.special % 20 === 0) sim.mobs.hurt(m, 1, null);
     return;
   }
+  if (m.def.brain === 'rochen') return thinkRay(sim, m);
+  if (m.def.brain === 'muraene') return thinkMoray(sim, m);
   m.special = 0;
   const s = m.def.speed;
   if (m.def.brain === 'qualle') {
@@ -96,7 +100,7 @@ export function thinkWater(sim: Sim, m: Mob): void {
       newCourse(sim, m, 5, 4);
     }
     const pulse = 0.4 + 0.6 * Math.max(0, Math.sin((sim.tickCount + m.id * 13) * 0.16));
-    head(m, m.goalX - m.x, m.goalY - m.y, m.goalZ - m.z, s * pulse);
+    headTo(m, m.goalX - m.x, m.goalY - m.y, m.goalZ - m.z, s * pulse);
     if (m.attackCooldown <= 0)
       for (const p of sim.players.values())
         if (!p.dead && p.mode !== 'creative' && Math.hypot(p.x - m.x, p.z - m.z) < 0.75 && p.y < m.y + m.height && p.y + 1.7 > m.y) {
@@ -109,7 +113,7 @@ export function thinkWater(sim: Sim, m: Mob): void {
   for (const p of sim.players.values()) {
     const d = Math.hypot(p.x - m.x, p.y + 0.9 - m.y, p.z - m.z);
     if (d < (p.sprinting ? 5 : 2.8) && !p.vehicle) {
-      head(m, m.x - p.x, sim.random() - 0.6, m.z - p.z, s * 2.6);
+      headTo(m, m.x - p.x, sim.random() - 0.6, m.z - p.z, s * 2.6);
       m.idleTimer = 10;
       m.panic = 0;
       return;
@@ -128,7 +132,7 @@ export function thinkWater(sim: Sim, m: Mob): void {
       if (!isWaterAt(sim.world, m.goalX, m.goalY, m.goalZ)) newCourse(sim, m, 8, 2.5);
     } else newCourse(sim, m, 8, 2.5);
   }
-  if (near > 0.4) head(m, m.goalX - m.x, m.goalY - m.y, m.goalZ - m.z, s * (m.panic > 0 ? 2.4 : 1));
+  if (near > 0.4) headTo(m, m.goalX - m.x, m.goalY - m.y, m.goalZ - m.z, s * (m.panic > 0 ? 2.4 : 1));
 }
 
 /** Setzt ab und zu einen Schwarm oder eine Qualle ins Wasser rund um die Spieler. */
@@ -152,11 +156,26 @@ export function spawnWater(sim: Sim, cap: number): void {
       sim.mobs.add(MobType.Glimmqualle, x + 0.5, bed + 1.5 + sim.rand(depth - 3), z + 0.5);
       continue;
     }
+    const biome = sim.biomeAt(x, z);
+    const count = (t: MobType): number => [...sim.mobs.list.values()].filter((m) => m.def.type === t && Math.hypot(m.x - p.x, m.z - p.z) < 80).length;
+    if (depth >= 6 && biome !== null && isSea(biome)) {
+      const roll = sim.random();
+      if (roll < 0.09 && count(MobType.Riffrochen) < 2) {
+        sim.mobs.add(MobType.Riffrochen, x + 0.5, bed + 2 + sim.rand(depth - 3), z + 0.5, { yaw: a, variant: sim.rand(2) });
+        continue;
+      }
+      if (roll < (sim.isNight() ? 0.24 : 0.15) && sim.rules.difficulty > 0 && (biome === Biome.Reef || sim.generator?.landmarks?.at(x, z)?.kind === 'halle') && count(MobType.Lanzenmuraene) < 2) {
+        sim.mobs.add(MobType.Lanzenmuraene, x + 0.5, bed + 1.1, z + 0.5, { yaw: a });
+        continue;
+      }
+    }
     const y = bed + 1 + sim.random() * (depth - 1.2);
     const group = Math.min(cap - n, 3 + sim.rand(4));
+    const reef = biome === Biome.Reef;
+    const look = sim.rand(4);
     for (let i = 0; i < group; i++) {
       const [fx, fy, fz] = [x + 0.5 + sim.random() * 3 - 1.5, y + sim.random() * 0.6, z + 0.5 + sim.random() * 3 - 1.5];
-      if (isWaterAt(sim.world, fx, fy, fz) && isWaterAt(sim.world, fx, fy + 0.5, fz)) sim.mobs.add(MobType.Silberling, fx, fy, fz);
+      if (isWaterAt(sim.world, fx, fy, fz) && isWaterAt(sim.world, fx, fy + 0.5, fz)) sim.mobs.add(reef ? MobType.Riffling : MobType.Silberling, fx, fy, fz, { variant: reef ? look : 0 });
     }
   }
 }

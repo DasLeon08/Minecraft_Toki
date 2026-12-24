@@ -1,6 +1,6 @@
 /** Geysire: Takt und Auftrieb. Beides folgt nur aus Ort und Uhrzeit, darum sind sich Client und Server immer einig. */
-import { defs, IS_OPAQUE } from '../registry/blocks';
-import { GEYSER } from '../registry/blocksNacht';
+import { defs, FLUID_KIND, IS_OPAQUE } from '../registry/blocks';
+import { AIR_VENT, GEYSER } from '../registry/blocksNacht';
 import { hashInts } from '../util/hash';
 import type { World } from '../world/World';
 
@@ -36,4 +36,18 @@ export function geyserLift(world: World, x: number, y: number, z: number, time: 
     if (IS_OPAQUE[id] || defs[id]?.solid) return 0;
   }
   return 0;
+}
+
+/** So hoch steigen die Blasen einer Luftquelle. */
+export const VENT_HEIGHT = 14;
+
+/** Abstand zur Luftquelle senkrecht darunter (−1 = keine). Die Blasen steigen nur durch Wasser. */
+export function ventBelow(world: World, x: number, y: number, z: number): number {
+  const [bx, by, bz] = [Math.floor(x), Math.floor(y), Math.floor(z)];
+  for (let d = 0; d <= VENT_HEIGHT; d++) {
+    const id = world.getBlock(bx, by - d, bz);
+    if (id === AIR_VENT) return d;
+    if (FLUID_KIND[id] !== 1) return -1;
+  }
+  return -1;
 }

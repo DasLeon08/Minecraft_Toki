@@ -2,6 +2,7 @@
  * Wahrzeichen ab Generator 4: Schiffswrack, Waldhütte, versunkener Wüstenbrunnen und Sternwarte.
  * Eigene Entwürfe. Lage und Form folgen nur aus dem Seed; jede Spalte zeichnet ihren Ausschnitt selbst.
  */
+import { AIR_VENT, CORAL, NACRE, SINTER } from '../registry/blocksNacht';
 import { SEA_LEVEL } from '../constants';
 import {
   AIR,
@@ -37,17 +38,18 @@ import {
   STONE_BRICKS,
   SNOWY_GRASS,
   WATER,
+  FLUID_KIND,
 } from '../registry/blocks';
 import { hashInts, Rng } from '../util/hash';
-import { Biome } from './biomes';
+import { Biome, isSea } from './biomes';
 import { drawWorkshop, workshopRoom, type WorkshopRoom } from './workshop';
 import type { BlockWriter, TerrainGenerator } from './terrain';
 
-export type LandmarkKind = 'wrack' | 'huette' | 'brunnen' | 'sternwarte' | 'werkstatt';
+export type LandmarkKind = 'wrack' | 'huette' | 'brunnen' | 'sternwarte' | 'werkstatt' | 'halle';
 
 /** Reihenfolge steht in Spielständen (Aufträge): nur hinten anhängen. */
-export const LANDMARK_KINDS: readonly LandmarkKind[] = ['wrack', 'huette', 'brunnen', 'sternwarte', 'werkstatt'];
-export const LANDMARK_NAMES: Record<LandmarkKind, string> = { wrack: 'Schiffswrack', huette: 'Waldhütte', brunnen: 'Wüstenbrunnen', sternwarte: 'Sternwarte', werkstatt: 'Alter Schornstein' };
+export const LANDMARK_KINDS: readonly LandmarkKind[] = ['wrack', 'huette', 'brunnen', 'sternwarte', 'werkstatt', 'halle'];
+export const LANDMARK_NAMES: Record<LandmarkKind, string> = { wrack: 'Schiffswrack', huette: 'Waldhütte', brunnen: 'Wüstenbrunnen', sternwarte: 'Sternwarte', werkstatt: 'Alter Schornstein', halle: 'Versunkene Halle' };
 
 export interface Landmark {
   kind: LandmarkKind;
@@ -70,6 +72,7 @@ const PLAN: [LandmarkKind, number, number, number, number, number?][] = [
   ['brunnen', 12, 1103, 0.85, 8],
   ['sternwarte', 24, 1104, 1, 11],
   ['werkstatt', 20, 1105, 0.95, 45, 5],
+  ['halle', 18, 1106, 0.9, 13, 6],
 ];
 
 const DX = [0, 1, 0, -1];
@@ -84,6 +87,11 @@ export class LandmarkPlanner {
 
   constructor(private readonly gen: TerrainGenerator) {
     this.kinds = PLAN.filter((p) => (p[5] ?? 4) <= gen.version);
+  }
+
+  /** Gibt es diese Art in dieser Welt überhaupt? */
+  knows(kind: LandmarkKind): boolean {
+    return this.kinds.some((p) => p[0] === kind);
   }
 
   /** Wahrzeichen dieser Art in einer Region (oder null). */
@@ -107,8 +115,13 @@ export class LandmarkPlanner {
       const rot = rng.int(0, 3);
       const seed = hashInts(this.gen.seed, x, z, salt);
       const s = this.gen.sample(x, z);
+      if (kind === 'halle') {
+        // Tief genug, dass die Kuppel ganz unter Wasser bleibt
+        if (!isSea(s.biome) || SEA_LEVEL - s.height < 19) continue;
+        return { kind, x, y: s.height + 6, z, rot, seed, radius, turf: GRASS };
+      }
       if (kind === 'wrack') {
-        if (s.biome !== Biome.Ocean || SEA_LEVEL - s.height < 8) continue;
+        if (!isSea(s.biome) || SEA_LEVEL - s.height < 8) continue;
         return { kind, x, y: s.height + 1, z, rot, seed, radius, turf: GRASS };
       }
       if (s.height <= SEA_LEVEL + 1 || s.river > 0.05) continue;
@@ -182,6 +195,12 @@ export class LandmarkPlanner {
     return null;
   }
 
+  /** Im trockenen Innern einer Versunkenen Halle? */
+  insideHall(x: number, y: number, z: number): boolean {
+    const l = this.at(x, z);
+    return l?.kind === 'halle' && y >= l.y + 0.9 && y < l.y + 9 && Math.hypot(l.x + 0.5 - x, l.z + 0.5 - z) < 7.4;
+  }
+
   /** Raum einer Versunkenen Werkstatt an dieser Stelle. */
   workshopRoom(x: number, y: number, z: number): WorkshopRoom | null {
     if (y > 30) return null;
@@ -194,7 +213,8 @@ export class LandmarkPlanner {
 
   apply(w: BlockWriter): void {
     for (const l of this.near(w.x0 + 8, w.z0 + 8, 9)) {
-      if (l.kind === 'wrack') this.wreck(w, l);
+      if (l.kind === 'halle') this.hall(w, l);
+      else if (l.kind === 'wrack') this.wreck(w, l);
       else if (l.kind === 'huette') this.hut(w, l);
       else if (l.kind === 'brunnen') this.well(w, l);
       else if (l.kind === 'werkstatt') drawWorkshop(w, l);
@@ -263,6 +283,83 @@ export class LandmarkPlanner {
       put(u, y - 1, t, SPRUCE_PLANKS, 0);
       put(u, y, t, id, 0);
     }
+  }
+
+  /**
+   * Versunkene Halle: Station einer alten Tauchergilde. Sie steht auf Säulen, der Eingang ist ein Loch im Boden.
+   * Wie in einer Taucherglocke bleibt das Wasser draussen, solange niemand die Kuppel aufbricht.
+   */
+  private hall(w: BlockWriter, l: Landmark): void {
+    const { at, face } = this.frame(l);
+    const y0 = l.y;
+    const put = (u: number, y: number, t: number, id: number): void => {
+      const [x, z] = at(u, t);
+      w.set(x, y0 + y, z, id);
+    };
+    const old = (u: number, y: number, t: number): boolean => hashInts(l.seed, u + 40, y + 40, t + 40) % 5 === 0;
+    const R = 8.4;
+    for (let t = -9; t <= 9; t++)
+      for (let u = -9; u <= 9; u++) {
+        const d = Math.hypot(u, t);
+        if (d > R + 0.3) continue;
+        const pool = Math.abs(u) <= 1 && Math.abs(t) <= 1;
+        const rim = !pool && Math.abs(u) <= 2 && Math.abs(t) <= 2;
+        // Boden mit Tauchloch in der Mitte
+        put(u, 0, t, pool ? WATER : rim ? NACRE[1] : d > 7.2 ? POLISHED_DEEPSTONE : (u + t) & 1 ? NACRE[0] : POLISHED_STONE);
+        if (!pool) put(u, -1, t, d > 5.5 && d < 7.6 ? SINTER[0] : POLISHED_DEEPSTONE);
+        for (let y = 1; y <= 10; y++) {
+          const s = Math.hypot(d, Math.max(0, y - 3) * 1.12);
+          if (s > R + 0.2) continue;
+          if (s < R - 0.8) {
+            put(u, y, t, AIR);
+            continue;
+          }
+          const a = Math.atan2(t, u);
+          const rib = Math.abs(Math.sin(a * 4)) < 0.24;
+          put(u, y, t, rib || y === 1 || y === 4 ? (old(u, y, t) ? SINTER[0] : NACRE[1]) : y > 4 ? STAINED_GLASS[y > 7 ? 7 : 6] : GLASS);
+        }
+      }
+    // Säulen bis zum Meeresgrund, dazwischen Leuchttang
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+      const [u, t] = [Math.round(Math.cos(a) * 6.6), Math.round(Math.sin(a) * 6.6)];
+      const [x, z] = at(u, t);
+      if (w.get(x, 1, z) < 0) continue;
+      for (let y = y0 - 2; y > y0 - 26; y--) {
+        const id = w.get(x, y, z);
+        if (FLUID_KIND[id] !== 1) break;
+        w.set(x, y, z, (y - y0) % 4 === 0 ? NACRE[1] : old(u, y - y0, t) ? CORAL[k & 3] : POLISHED_STONE);
+      }
+    }
+    // Luftquelle unter dem Eingang: Die Blasen zeigen den Weg
+    {
+      const [x, z] = at(0, 0);
+      if (w.get(x, 1, z) >= 0)
+        for (let y = y0 - 1; y > y0 - 26; y--) {
+          if (FLUID_KIND[w.get(x, y, z)] !== 1) {
+            w.set(x, y, z, AIR_VENT);
+            break;
+          }
+          w.set(x, y, z, WATER);
+        }
+    }
+    // Einrichtung der Gilde
+    const corner = (u: number, t: number, ...ids: number[]): void => ids.forEach((id, i) => put(u, 1 + i, t, id));
+    corner(5, 2, CRAFTING_TABLE, LANTERN);
+    corner(5, -2, BOOKSHELF, BOOKSHELF);
+    corner(5, -3, BOOKSHELF);
+    corner(-5, 2, LOOT_CHEST);
+    corner(-5, -2, KETTLE[0]);
+    corner(-5, -3, COBBLE_WALL, LANTERN);
+    corner(-3, 5, COBBLE_WALL, LANTERN);
+    corner(3, 5, LOOT_CHEST);
+    corner(-2, -5, BED[face(1)]);
+    corner(-1, -5, BED[face(1) + 4]);
+    corner(3, -5, COBBLE_WALL, LANTERN);
+    for (const [u, t] of [[4, 3], [4, 4], [3, 4], [-4, 0], [-4, 1], [4, 0], [4, 1]]) put(u, 1, t, CARPETS[6]);
+    // Lampe unter dem Scheitel der Kuppel
+    put(0, 10, 0, NACRE[1]);
+    put(0, 9, 0, LIGHT_CRYSTAL);
   }
 
   /** Moosbedeckte Blockhütte eines Kräuterkundigen. */

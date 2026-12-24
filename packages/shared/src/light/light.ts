@@ -8,13 +8,14 @@
 import { COLUMN_VOLUME, WORLD_HEIGHT } from '../constants';
 import { IS_OPAQUE, LIGHT_EMISSION, LIGHT_FILTER } from '../registry/blocks';
 import type { ChunkColumn } from '../world/ChunkColumn';
+import { CLEAR_WATER } from '../registry/blockCore';
 import { columnKey } from '../world/coords';
 import type { World } from '../world/World';
 
 /** Neues Licht, wenn Licht `level` in einen Block mit `filter` fliesst (`down` = nach unten). */
 function spread(level: number, filter: number, down: boolean): number {
   if (down && level === 15 && filter === 0) return 15;
-  const v = level - 1 - filter;
+  const v = level - 1 - (filter === CLEAR_WATER ? 0 : filter);
   return v > 0 ? v : 0;
 }
 

@@ -119,6 +119,8 @@ export class Particles {
         return this.burst(x, y, z, count, [0x4a4a50, 0x6a6a72, 0x8a8a92], { spread: 0.25, speed: 0.35, up: 0.7, gravity: -1.2, size: 0.15, max: 1.1, collide: false });
       case 'steam':
         return this.burst(x, y, z, count, [0xffffff, 0xe4f2f6, 0xcfe6ec], { spread: 0.3, speed: 0.5, up: 7.5, gravity: 2.4, drag: 0.4, size: 0.3, max: 1.9, collide: false });
+      case 'bubble':
+        return this.burst(x, y, z, count, [0xd8f6ff, 0xffffff, 0x9ad8f0], { spread: 0.35, speed: 0.35, up: 2.4, gravity: -1.2, drag: 0.35, size: 0.09, max: 2.6, collide: false });
       case 'leaf':
         return this.burst(x, y, z, count, [0xf0b83c, 0xe07e2c, 0xc23c2e, 0xd89a28], { spread: 0.4, speed: 0.7, gravity: 0.75, drag: 0.25, size: 0.1, max: 7 });
       case 'ash':

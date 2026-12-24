@@ -85,6 +85,8 @@ ${FOG_GLSL}
 uniform float uAlphaTest;
 uniform float uOpacity;
 uniform float uGamma;
+/** Mindestens so viel Himmelslicht (unter Wasser, damit die Tiefe nicht schlagartig schwarz wird). */
+uniform float uFloor;
 
 in vec2 vUv;
 flat in float vLayer;
@@ -109,7 +111,7 @@ void main() {
   if (tex.a < uAlphaTest) discard;
   // Beim Gras nur grüne Pixel färben (die Erde an der Seite bleibt braun)
   if (vOnlyGreen < 0.5 || tex.g > tex.r * 1.02) tex.rgb = min(tex.rgb * vTint, vec3(1.0));
-  vec3 skyLight = uSkyTint * curve(vSky * uDaylight);
+  vec3 skyLight = uSkyTint * curve(max(vSky, uFloor) * uDaylight);
   vec3 blockLight = vec3(1.0, 0.86, 0.66) * curve(vBlock) * step(0.01, vBlock);
   vec3 light = max(skyLight, blockLight);
   vec3 color = tex.rgb * light * vShade;

@@ -640,7 +640,7 @@ body,
 .underwater {
   position: absolute;
   inset: 0;
-  background: rgba(30, 80, 170, 0.28);
+  background: rgba(40, 130, 200, 0.12);
 }
 
 .notice {

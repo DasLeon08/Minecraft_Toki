@@ -3,7 +3,7 @@
  * IDs und Reihenfolge der `defineStates`-Aufrufe sind Teil des Speicherformats: nur hinten anhängen.
  */
 import './blocksHoehle'; // vorher: die Zustands-IDs werden fortlaufend vergeben
-import { define, defineStates, RenderLayer, Shape, type Box } from './blockCore';
+import { CLEAR_WATER, define, defineStates, RenderLayer, Shape, type Box } from './blockCore';
 import type { TextureName } from './textures';
 
 const HEARTH: Box[] = [
@@ -215,3 +215,83 @@ export const SINTER = defineStates(230, 3, (s) => ({
 }));
 /** Geysir: bricht regelmässig aus und trägt alles in die Höhe (`physics/geyser.ts`). Lässt sich mitnehmen. */
 export const GEYSER = define(231, { key: 'geysir', name: 'Geysir', top: 'geysir_oben', side: 'sinter', bottom: 'sinter', hardness: 2, tool: 'spitzhacke', harvestTier: 1, kind: 'geysir', mapColor: 0x8ad0d8 });
+
+// ---------------------------------------------------------------------------
+// Unterwasserwelt (Generator 6). Pflanzen und Muscheln sind selbst Wasserquellen (`waterLevel: 0`):
+// Wer sie wegnimmt, hinterlässt Wasser statt eines Lochs (siehe `isSeaBlock`).
+// ---------------------------------------------------------------------------
+const SEA_NAMES = ['Tang', 'Tang', 'Seegras', 'Leuchttang', 'Rote Fächeralge', 'Gelbe Fächeralge', 'Violette Fächeralge', 'Seeanemone'];
+const SEA_TEX = ['tang', 'tang_spitze', 'seegras', 'leuchttang', 'faecher_rot', 'faecher_gelb', 'faecher_violett', 'anemone'] as const;
+/** Meerespflanzen. 0 = Tangstängel, 1 = Tangspitze (wächst), 2 = Seegras, 3 = Leuchttang, 4–6 = Fächeralgen, 7 = Anemone. */
+export const SEA_PLANT = defineStates(232, 8, (s) => ({
+  key: 'meerespflanze',
+  name: SEA_NAMES[s],
+  all: SEA_TEX[s],
+  shape: Shape.Cross,
+  layer: RenderLayer.Cutout,
+  solid: false,
+  opaque: false,
+  lightFilter: CLEAR_WATER,
+  lightEmission: s === 3 ? 11 : s === 7 ? 4 : 0,
+  hardness: 0,
+  waterLevel: 0,
+  randomTicks: s < 2,
+  kind: 'meerespflanze',
+  inCatalog: false,
+  mapColor: [0x3a6a34, 0x4a7e3c, 0x4a9a58, 0x4ad8c0, 0xd8503c, 0xe8b83c, 0x9a5ac8, 0xf08ab0][s],
+}));
+/** Korallenstein in vier Farben, leuchtet schwach. An hellen Stellen wachsen Fächer darauf. */
+export const CORAL = defineStates(233, 4, (s) => ({
+  key: 'korallenstein',
+  name: ['Roter Korallenstein', 'Gelber Korallenstein', 'Violetter Korallenstein', 'Blauer Korallenstein'][s],
+  all: (['koralle_rot', 'koralle_gelb', 'koralle_violett', 'koralle_blau'] as const)[s],
+  hardness: 0.9,
+  tool: 'spitzhacke',
+  harvestTier: 0,
+  lightEmission: 3,
+  randomTicks: true,
+  kind: 'korallenstein',
+  inCatalog: false,
+  mapColor: [0xd0503e, 0xe0b040, 0x9458c0, 0x4a7ed8][s],
+}));
+/** Zustand: Bit 0 = offen, darüber der Inhalt (0 leer, 1 Sandkorn, 2 Perle). */
+export const clamState = (open: boolean, content: 0 | 1 | 2): number => (content << 1) | (open ? 1 : 0);
+export const CLAM = defineStates(234, 6, (s) => {
+  const open = (s & 1) === 1;
+  const shell: Box[] = [[2, 0, 2, 14, 2, 14], [1, 2, 1, 15, 5, 15]];
+  // Offen: Der Deckel schwebt am Scharnier über der Schale, der Inhalt ist von drei Seiten zu sehen
+  const boxes: Box[] = open ? [...shell, [2, 5, 2, 14, 6, 13], [4, 6, 12, 12, 10, 15], [1, 10, 2, 15, 13, 15], [3, 13, 4, 13, 15, 13]] : [...shell, [1, 5, 1, 15, 8, 15], [3, 8, 3, 13, 10, 13]];
+  if (open && s >> 1) boxes.push(s >> 1 === 2 ? [6, 6, 5, 10, 10, 9] : [7, 6, 6, 9, 7, 8]);
+  return {
+    key: 'riesenmuschel',
+    name: 'Riesenmuschel',
+    all: 'muschel',
+    shape: Shape.Box,
+    layer: RenderLayer.Cutout,
+    boxes,
+    boxTex: open ? [undefined, undefined, 'muschel_innen', 'muschel_innen', undefined, undefined, s >> 1 === 1 ? 'sand' : 'perle_block'] : undefined,
+    opaque: false,
+    lightFilter: CLEAR_WATER,
+    lightEmission: s === 5 ? 6 : 0,
+    hardness: 1.6,
+    tool: 'spitzhacke',
+    harvestTier: 1,
+    waterLevel: 0,
+    interactive: true,
+    randomTicks: true,
+    kind: 'riesenmuschel',
+    mapColor: 0xb8a8c8,
+  };
+});
+/** Luftquelle: Aus ihr steigen Blasen, in denen man atmen kann. */
+export const AIR_VENT = define(235, { key: 'luftquelle', name: 'Luftquelle', top: 'luftquelle_oben', side: 'luftquelle_seite', bottom: 'luftquelle_seite', hardness: 1.4, tool: 'spitzhacke', harvestTier: 0, lightEmission: 6, kind: 'luftquelle', mapColor: 0x6ad0e8 });
+export const NACRE = defineStates(236, 2, (s) => ({
+  key: 'perlmuttblock',
+  name: s ? 'Perlmuttziegel' : 'Perlmuttblock',
+  all: s ? 'perlmuttziegel' : 'perlmutt_block',
+  hardness: 1.2,
+  tool: 'spitzhacke',
+  harvestTier: 0,
+  inCatalog: s === 0,
+  mapColor: 0xdcd4e6,
+}));

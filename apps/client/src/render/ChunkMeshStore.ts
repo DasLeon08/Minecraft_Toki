@@ -20,6 +20,7 @@ export interface ChunkUniforms extends AtlasUniforms {
   /** Helligkeitsregler 0–1. */
   uGamma: { value: number };
   uTime: { value: number };
+  uFloor: { value: number };
 }
 
 const SPHERE = new THREE.Sphere(new THREE.Vector3(8, 8, 8), 13.86);

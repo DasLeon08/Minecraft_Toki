@@ -54,10 +54,13 @@ import {
   SWAMP_LEAVES,
   TALL_GRASS,
   WATER,
+  isSeaBlock,
+  IS_OPAQUE,
+  FLUID_KIND,
 } from '../registry/blocks';
-import { ASH, ASH_BLOOM, BASALT, EMBER_STONE, GEYSER, LEAF_PILE, MAPLE_LEAVES, SINTER } from '../registry/blocksNacht';
+import { AIR_VENT, CLAM, clamState, CORAL, SEA_PLANT, ASH, ASH_BLOOM, BASALT, EMBER_STONE, GEYSER, LEAF_PILE, MAPLE_LEAVES, SINTER } from '../registry/blocksNacht';
 import { hashInts, Rng } from '../util/hash';
-import { Biome, GENERATOR_VERSION } from './biomes';
+import { Biome, GENERATOR_VERSION, isSea } from './biomes';
 import type { ColumnSample, WorldGenerator } from './generator';
 import { CaveLandscapes } from './caves';
 import { LandmarkPlanner } from './landmarks';
@@ -72,7 +75,7 @@ export type { ColumnSample, WorldGenerator } from './generator';
 const idx = (x: number, y: number, z: number): number => (y << 8) | (z << 4) | x;
 
 /** Pflanzen, die von Bäumen und Bauwerken überschrieben werden dürfen. */
-const SOFT = new Set<number>([LEAF_PILE, ASH_BLOOM, TALL_GRASS, SUNCUP, EMBER_POPPY, DRY_SHRUB, BERRY_BUSH, FERN, LAVENDER, STAR_FLOWER, DAISY, BROWN_MUSHROOM, SPOT_MUSHROOM, SNOW_LAYER, REED]);
+const SOFT = new Set<number>([...SEA_PLANT, LEAF_PILE, ASH_BLOOM, TALL_GRASS, SUNCUP, EMBER_POPPY, DRY_SHRUB, BERRY_BUSH, FERN, LAVENDER, STAR_FLOWER, DAISY, BROWN_MUSHROOM, SPOT_MUSHROOM, SNOW_LAYER, REED]);
 const LEAVES = new Set<number>([...MAPLE_LEAVES, OAK_LEAVES, BIRCH_LEAVES, SPRUCE_LEAVES, SWAMP_LEAVES, ACACIA_LEAVES, JUNGLE_LEAVES]);
 
 function lerp(a: number, b: number, t: number): number {
@@ -219,12 +222,26 @@ export class TerrainGenerator implements WorldGenerator {
         raw = lerp(raw, flat, zone);
       }
     }
+    // Meer: Im warmen Wasser wachsen Riffe bis dicht unter die Oberfläche, im kühlen stehen Tangwälder
+    let sea: Biome = Biome.Ocean;
+    if (this.pools && raw < SEA_LEVEL - 6 && river < 0.1) {
+      const n = this.pools.noise2(x / 190 - 900, z / 190 + 700) + this.pools.noise2(x / 47 - 90, z / 47 + 40) * 0.22;
+      const depth = SEA_LEVEL - raw;
+      if (t > -0.1) {
+        const reef = smoothstep(0.3, 0.52, n) * smoothstep(6, 11, depth);
+        if (reef > 0) {
+          raw = lerp(raw, SEA_LEVEL - 10 + d * 4 + this.pools.noise2(x / 14, z / 14) * 2.4, reef);
+          if (reef > 0.35) sea = Biome.Reef;
+        }
+      } else if (n > 0.3 && depth > 7) sea = Biome.Kelp;
+      if (sea === Biome.Ocean && t < 0.16 && n < -0.42 && depth > 7) sea = Biome.Kelp;
+    }
     const height = Math.max(4, Math.min(WORLD_HEIGHT - 24, Math.floor(raw)));
 
     let biome: Biome;
     if (river > 0.5 && height < SEA_LEVEL) biome = Biome.River;
     else if (swampness > 0.5 && height >= SEA_LEVEL - 3) biome = Biome.Swamp;
-    else if (height < SEA_LEVEL - 1) biome = Biome.Ocean;
+    else if (height < SEA_LEVEL - 1) biome = sea;
     else if (height <= SEA_LEVEL + 2 && c * 1.6 < -0.1) biome = Biome.Beach;
     else if (hot > HOT.field) biome = hot > HOT.ash ? Biome.Ash : Biome.Geyser;
     else if (height > 102 || (mountain > 0.75 && height > 94)) biome = Biome.Mountains;
@@ -276,7 +293,10 @@ export class TerrainGenerator implements WorldGenerator {
           if (out[i] === AIR) out[i] = WATER;
         }
 
-    if (this.fire) this.decorateHot(out, cx, cz, heights, biomes);
+    if (this.fire) {
+      this.decorateHot(out, cx, cz, heights, biomes);
+      this.decorateSea(out, cx, cz, heights, biomes);
+    }
 
     // 5) Unterirdische Bauwerke, 6) Pflanzen, 7) Bäume, 8) Dörfer
     const put = this.writer(out, cx, cz);
@@ -286,7 +306,21 @@ export class TerrainGenerator implements WorldGenerator {
     this.structures.applySurface(put, cx, cz);
     this.landmarks?.apply(put);
     this.caves?.prune(out);
+    if (this.fire && biomes.some((b) => isSea(b))) this.pruneSea(out);
     return out;
+  }
+
+  /** Wrack und Halle ersetzen Boden und schneiden Tang ab: Loses verschwindet, Stängel bekommen ihre Spitze zurück. */
+  private pruneSea(out: Uint16Array): void {
+    const [stem, tip] = SEA_PLANT;
+    for (let i = 256; i < (SEA_LEVEL + 1) << 8; i++) {
+      const id = out[i];
+      if (!isSeaBlock(id)) continue;
+      const below = out[i - 256];
+      const tang = id === stem || id === tip;
+      if (!IS_OPAQUE[below] && !(tang && (below === stem || below === tip))) out[i] = WATER;
+      else if (tang) out[i] = out[i + 256] === stem || out[i + 256] === tip ? stem : tip;
+    }
   }
 
   /** Becken im Geysirfeld: je höher, desto näher an der Mitte. */
@@ -389,6 +423,72 @@ export class TerrainGenerator implements WorldGenerator {
     }
   }
 
+  /** Bewuchs am Meeresgrund: Korallenköpfe, Fächer, Tang, Seegras, Muscheln und Luftquellen. */
+  private decorateSea(out: Uint16Array, cx: number, cz: number, heights: Int16Array, biomes: Uint8Array): void {
+    if (!biomes.some((b) => isSea(b))) return;
+    const [x0, z0] = [cx * 16, cz * 16];
+    const pools = this.pools!;
+    const rng = new Rng(hashInts(this.seed, cx, cz, 911));
+    const wet = (x: number, y: number, z: number): boolean => x >= 0 && x < 16 && z >= 0 && z < 16 && out[idx(x, y, z)] === WATER;
+    const color = (wx: number, wz: number): number => ((Math.floor((pools.noise2(wx / 34 + 60, wz / 34 - 20) + 1) * 4.2) % 4) + 4) % 4;
+    for (let z = 0; z < 16; z++)
+      for (let x = 0; x < 16; x++) {
+        const r = rng.next();
+        const r2 = rng.next();
+        const biome = biomes[(z << 4) | x] as Biome;
+        const y = heights[(z << 4) | x];
+        const depth = SEA_LEVEL - y;
+        if (!isSea(biome) || depth < 3 || !wet(x, y + 1, z) || !IS_OPAQUE[out[idx(x, y, z)]]) continue;
+        const [wx, wz] = [x0 + x, z0 + z];
+        const plant = (dy: number, state: number): void => {
+          out[idx(x, y + dy, z)] = SEA_PLANT[state];
+        };
+        if (biome === Biome.Reef) {
+          const c = pools.noise2(wx / 6.5 + 33, wz / 6.5 - 12) + pools.noise2(wx / 2.9, wz / 2.9 + 50) * 0.35;
+          if (c > 0.2) {
+            // Zwei Wuchsformen, oben bleiben immer zwei Blöcke Wasser frei. Kopf: in der Mitte am höchsten.
+            // Tisch: flache Platte auf einem dünnen Fuss, darunter kann man hindurchtauchen
+            const k = color(wx, wz);
+            const table = pools.noise2(wx / 24 - 8, wz / 24 + 90);
+            const flat = table > 0.12;
+            const top = Math.min(depth - 3, flat ? 2 + Math.floor(table * 4) : 1 + Math.floor((c - 0.2) * 6));
+            const from = flat && c < 0.42 && top > 1 ? top : 0;
+            for (let h = from; h <= top; h++) out[idx(x, y + h, z)] = CORAL[r2 < 0.05 ? (k + 1) & 3 : k];
+            if (from > 0 && r2 > 0.7) plant(1, 2);
+            if (depth - top > 2 && r < 0.42) out[idx(x, y + top + 1, z)] = SEA_PLANT[k === 3 ? 7 : 4 + k];
+          } else if (r < 0.16) plant(1, 2);
+          else if (r < 0.2) plant(1, 7);
+          else if (r < 0.25) plant(1, 4 + Math.floor(r2 * 3));
+        } else if (biome === Biome.Kelp) {
+          if (r < 0.3 && depth > 5) {
+            const tall = 2 + Math.floor(r2 * (depth - 4));
+            for (let h = 1; h < tall; h++) plant(h, 0);
+            plant(tall, 1);
+          } else if (r < 0.55) plant(1, 2);
+        } else if (depth > 20) {
+          if (r < 0.014 && pools.noise2(wx / 40, wz / 40) > -0.1) plant(1, 3);
+        } else if (r < 0.14 && pools.noise2(wx / 22 + 7, wz / 22) > 0.1) plant(1, 2);
+      }
+    // Riesenmuscheln und Luftquellen (höchstens je eine pro Spalte)
+    const [mx, mz, vx, vz] = [rng.int(1, 14), rng.int(1, 14), rng.int(2, 13), rng.int(2, 13)];
+    const [luck, inside, open, luck2] = [rng.next(), rng.next(), rng.next(), rng.next()];
+    const ground = (x: number, z: number): number => (isSea(biomes[(z << 4) | x]) && heights[(z << 4) | x] < SEA_LEVEL - 4 ? heights[(z << 4) | x] : -1);
+    const my = ground(mx, mz);
+    if (my > 0 && luck < (biomes[(mz << 4) | mx] === Biome.Reef ? 0.3 : 0.05) && IS_OPAQUE[out[idx(mx, my, mz)]] && !CORAL.includes(out[idx(mx, my, mz)]) && FLUID_KIND[out[idx(mx, my + 1, mz)]] === 1)
+      out[idx(mx, my + 1, mz)] = CLAM[clamState(open < 0.5, inside < 0.4 ? 2 : 0)];
+    const vy = ground(vx, vz);
+    if (vy > 0 && luck2 < 0.09 && SEA_LEVEL - vy > 7) {
+      // Schornstein aus Basalt, darum herum ist alles frei
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const gy = heights[((vz + dz) << 4) | (vx + dx)];
+          for (let y = gy + 1; y <= SEA_LEVEL; y++) if (y > vy - 2) out[idx(vx + dx, y, vz + dz)] = WATER;
+          if (Math.abs(gy - vy) < 3) out[idx(vx + dx, gy, vz + dz)] = BASALT;
+        }
+      out[idx(vx, vy, vz)] = AIR_VENT;
+    }
+  }
+
   /** Schreibt Weltkoordinaten, sofern sie in dieser Spalte liegen. */
   private writer(out: Uint16Array, cx: number, cz: number): BlockWriter {
     const x0 = cx * 16;
@@ -423,7 +523,12 @@ export class TerrainGenerator implements WorldGenerator {
     let deep = STONE;
     let deepDepth = 0;
     switch (biome) {
+      case Biome.Reef:
+        top = filler = SAND;
+        fillerDepth = 3;
+        break;
       case Biome.Ocean:
+      case Biome.Kelp:
         top = height > 48 ? SAND : (local & 3) === 0 ? CLAY : GRAVEL;
         filler = top;
         fillerDepth = 2;
@@ -552,7 +657,7 @@ export class TerrainGenerator implements WorldGenerator {
         const i2 = (z << 4) | x;
         const h = heights[i2];
         const biome = biomes[i2] as Biome;
-        const nearWater = biome === Biome.Ocean || biome === Biome.River || biome === Biome.Beach || biome === Biome.Swamp || biome === Biome.Geyser || biome === Biome.Ash || h < SEA_LEVEL + 4;
+        const nearWater = isSea(biome) || biome === Biome.River || biome === Biome.Beach || biome === Biome.Swamp || biome === Biome.Geyser || biome === Biome.Ash || h < SEA_LEVEL + 4;
         const open = !nearWater && this.entrance(x0 + x, z0 + z) > 0.42;
         const spaghettiTop = nearWater ? h - 7 : open ? h : h - 5;
         const cheeseTop = h - 12;

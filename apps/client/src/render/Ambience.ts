@@ -1,5 +1,5 @@
-/** Kleine Dinge in der Luft: Dampf der Geysire, fallendes Laub im Herbstwald, Asche im Aschenland. */
-import { Biome, geyserAt, GEYSER, type World } from '@blockcraft/shared';
+/** Kleine Dinge in Luft und Wasser: Dampf der Geysire, Blasen der Luftquellen, fallendes Laub, Asche. */
+import { AIR_VENT, Biome, FLUID_KIND, geyserAt, GEYSER, type World } from '@blockcraft/shared';
 import type { Particles } from './Particles';
 
 const RANGE = 3;
@@ -11,6 +11,8 @@ export class Ambience {
   private drift = 0;
   /** Nächster ausbrechender Geysir: Abstand, sonst unendlich (für den Klang). */
   roar = Infinity;
+  /** Eine Blase steigt aus einer nahen Luftquelle (Klang). */
+  onBubble: ((x: number, y: number, z: number) => void) | null = null;
 
   constructor(private readonly particles: Particles) {}
 
@@ -28,7 +30,7 @@ export class Ambience {
     const out: [number, number, number][] = [];
     col.blocks.forEach((s, sy) => {
       if (!s) return;
-      for (let i = s.indexOf(GEYSER); i >= 0; i = s.indexOf(GEYSER, i + 1)) out.push([cx * 16 + (i & 15), sy * 16 + (i >> 8), cz * 16 + ((i >> 4) & 15)]);
+      for (const vent of [GEYSER, AIR_VENT]) for (let i = s.indexOf(vent); i >= 0; i = s.indexOf(vent, i + 1)) out.push([cx * 16 + (i & 15), sy * 16 + (i >> 8), cz * 16 + ((i >> 4) & 15)]);
     });
     if (this.vents.size > 400) this.vents.clear();
     this.vents.set(key, out);
@@ -44,7 +46,14 @@ export class Ambience {
       for (let dz = -RANGE; dz <= RANGE; dz++)
         for (let dx = -RANGE; dx <= RANGE; dx++)
           for (const [gx, gy, gz] of this.find(world, cx + dx, cz + dz)) {
-            if (world.getBlock(gx, gy, gz) !== GEYSER) continue;
+            const id = world.getBlock(gx, gy, gz);
+            if (id === AIR_VENT) {
+              if (Math.random() > 0.45 || FLUID_KIND[world.getBlock(gx, gy + 1, gz)] !== 1) continue;
+              this.particles.emit('bubble', gx + 0.5, gy + 1.1 + Math.random() * 5, gz + 0.5, 1);
+              if (Math.random() < 0.3 && Math.hypot(gx - x, gy - y, gz - z) < 14) this.onBubble?.(gx + 0.5, gy + 1, gz + 0.5);
+              continue;
+            }
+            if (id !== GEYSER) continue;
             const g = geyserAt(gx, gy, gz, time);
             if (g.phase === 'ruhe') continue;
             const d = Math.hypot(gx - x, gy - y, gz - z);

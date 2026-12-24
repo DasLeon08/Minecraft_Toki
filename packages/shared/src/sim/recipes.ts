@@ -57,6 +57,7 @@ import {
   PULLEY,
   ROPE,
   ASH,
+  NACRE,
   MAPLE_LOG,
   MAPLE_PLANKS,
   LADDER,
@@ -149,6 +150,15 @@ import {
   COMPOST,
   CHESTNUT,
   ROAST_CHESTNUT,
+  TANG,
+  DRIED_TANG,
+  NACRE_SHARD,
+  NACRE_BRICKS,
+  PEARL,
+  DIVE_HELMET,
+  FINS,
+  MORAY_TOOTH,
+  SEA_ITEMS,
   COOKED_FISH,
   COOKED_GOLDBARSCH,
   FISH_ITEMS,
@@ -416,6 +426,12 @@ shaped([' gl', 'kgk', 'ppp'], { g: GOLD_INGOT, l: LUMIT, k: COPPER_INGOT, p: POL
 shaped(['G', 'C', 'G'], { G: GLASS, C: COPPER_INGOT }, SPYGLASS);
 shaped(['C C', 'CCC', 'SHS'], { C: COPPER_INGOT, S: STONES, H: LOGS }, KITCHEN[0]);
 shapeless([ASH, ASH, MOSS_CLUMP], COMPOST, 3);
+shaped(['nn', 'nn'], { n: NACRE_SHARD }, NACRE[0]);
+shaped(['nn', 'nn'], { n: NACRE[0] }, NACRE_BRICKS, 4);
+shaped(['ccc', 'cgc', ' p '], { c: COPPER_INGOT, g: GLASS, p: PEARL }, DIVE_HELMET);
+shaped(['l l', 't t', 'tzt'], { l: LEATHER, t: TANG, z: MORAY_TOOTH }, FINS);
+shaped(['ttt', 'tit', 'ttt'], { t: TANG, i: IRON_INGOT }, ROPE[0], 4);
+shapeless([SEA_ITEMS[1], GLASS], LANTERN);
 shaped([' t ', 'tIt', ' t '], { t: THREAD, I: IRON_INGOT }, ROPE[0], 12);
 shaped([' I ', 'IHI', ' P '], { I: IRON_INGOT, H: LOGS, P: PLANKS }, PULLEY[0], 2);
 shaped(['LLL', 'FIF'], { L: LEATHER, F: THREAD, I: IRON_INGOT }, SADDLE);
@@ -498,6 +514,7 @@ const SMELTING = new Map<number, ItemStack>([
   [RAW_SILBERLING, { id: COOKED_SILBERLING, count: 1 }],
   [RAW_GOLDBARSCH, { id: COOKED_GOLDBARSCH, count: 1 }],
   [CHESTNUT, { id: ROAST_CHESTNUT, count: 1 }],
+  [TANG, { id: DRIED_TANG, count: 1 }],
   ...Object.values(FISH_ITEMS).map((id): [number, ItemStack] => [id, { id: COOKED_FISH, count: 1 }]),
   [SAND, { id: GLASS, count: 1 }],
   [COBBLESTONE, { id: STONE, count: 1 }],

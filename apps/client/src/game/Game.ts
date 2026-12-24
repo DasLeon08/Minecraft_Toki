@@ -54,6 +54,8 @@ import {
   type ServerEvent,
   type Transport,
   HopperBody,
+  DIVE_HELMET,
+  RayBody,
   COOK_TICKS,
   CALM,
   skyAt,
@@ -274,6 +276,7 @@ export class Game {
     if (options.bench || options.daily !== undefined) this.sim.codex.enabled = this.sim.sky.enabled = this.sim.raids.enabled = this.sim.caravan.enabled = false;
     this.player.onHint = (text) => showNotice(`${text}.`);
     this.ambience = new Ambience(this.renderer.particles);
+    this.ambience.onBubble = (x, y, z) => this.sound.bubble(x, y, z);
     this.player.time = () => this.time;
     this.player.onSwing = () => {
       this.swings++;
@@ -726,8 +729,9 @@ export class Game {
         this.input.unlock();
         break;
       case 'ride':
-        this.player.setRide(ev.mob, ev.seat, ev.x, ev.y, ev.z, ev.yaw, ev.cart, ev.hopper);
-        if (ev.mob && ev.hopper) showNotice(`Schau, wohin er springen soll. ${byInput('Leertaste halten', 'Springen halten')} lädt einen Riesensatz auf, absteigen mit ${this.sneakKey()}.`, 6000);
+        this.player.setRide(ev.mob, ev.seat, ev.x, ev.y, ev.z, ev.yaw, ev.cart, ev.hopper, ev.ray);
+        if (ev.mob && ev.ray) showNotice(`Er schwimmt, wohin du schaust. Vorwärts treibt ihn an, loslassen mit ${this.sneakKey()}.`, 6000);
+        else if (ev.mob && ev.hopper) showNotice(`Schau, wohin er springen soll. ${byInput('Leertaste halten', 'Springen halten')} lädt einen Riesensatz auf, absteigen mit ${this.sneakKey()}.`, 6000);
         else if (ev.mob && ev.cart) showNotice(`Vorwärts und rückwärts schieben an, aussteigen mit ${this.sneakKey()}.`);
         else if (ev.mob) showNotice(ev.seat === 0 ? `Rudern mit ${byInput('den Lauftasten', 'dem Steuerknüppel')}, aussteigen mit ${this.sneakKey()}.` : `Aussteigen mit ${this.sneakKey()}.`);
         break;
@@ -1202,6 +1206,7 @@ export class Game {
     this.updateScene(paused ? 0 : dt);
     this.renderer.underwater = body.eyesInWater;
     underwater.value = body.eyesInWater;
+    this.renderer.diving = playerState.value?.armor[0]?.id === DIVE_HELMET;
     const cam = this.renderer.camera.position;
     this.sound.setListener(cam.x, cam.y, cam.z, this.player.yaw);
     const cave = this.caveDepth();
@@ -1387,7 +1392,7 @@ export class Game {
     const b = this.player.body;
     const ride = this.player.ride;
     if (ride) {
-      if (ride.boat instanceof HopperBody) return;
+      if (ride.boat instanceof HopperBody || ride.boat instanceof RayBody) return;
       // Ruderschläge plätschern
       this.stepDistance += Math.hypot(ride.boat.x - ride.boat.prevX, ride.boat.z - ride.boat.prevZ);
       if (this.stepDistance > 3.4) {

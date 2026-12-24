@@ -1,5 +1,5 @@
 /** Was Spieler mit Blöcken tun: abbauen, platzieren, benutzen, Items auf Blöcke anwenden. */
-import { MAPLE_LOG, ROPE, STAR_ROCK } from '../registry/blocksNacht';
+import { CLAM, clamState, MAPLE_LOG, ROPE, STAR_ROCK } from '../registry/blocksNacht';
 import { useKitchen } from './cooking';
 import { REACH_CREATIVE, REACH_SURVIVAL, WORLD_HEIGHT } from '../constants';
 import {
@@ -17,7 +17,9 @@ import {
   getBlock,
   GRASS,
   isValidBlock,
+  isSeaBlock,
   isWater,
+  SAND,
   LAVA,
   LAVA_LEVEL,
   PATH,
@@ -30,7 +32,7 @@ import {
   WATER,
   WATER_LEVEL,
 } from '../registry/blocks';
-import { BOTTLE, SYRUP, COMPOST, FIRE_STEEL, getItem, GLOW_BERRY, LAVA_BUCKET, WATER_BOTTLE, WATER_BUCKET } from '../registry/items';
+import { BOTTLE, PEARL, SYRUP, COMPOST, FIRE_STEEL, getItem, GLOW_BERRY, LAVA_BUCKET, WATER_BOTTLE, WATER_BUCKET } from '../registry/items';
 import type { ItemStack } from './inventory';
 import { blockDrops, blockXp, breakTicks, canHarvest } from '../registry/mining';
 import { collisionBoxes } from '../world/shapes';
@@ -166,7 +168,7 @@ export class BlockActions {
     const held = p.inHand(off);
     const blockId = held ? getItem(held.id)?.block : undefined;
     if (blockId === undefined ? p.mode !== 'creative' : blockId !== id && p.mode !== 'creative') return this.reject(p, seq, 'Block nicht in der Hand', x, y, z);
-    if (!isValidBlock(id) || id === AIR || FLUID_KIND[id]) return this.reject(p, seq, 'Unbekannter Block', x, y, z);
+    if (!isValidBlock(id) || id === AIR || (FLUID_KIND[id] && !isSeaBlock(id))) return this.reject(p, seq, 'Unbekannter Block', x, y, z);
     if (!inReach(p, x, y, z)) return this.reject(p, seq, 'Zu weit entfernt', x, y, z);
     let hit = m.hit;
     if (!validHit(hit) || Math.max(Math.abs(hit.x - x), Math.abs(hit.y - y), Math.abs(hit.z - z)) > 1) hit = { x, y, z, nx: 0, ny: 1, nz: 0, hx: 0.5, hy: 0, hz: 0.5 };
@@ -209,6 +211,10 @@ export class BlockActions {
     if (![x, y, z].every(Number.isInteger) || !inReach(p, x, y, z)) return;
     const id = sim.world.getBlock(x, y, z);
     const d = getBlock(id);
+    if (d.kind === 'riesenmuschel') {
+      this.useClam(p, x, y, z, d.state);
+      return;
+    }
     if (d.kind === 'kochstelle') {
       const k = sim.ensureBlockEntity(x, y, z, id);
       if (k?.type === 'kochstelle') useKitchen(sim, p, k, x, y, z);
@@ -370,6 +376,31 @@ export class BlockActions {
     sim.setBlock(x, y, z, kind === 'wasser' ? WATER : LAVA);
     sim.sound('bucket', x + 0.5, y + 0.5, z + 0.5, kind === 'wasser' ? WATER : LAVA);
     this.swapBucket(p, getItem(p.heldId() ?? 0)?.craftRemainder ?? 0);
+  }
+
+  /** Riesenmuschel: Perle herausnehmen (schleichend, sonst schnappt sie zu) oder ein Sandkorn hineinlegen. */
+  private useClam(p: PlayerState, x: number, y: number, z: number, state: number): void {
+    const { sim } = this;
+    const content = state >> 1;
+    const [cx, cy, cz] = [x + 0.5, y + 0.5, z + 0.5];
+    if (!(state & 1)) return sim.notice(p, 'Die Muschel ist fest verschlossen. Sie öffnet sich von selbst.');
+    if (content === 2) {
+      sim.setBlock(x, y, z, CLAM[clamState(false, 0)]);
+      sim.spawnItem({ id: PEARL, count: 1 }, cx, cy + 0.4, cz);
+      sim.sound('click', cx, cy, cz);
+      sim.goal(p, 'perle');
+      if (!p.sneaking && sim.random() < 0.6) {
+        sim.hurtPlayer(p, 3, 'clam');
+        sim.notice(p, 'Zugeschnappt! Schleichend greift man vorsichtiger zu.');
+      }
+      return;
+    }
+    if (content === 1) return sim.notice(p, 'Im Innern wächst schon eine Perle heran.');
+    if (p.heldId() !== SAND) return sim.notice(p, 'Leer. Ein Sandkorn würde die Muschel dazu bringen, eine Perle zu bilden.');
+    p.consumeHeld();
+    sim.setBlock(x, y, z, CLAM[clamState(false, 1)]);
+    sim.sound('click', cx, cy, cz);
+    sim.particles('splash', cx, cy + 0.5, cz, 4);
   }
 
   /** Tauscht einen Eimer in der Hand gegen einen anderen. */

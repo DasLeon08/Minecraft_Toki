@@ -715,3 +715,45 @@ export function drawModel(
     batch.add(partMatrix, l, (light[0] * ((t >> 16) & 255)) / 255, (light[1] * ((t >> 8) & 255)) / 255, (light[2] * (t & 255)) / 255, flash, l.grow?.(pose) ?? 0);
   }
 }
+
+/** Riffling: hoch gebauter kleiner Fisch, die Zeichnung steckt in der Variante. */
+MODELS[MobType.Riffling] = [0, 1, 2, 3].flatMap((k): Limb[] => {
+  const show = (p: Pose): boolean => p.variant % 4 === k;
+  return [
+    { size: [2, k === 2 ? 5.4 : 4, 5], pivot: [0, 2.8, 0], at: [0, 0, 0], side: s(`riffling${k}`), show, rot: (p) => [p.headPitch, 0, 0] },
+    { size: [1.8, 2.6, 1.6], pivot: [0, 2.8, 0], at: [0, 0, -3.1], side: s('riffling_auge'), front: s(`riffling${k}`), show, rot: (p) => [p.headPitch, 0, 0] },
+    { size: [0.6, 3.6, 2.4], pivot: [0, 2.8, 0], at: [0, 0, 3.6], side: s(`riffling${k}`), show, rot: (p) => [p.headPitch, Math.sin(p.time * 14) * 0.45, 0] },
+    { size: [0.5, 1.8, 3], pivot: [0, 2.8, 0], at: [0, k === 2 ? 3.4 : 2.6, 0.4], side: s(`riffling${k}`), show, rot: (p) => [p.headPitch, 0, 0] },
+  ];
+});
+
+/** Flügelschlag des Rochens: Die Spitzen folgen den Ansätzen verzögert. */
+const wing = (p: Pose, lag: number): number => Math.sin(p.time * (1.7 + p.swing * 2.2) - lag) * (0.2 + p.swing * 0.22);
+MODELS[MobType.Riffrochen] = [
+  ...(['rochen', 'rochen2'] as const).flatMap((skin, k): Limb[] => {
+    const show = (p: Pose): boolean => p.variant % 2 === k;
+    return [
+      { size: [13, 3.4, 18], pivot: [0, 3, 0], at: [0, 0, 0], side: s(skin), front: s('rochen_gesicht'), show, rot: (p) => [p.headPitch * 0.8, 0, 0] },
+      { size: [8, 1.6, 11], pivot: [0, 4.8, 0], at: [0, 0, 1], side: s(skin), show, rot: (p) => [p.headPitch * 0.8, 0, 0] },
+      ...[1, -1].flatMap((d): Limb[] => [
+        { size: [10, 2.2, 14], pivot: [6 * d, 3, 0.5], at: [5 * d, 0, 0], side: s(skin), show, rot: (p) => [p.headPitch * 0.8, 0, d * wing(p, 0)] },
+        // Die Spitze hängt am Ende des ersten Stücks
+        { size: [9, 1.5, 8], pivot: [6 * d, 3, 1.5], at: [4.2 * d, 0, 0.6], side: s(skin), show, rot: (p) => [p.headPitch * 0.8, d * -0.24, d * wing(p, 0.8) * 1.7], shift: (p) => [d * 9.6 * Math.cos(wing(p, 0)), 9.6 * Math.sin(wing(p, 0)), 0] },
+        { size: [2, 1.8, 5], pivot: [4.4 * d, 2.6, -8.6], at: [0, 0, -2.2], side: s(skin), show, rot: (p) => [p.headPitch * 0.8 + 0.15, d * 0.22, 0] },
+      ]),
+    ];
+  }),
+  ...[0, 1, 2].map((i): Limb => ({ size: [1.4 - i * 0.3, 1.2 - i * 0.2, 9], pivot: [0, 3.2, 9 + i * 8.4], at: [0, 0, 4], side: s('rochen_schwanz'), rot: (p) => [0, Math.sin(p.time * 1.9 - i * 0.9) * 0.16 * (i + 1) * 0.6, 0] })),
+];
+
+/** Lanzenmuräne: Eine Welle läuft durch den langen Leib; vorn sitzt ein spitzer Zahn. */
+const slither = (p: Pose, i: number): number => Math.sin(p.time * (2.2 + p.swing * 9) - i * 0.85) * (0.6 + i * 0.42) * (1 - p.attack * 0.55);
+MODELS[MobType.Lanzenmuraene] = [
+  { size: [5.4, 5, 8], pivot: [0, 4.6, -12], at: [0, 0.8, -3], side: s('muraene_kopf'), front: s('muraene'), rot: (p) => [p.headPitch - p.attack * 0.3, 0, 0] },
+  { size: [4.6, 1.8, 7], pivot: [0, 3, -12], at: [0, -0.6, -3], side: s('muraene'), rot: (p) => [p.headPitch + 0.08 + p.attack * 0.6, 0, 0] },
+  { size: [1.1, 1.1, 7], pivot: [0, 5.4, -12], at: [0, 1.4, -10], side: s('muraene_lanze'), rot: (p) => [p.headPitch - p.attack * 0.3, 0, 0] },
+  ...[0, 1, 2, 3, 4, 5].flatMap((i): Limb[] => [
+    { size: [5 - i * 0.55, 6 - i * 0.65, 6.6], pivot: [0, 4.4, -8 + i * 6], at: [0, 0, 0], side: s('muraene'), shift: (p) => [slither(p, i), 0, 0], rot: (p) => [0, (slither(p, i) - slither(p, i + 1)) * 0.13, 0] },
+    { size: [0.7, 2.4, 6.6], pivot: [0, 8 - i * 0.35, -8 + i * 6], at: [0, 0, 0], side: s('muraene_flosse'), shift: (p) => [slither(p, i), 0, 0], rot: (p) => [0, (slither(p, i) - slither(p, i + 1)) * 0.13, 0] },
+  ]),
+];

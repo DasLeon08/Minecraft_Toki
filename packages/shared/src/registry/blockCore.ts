@@ -98,7 +98,11 @@ export type BlockKind =
   | 'seilrolle'
   | 'ahornstamm'
   | 'aschenblume'
-  | 'geysir';
+  | 'geysir'
+  | 'meerespflanze'
+  | 'korallenstein'
+  | 'riesenmuschel'
+  | 'luftquelle';
 
 /** Einfärbung nach Biom: 0 = keine, 1 = Gras, 2 = Laub. */
 export type TintKind = 0 | 1 | 2;
@@ -124,7 +128,7 @@ export interface BlockDef {
   solid: boolean;
   /** Voller, lichtundurchlässiger Würfel (verdeckt Nachbarflächen, blockiert Licht). */
   opaque: boolean;
-  /** Zusätzliche Lichtabschwächung beim Durchgang (0 = keine). */
+  /** Zusätzliche Lichtabschwächung beim Durchgang (0 = keine, `CLEAR_WATER` = nur eine Stufe, aber auch senkrecht). */
   lightFilter: number;
   /** Eigenes Licht (0–15). */
   lightEmission: number;
@@ -179,6 +183,9 @@ export interface BlockDef {
   /** Farbe für Partikel/Karten (RGB). */
   mapColor: number;
 }
+
+/** Lichtfilter von Wasser: eine Stufe je Block, auch für die Sonne von oben. */
+export const CLEAR_WATER = 128;
 
 export interface BlockInput {
   key: string;

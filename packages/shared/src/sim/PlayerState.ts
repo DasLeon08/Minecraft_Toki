@@ -1,5 +1,5 @@
 /** Spielerzustand in der Simulation: Inventar, Leben, Hunger, Luft. */
-import { getItem, maxDurability } from '../registry/items';
+import { getItem, maxDurability, DIVE_HELMET } from '../registry/items';
 import { addToSlots, cloneStack, PlayerInventory, type ItemStack, type Slot, type Window, Container } from './inventory';
 import { Effect, EFFECTS, type ActiveEffect } from './effects';
 import { isCodexId } from './codex';
@@ -10,7 +10,7 @@ import { cleanOrders, orderView, type ActiveOrder, type OrderView } from './orde
 import { Rune, runeLevel } from './runes';
 
 export type GameMode = 'creative' | 'survival';
-export type DamageCause = 'fall' | 'drown' | 'starve' | 'void' | 'generic' | 'mob' | 'arrow' | 'explosion' | 'fire' | 'lava' | 'cactus' | 'spores' | 'cone';
+export type DamageCause = 'fall' | 'drown' | 'starve' | 'void' | 'generic' | 'mob' | 'arrow' | 'explosion' | 'fire' | 'lava' | 'cactus' | 'spores' | 'cone' | 'clam';
 
 /** Schaden, den Rüstung verringert. */
 const ARMORED = new Set<DamageCause>(['generic', 'mob', 'arrow', 'explosion', 'cactus', 'lava', 'cone']);
@@ -116,6 +116,13 @@ export class PlayerState {
   saturation = 5;
   exhaustion = 0;
   air = MAX_AIR;
+  private breath = 0;
+
+  /** Luft holen (Blasen einer Luftquelle). */
+  breathe(ticks: number): void {
+    this.air = Math.min(MAX_AIR, Math.max(0, this.air) + ticks);
+    this.dirty = true;
+  }
   dead = false;
   hurtCooldown = 0;
   foodTimer = 0;
@@ -424,12 +431,17 @@ export class PlayerState {
 
     // Luft
     if (this.eyesInWater && !this.effect(Effect.Wasseratmung)) {
-      this.air--;
-      if (this.air <= -20) {
-        this.air = 0;
-        if (this.damage(2, 'drown')) return 'drown';
+      // Taucherhelm: viermal so lange, am Rochen: doppelt so lange
+      this.breath += (this.inventory.armor.slots[0]?.id === DIVE_HELMET ? 0.25 : 1) * (this.vehicle ? 0.5 : 1);
+      if (this.breath >= 1) {
+        this.breath -= 1;
+        this.air--;
+        this.dirty = true;
+        if (this.air <= -20) {
+          this.air = 0;
+          if (this.damage(2, 'drown')) return 'drown';
+        }
       }
-      this.dirty = true;
     } else if (this.air < MAX_AIR) {
       this.air = Math.min(MAX_AIR, this.air + 5);
       this.dirty = true;

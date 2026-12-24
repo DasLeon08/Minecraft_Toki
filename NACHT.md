@@ -5,7 +5,6 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 
 ## Ideenliste (nach Nutzen sortiert)
 
-11. **Unterwasserwelt** – Riffe, Perlmuscheln, versunkene Halle, Tauchausrüstung (nur neue Welten)
 12. **Zweiter Endgegner** im Aschenland (nur neue Welten)
 13. **Ausstellen** – Rahmen, Rüstungsständer, Vitrine
 14. **Fahnen und Muster** – eigene Muster am Webstuhl, auch auf dem Schild
@@ -77,12 +76,21 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 ### Prüfrunde nach 10 Features
 
 - Neue Welten beginnen jetzt auf ebenem Boden. Vorher stand man manchmal direkt vor einem Steilhang.
-- Schwache Grafik: Kommt sie nicht nach, lässt das Spiel Bilder aus, statt sie anzustauen. Eingaben kommen so ohne
-  Verzögerung an, und das Verlassen der Welt hängt nicht mehr.
+- Schwache Grafik: Kommt sie nicht nach, lässt das Spiel Bilder aus, statt sie anzustauen. Gemessen nur auf der
+  Testmaschine ohne Grafikkarte, dort greift es. Das Verlassen einer Welt dauert auf ihr trotzdem noch 1 bis 5 Sekunden.
 - Ältere Handys können nur 256 Bilder in einer Textur, das Spiel hat inzwischen 437. Solche Geräte bekommen jetzt zwei
   Texturen, das Bild ist Punkt für Punkt gleich.
 - 434 000 zufällige und kaputte Meldungen: kein Fehler. Alte Welten: 0 Unterschiede. Tick mit 31 Kreaturen: 1 ms.
 - Alle 15 Fenster am Handy hoch und quer durchgesehen, nichts abgeschnitten.
+
+11. **Unterwasserwelt** (Landschaft nur in neuen Welten) – *Korallenriff* in warmem, *Tangwald* in kühlem Wasser.
+    *Riesenmuscheln* öffnen und schliessen sich: Schleichend nimmt man die Perle heraus, sonst schnappen sie manchmal
+    zu. Mit einem Sandkorn wächst eine neue. *Luftquellen* geben Atemluft. *Taucherhelm* (viermal so lange Luft, klare
+    Sicht) und *Flossen*. Der *Riffrochen* nimmt einen gegen Seegras zwei Minuten lang mit, die *Lanzenmuräne* reisst
+    das Maul auf, bevor sie zustösst. Tief unten steht die *Versunkene Halle*: innen trocken, Eingang durch ein Loch im
+    Boden. Wasser ist jetzt in allen Welten klarer.
+    *Testen:* neue Welt «Tal», Kreativmodus: Halle bei 72/−24 (gut 10 Blöcke unter Wasser), Tangwald bei 104/−24, Riff
+    bei −392/−360. Seegras in die Hand nehmen, dann kommt ein Rochen von selbst näher.
 
 ## Fragen an Leon
 

@@ -138,9 +138,11 @@ export function orderFor(profession: number, seed: number, day: number, peaceful
   const roll = rng.next();
   let kind: OrderKind = roll < mix[0] ? 'bringen' : roll < mix[0] + mix[1] ? 'besiegen' : 'finden';
   if (kind === 'finden') {
-    const first = rng.int(0, LANDMARK_KINDS.length - 1);
-    for (let i = 0; marks && i < LANDMARK_KINDS.length; i++) {
-      const what = (first + i) % LANDMARK_KINDS.length;
+    // Ältere Welten kennen die Versunkene Halle nicht, ihre Aufträge bleiben gleich
+    const kinds = marks?.knows('halle') ? LANDMARK_KINDS.length : 5;
+    const first = rng.int(0, kinds - 1);
+    for (let i = 0; marks && i < kinds; i++) {
+      const what = (first + i) % kinds;
       const l = marks.find(LANDMARK_KINDS[what], x, z, 2, 90);
       const d = l ? Math.hypot(l.x - x, l.z - z) : Infinity;
       if (l && d < 1100) return { kind, what, count: 1, x: l.x, z: l.z, coins: 4 + Math.round(d / 160), xp: 12, fame: 2 };

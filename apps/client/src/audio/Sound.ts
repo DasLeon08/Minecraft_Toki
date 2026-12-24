@@ -257,6 +257,16 @@ export class Sound {
       case MobType.Nachtvogt:
         this.burst('stone', 0.4, x, y, z, 0.5);
         return v(58, 'sawtooth', [210, 380], { noise: 0.5, wobble: 5, vol: 0.8, glide: 0.9 });
+      case MobType.Riffrochen:
+        // Langer, weicher Gesang aus der Tiefe
+        this.voice({ freq: 132 * k, len: 1.1, glide: [1.5, 0.8], type: 'sine', form: [240, 420], wobble: 3, vol: 0.55 }, x, y, z);
+        setTimeout(() => this.voice({ freq: 198 * k, len: 0.8, glide: [0.8, 1.25], type: 'sine', form: [300, 520], wobble: 4, vol: 0.35 }, x, y, z), 700);
+        return;
+      case MobType.Lanzenmuraene:
+        // Fauchen und ein trockenes Klacken der Kiefer
+        this.burst('sand', 0.45, x, y, z, 0.7);
+        setTimeout(() => this.burst('stone', 0.35, x, y, z, 2.1), 130);
+        return v(120, 'sawtooth', [420, 1100], { noise: 0.9, wobble: 22, vol: 0.4, glide: 0.8 });
       case MobType.Glutfalter:
         if (kind !== 'idle') this.tone(1900, 1200, 0.12, 0.08, 'sine', x, y, z);
         return;
@@ -280,7 +290,12 @@ export class Sound {
     }
   }
 
-  /** Klopfen beim Abbauen. */
+  /** Aufsteigende Blasen einer Luftquelle. */
+  bubble(x: number, y: number, z: number): void {
+    const f = 320 + Math.random() * 420;
+    this.tone(f, f * 1.9, 0.07 + Math.random() * 0.05, 0.1, 'sine', x, y, z);
+  }
+
   /** Neuer Eintrag im Naturkundebuch: leises Umblättern. */
   page(): void {
     this.burst('grass', 0.22, undefined, undefined, undefined, 2.2);

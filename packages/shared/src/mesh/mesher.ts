@@ -16,6 +16,7 @@ import {
   SHAPE,
   Shape,
   FLUID_HEIGHT,
+  WATER,
   FLUID_KIND,
   RAIL_UP,
   TINT,
@@ -393,6 +394,8 @@ export function meshSection(blocks: Uint16Array, light: Uint8Array, tints?: Tint
         const shape = SHAPE[id];
         if (shape === Shape.None || shape === Shape.Cube) continue;
         const tint = TINT[id];
+        // Pflanze oder Muschel dicht unter der Oberfläche: Der Wasserspiegel geht darüber weiter
+        if (FLUID_KIND[id] && !FLUID_KIND[blocks[p + PAD * PAD]] && !IS_OPAQUE[blocks[p + PAD * PAD]]) meshSurface(x, y, z, light[p + PAD * PAD]);
         if (shape === Shape.Cross) meshPlant(id, x, y, z, light[p], tint, CROSS_QUADS);
         else if (shape === Shape.Crop) meshPlant(id, x, y, z, light[p], tint, CROP_QUADS);
         else if (shape === Shape.Torch) meshTorch(id, x, y, z, light[p]);
@@ -477,6 +480,15 @@ function meshPlant(id: number, x: number, y: number, z: number, l: number, tint:
       builder.quadIndices(false);
     }
   }
+}
+
+/** Ein Stück Wasserspiegel. */
+function meshSurface(x: number, y: number, z: number, l: number): void {
+  const builder = builders[2];
+  const h = y * 16 + FLUID_HEIGHT[WATER];
+  const [tex, tint] = [BLOCKS[WATER].faces[2], TINT[WATER]];
+  for (const [px, pz, u, v] of [[0, 0, 0, 0], [0, 16, 1, 0], [16, 16, 1, 1], [16, 0, 0, 1]]) builder.vertex(x * 16 + px, h, z * 16 + pz, 2, u, v, tex, 3, l >> 4, l & 15, tint);
+  builder.quadIndices(false);
 }
 
 /** Kleine Pflanze im Blumentopf. */
