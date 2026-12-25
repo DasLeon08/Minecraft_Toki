@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { getItemByKey } from '@blockcraft/shared';
 import { REGION, type Region, type Waypoint } from '../map/WorldMap';
 import { currentGame } from './controller';
+import { drawMapFlag } from './icons';
 import { PixelText } from './PixelText';
 import { byInput, hudHidden, mapPoints, playerState, screen } from './state';
 
@@ -91,6 +92,7 @@ function draw(c: HTMLCanvasElement, v: View, picked: { x: number; z: number } | 
     pin(ctx, sx(info.home.x), sy(info.home.z), '#e2574c', 4);
     label(ctx, 'Bett', sx(info.home.x), sy(info.home.z) + 9);
   }
+  for (const f of g.map.flags) drawMapFlag(ctx, f.design, sx(f.x + 0.5), sy(f.z + 0.5), v.zoom < 1 ? 0.75 : 1.25);
   for (const p of mapPoints.value) {
     pin(ctx, sx(p.x), sy(p.z), p.color);
     label(ctx, p.name, sx(p.x), sy(p.z) + 9);

@@ -49,6 +49,7 @@ export const GOALS: readonly GoalDef[] = [
   { id: 'vitrine', name: 'Prunkstück', info: 'Stelle etwas in einer Vitrine aus.', icon: 'glas', needs: 'schmelze', toki: false },
   { id: 'wandkarte', name: 'Kartenraum', info: 'Hänge vier Landkarten in Schaurahmen zu einer Wandkarte zusammen.', icon: 'landkarte', needs: 'werktisch', toki: false },
   { id: 'umziehen', name: 'Schnell umgezogen', info: 'Tausche schleichend die ganze Rüstung mit einem Rüstungsständer.', icon: 'ruestungsstaender', needs: 'ruestung', toki: false },
+  { id: 'fahne', name: 'Flagge zeigen', info: 'Webe am Webstuhl ein eigenes Muster und stelle die Fahne auf.', icon: 'fahne', needs: 'schur', toki: false },
   { id: 'perle', name: 'Perlentaucher', info: 'Hol eine Perle aus einer offenen Riesenmuschel.', icon: 'perle', needs: 'holz', toki: false },
   { id: 'rochen', name: 'Anhalter', info: 'Lass dich gegen Seegras von einem Riffrochen mitnehmen.', icon: 'seegras', needs: 'holz', toki: false },
   { id: 'halle', name: 'Trockenen Fusses', info: 'Tauche durch das Loch im Boden in eine Versunkene Halle.', icon: 'taucherhelm', needs: 'holz', toki: false },

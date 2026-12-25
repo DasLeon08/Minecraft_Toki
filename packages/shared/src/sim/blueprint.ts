@@ -104,6 +104,10 @@ export function rotateBlock(id: number, times: number): number {
       return s < 4 ? stateOf(d.base, (s + r) & 3) : id;
     case 'seilrolle':
       return group(6, 1);
+    case 'fahne':
+      return group(5, 1);
+    case 'webstuhl':
+      return four(0);
     case 'chest':
     case 'ladder':
     case 'torch':

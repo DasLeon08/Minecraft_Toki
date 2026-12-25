@@ -130,6 +130,11 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
       const up = get(x, y + 1, z);
       return supportsTop(below) && (up < 0 || (defs[up]?.base === d.base && defs[up].state >= 4));
     }
+    case 'fahne': {
+      if (d.state === 0) return supportsTop(below);
+      const w = get(x - FDX[d.state - 1], y, z - FDZ[d.state - 1]);
+      return w < 0 || defs[w].solid;
+    }
     case 'rahmen': {
       const o = frameAxes(d.state).out;
       if (y - o[1] < 0 || y - o[1] >= WORLD_HEIGHT) return false;
@@ -240,7 +245,7 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
   return true;
 }
 
-const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf', 'teppich', 'topf', 'tafel', 'schiene', 'triebschiene', 'meldeschiene', 'ranke', 'druse', 'zapfen', 'seil', 'seilrolle', 'riesenmuschel', 'rahmen', 'staender']);
+const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf', 'teppich', 'topf', 'tafel', 'schiene', 'triebschiene', 'meldeschiene', 'ranke', 'druse', 'zapfen', 'seil', 'seilrolle', 'riesenmuschel', 'rahmen', 'staender', 'fahne']);
 
 /** Blöcke mit eigenen Regeln für `canStay` (sonst muss nichts geprüft werden). */
 export function needsSupport(id: number): boolean {
@@ -337,6 +342,13 @@ export function resolvePlacement(get: GetBlock, base: number, hit: PlaceHit, yaw
         { x, y: y + 1, z, id: stateOf(def.base, f + 4) },
       ];
     }
+    case 'webstuhl':
+      id = stateOf(def.base, (look + 2) & 3);
+      break;
+    case 'fahne':
+      if (hit.ny === -1) return 'Fahnen brauchen einen Boden, einen Zaun oder eine Wand';
+      id = hit.ny === 1 || inPlace ? def.base : stateOf(def.base, 1 + facingOf(hit.nx, hit.nz));
+      break;
     case 'rahmen':
       id = stateOf(def.base, hit.ny === 1 || inPlace ? 4 : hit.ny === -1 ? 5 : facingOf(hit.nx, hit.nz));
       break;

@@ -420,3 +420,37 @@ export const VITRINE = defineStates(242, 2, (s) => ({
   mapColor: 0xb8d8e0,
 }));
 export const EXHIBIT_KINDS: ReadonlySet<string> = new Set(['rahmen', 'vitrine', 'staender']);
+
+// ---------------------------------------------------------------------------
+// Fahnen (sim/design.ts, sim/weaving.ts). Das Tuch und die obere Hälfte des Masts zeichnet der Client.
+// ---------------------------------------------------------------------------
+/** Fahne: 0 = am Mast, 1–4 = Behang an der Wand (Richtung + 1). */
+export const FLAG = defineStates(243, 5, (s) => ({
+  key: 'fahne',
+  name: 'Fahne',
+  icon: 'fahne',
+  all: 'fichte_bretter',
+  shape: Shape.Box,
+  boxes: s === 0 ? [[7, 0, 7, 9, 16, 9], [6, 0, 6, 10, 2, 10]] : [turned([0, 14, 14, 16, 16, 16], s - 1)],
+  solid: false,
+  opaque: false,
+  hardness: 0.6,
+  tool: 'axt',
+  kind: 'fahne',
+  mapColor: 0xe8e4da,
+}));
+/** Webstuhl: 0–3 = Richtung, in die er schaut. */
+export const LOOM = defineStates(244, 4, (s) => ({
+  key: 'webstuhl',
+  name: 'Webstuhl',
+  all: 'eiche_bretter',
+  shape: Shape.Box,
+  boxes: ([[1, 0, 11, 3, 16, 14], [13, 0, 11, 15, 16, 14], [1, 0, 3, 3, 8, 6], [13, 0, 3, 15, 8, 6], [3, 13, 11, 13, 15, 13], [3, 6, 2, 13, 8, 5], [3, 7, 5, 13, 9, 7], [3, 8, 7, 13, 13, 9], [1, 1, 6, 3, 3, 11], [13, 1, 6, 15, 3, 11]] as Box[]).map((b) => turned(b, s)),
+  boxTex: [undefined, undefined, undefined, undefined, 'fichte_bretter', 'fichte_bretter', 'webstuhl_tuch', 'webstuhl_tuch'],
+  opaque: false,
+  hardness: 2,
+  tool: 'axt',
+  interactive: true,
+  kind: 'webstuhl',
+  mapColor: 0xb08a54,
+}));

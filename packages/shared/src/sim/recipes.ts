@@ -61,6 +61,8 @@ import {
   FRAME,
   STAND,
   VITRINE,
+  FLAG,
+  LOOM,
   NACRE,
   MAPLE_LOG,
   MAPLE_PLANKS,
@@ -442,6 +444,8 @@ shaped([' s ', 'sps', ' s '], { s: STICK, p: PLANKS }, FRAME[0], 2);
 shaped(['shs', ' h ', 'ppp'], { s: STICK, h: LOGS, p: PLANKS }, STAND[0]);
 shaped(['ggg', 'glg', 'ppp'], { g: GLASS, l: LANTERN, p: PLANKS }, VITRINE[0]);
 shaped(['ppp', 'pcp', 'ppp'], { p: PAPER, c: COAL }, WORLD_CHART, 4);
+shaped(['sww', 'sww', 's  '], { s: STICK, w: WOOL }, FLAG[0]);
+shaped(['tst', 'ptp', 'p p'], { t: THREAD, s: STICK, p: PLANKS }, LOOM[0]);
 shapeless([SEA_ITEMS[1], GLASS], LANTERN);
 shaped([' t ', 'tIt', ' t '], { t: THREAD, I: IRON_INGOT }, ROPE[0], 12);
 shaped([' I ', 'IHI', ' P '], { I: IRON_INGOT, H: LOGS, P: PLANKS }, PULLEY[0], 2);

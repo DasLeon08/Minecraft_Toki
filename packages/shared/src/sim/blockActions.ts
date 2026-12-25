@@ -1,5 +1,5 @@
 /** Was Spieler mit Blöcken tun: abbauen, platzieren, benutzen, Items auf Blöcke anwenden. */
-import { CLAM, clamState, EXHIBIT_KINDS, MAPLE_LOG, ROPE, STAR_ROCK } from '../registry/blocksNacht';
+import { CLAM, clamState, EXHIBIT_KINDS, FLAG, MAPLE_LOG, ROPE, STAR_ROCK } from '../registry/blocksNacht';
 import { useKitchen } from './cooking';
 import { REACH_CREATIVE, REACH_SURVIVAL, WORLD_HEIGHT } from '../constants';
 import {
@@ -138,7 +138,7 @@ export class BlockActions {
     const be = sim.getBlockEntity(x, y, z);
     // Fertiges Essen ist keine Zutat mehr: beim Abbauen geht es verloren
     if (be?.type === 'kochstelle' && be.ready) be.container.slots.fill(null);
-    if (be) {
+    if (be && !(be.type === 'fahne' && creative)) {
       for (const s of be.container.slots) if (s) sim.spawnItem(s, x + 0.5, y + 0.5, z + 0.5);
       if (be.type === 'furnace' && be.xp >= 1 && !creative) sim.dropXp(Math.floor(be.xp), x + 0.5, y + 0.5, z + 0.5);
     }
@@ -182,6 +182,10 @@ export class BlockActions {
     for (const c of cells) sim.setBlock(c.x, c.y, c.z, c.id);
     sim.placing = false;
     for (const c of cells) sim.afterChange(c.x, c.y, c.z);
+    if (held && blockId === FLAG[0]) {
+      sim.exhibits.raise(cells[0].x, cells[0].y, cells[0].z, held);
+      if (held.design) sim.goal(p, 'fahne');
+    }
     p.consumeHeld(1, off);
     if (cells[0].id >= 0 && getBlock(cells[0].id).kind === 'seil') {
       // Das bisherige Ende geht ins neue Stück über
@@ -246,6 +250,10 @@ export class BlockActions {
     }
     if (d.kind === 'esse') {
       sim.forge.useHearth(p, x, y, z, d.state);
+      return;
+    }
+    if (d.kind === 'webstuhl') {
+      sim.emit({ t: 'loom', x, y, z }, p.id);
       return;
     }
     if (d.kind === 'loeschkuebel') {

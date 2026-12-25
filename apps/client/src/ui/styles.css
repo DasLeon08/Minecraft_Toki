@@ -1914,6 +1914,210 @@ body,
 }
 
 /* Schrifttafel */
+/* ---------------- Webstuhl ---------------- */
+.loom-panel {
+  width: min(660px, calc(100% - 16px));
+}
+
+.loom-cols {
+  display: flex;
+  gap: 14px;
+}
+
+.loom-canvas {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  aspect-ratio: 4 / 3;
+  align-self: flex-start;
+  image-rendering: pixelated;
+  cursor: crosshair;
+  touch-action: none;
+  box-shadow: 0 0 0 4px #5a3c22, 0 0 0 7px rgba(0, 0, 0, 0.45);
+  margin: 7px;
+}
+
+.loom-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 176px;
+  flex: none;
+}
+
+.loom-yarn {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+
+.loom-yarn button {
+  height: 38px;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.22), 0 0 0 3px rgba(0, 0, 0, 0.5);
+}
+
+.loom-yarn button.on {
+  box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.22), 0 0 0 3px #fff, 0 0 0 6px var(--accent, #f2b544);
+}
+
+.loom-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.loom-tools .btn {
+  min-width: 0;
+  padding: 8px 4px;
+}
+
+.loom-tools .btn.on {
+  box-shadow: inset 0 0 0 3px var(--accent, #f2b544);
+}
+
+.loom-row {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 10px;
+  padding: 4px;
+  overflow-x: auto;
+}
+
+.loom-thumb {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.5);
+}
+
+.loom-thumb:hover,
+.loom-thumb:focus-visible {
+  box-shadow: 0 0 0 3px var(--accent, #f2b544);
+}
+
+.loom-thumb img {
+  width: 56px;
+  height: 42px;
+  image-rendering: pixelated;
+}
+
+.loom-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.loom-foot small {
+  flex: 1 1 130px;
+  color: var(--accent-light);
+}
+
+.loom-foot .btn {
+  min-width: 0;
+}
+
+.loom-targets {
+  display: flex;
+  gap: 6px;
+  max-width: 230px;
+  overflow-x: auto;
+  padding: 3px;
+}
+
+.loom-target {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+  border: 0;
+  background: #0f1624;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+
+.loom-target.on {
+  box-shadow: 0 0 0 3px var(--accent, #f2b544);
+}
+
+.loom-target img {
+  width: 38px;
+  height: 38px;
+  image-rendering: pixelated;
+}
+
+@media (max-width: 560px) {
+  .loom-cols {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .loom-canvas {
+    width: auto;
+    flex: none;
+    align-self: stretch;
+  }
+
+  .loom-side {
+    width: auto;
+  }
+
+  .loom-yarn {
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+  }
+
+  .loom-tools {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media (max-height: 480px) {
+  .loom-panel {
+    padding: 8px 12px;
+  }
+
+  .loom-panel .title {
+    display: none;
+  }
+
+  .loom-canvas {
+    flex: none;
+    width: auto;
+    height: min(196px, calc(100vh - 150px));
+  }
+
+  .loom-side {
+    flex: 1;
+    width: auto;
+    gap: 8px;
+  }
+
+  .loom-yarn {
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+  }
+
+  .loom-yarn button {
+    height: 32px;
+  }
+
+  .loom-row {
+    margin: 6px 0 4px;
+  }
+
+  .loom-thumb img {
+    width: 44px;
+    height: 33px;
+  }
+}
+
 .sign-panel {
   width: min(460px, calc(100% - 16px));
 }

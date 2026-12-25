@@ -5,7 +5,6 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 
 ## Ideenliste (nach Nutzen sortiert)
 
-14. **Fahnen und Muster** – eigene Muster am Webstuhl, auch auf dem Schild
 15. **Spieldose** – eigene Melodien aufnehmen, Notenrollen finden
 16. **Bestäuber und Waben** – leuchtende Hummeln, Honig, Kerzen, schneller wachsende Felder
 17. **Rätselruinen** – Dschungelruine und Eisturm (nur neue Welten)
@@ -106,6 +105,13 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
     Beim Hinsehen nennt ein Schildchen Name und Runen, am Handy jetzt auch beim Kochtopf ohne Berührung.
     *Testen:* zwölf Rahmen 4 × 3 an eine Wand, zwölf Landkarten hinein.
 
+14. **Fahnen und Muster** – am *Webstuhl* malt man seine Fahne selbst, Feld für Feld (16 × 12, acht Garnfarben), mit
+    Füllen, Spiegeln, Zurück und acht Vorlagen. Zuletzt gewebte Muster bleiben gespeichert. Die Fahne weht am Mast
+    in der echten Windrichtung, bei Flaute hängt sie, bei Regen knattert sie. An der Wand wird sie zum Behang, und
+    dasselbe geht auf den *Rundschild*. Fahnen am Mast erscheinen mit ihrem Muster auf der Karte und der Wandkarte.
+    Rezepte: Fahne aus 3 Stöcken und 4 Wolle, Webstuhl aus 3 Faden, 1 Stock, 4 Brettern. Weben kostet einen Faden.
+    *Testen:* Webstuhl und Fahne im Kreativmodus holen, malen, auf einen Zaun stellen, dann M drücken.
+
 ## Fragen an Leon
 
 Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
@@ -123,6 +129,9 @@ Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
 - **Wie schwer soll der Schlackenkoloss sein?** Annahme: allein mit Eisenrüstung und gutem Schwert machbar, etwa vier
   gekippte Kübel lang. Leben und Schaden stehen in `mobs/registry.ts`, wie lange er spröde bleibt oben in `sim/forge.ts`.
 
+- **Darf im Mehrspieler jeder frei malen?** Annahme: ja, wie bei den Schrifttafeln. Die Fahnen sieht nur, wer im selben
+  Raum ist. Soll es für Toki enger sein, lässt sich das freie Malen für Gäste mit einer Zeile in `sim/weaving.ts` sperren.
+
 ## Probleme
 
 - Der Zeit-Test «Spalte generieren unter 40 ms» liegt auf dieser Maschine heute genau an der Grenze (40,05 ms). Die
@@ -132,3 +141,5 @@ Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
   Tier schlagen und füttern zugleich. Behoben. Halten beginnt jetzt ein Bild später, das merkt man nicht.
 - Seit einem Neustart der Testmaschine war ihr Software-Grafiktreiber ein anderer. Damit liefen die Browser-Tests mit 1–2
   Bildern pro Sekunde, auch mit dem alten Stand. Mit dem normalen Treiber ist alles wie vorher. Das Spiel betrifft es nicht.
+- Fahnen liessen sich zuerst gar nicht abbauen, und nach dem Schliessen eines Fensters konnte der erste Klick den Blick
+  herumreissen, wenn man die Maus länger nicht bewegt hatte. Beides fand der Browser-Test, beides ist behoben.

@@ -29,6 +29,7 @@ const GAME_MESSAGE_LIST: Record<ClientMessage['t'], true> = {
   placeBlock: true,
   useBlock: true,
   knock: true,
+  weave: true,
   openInventory: true,
   closeWindow: true,
   windowClick: true,

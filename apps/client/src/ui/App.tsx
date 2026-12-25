@@ -34,6 +34,7 @@ import { DailyEnd, DailyHud, DailyScreen } from './DailyScreens';
 import { CatchToast, CodexScreen, CodexToasts } from './Codex';
 import { PixelText } from './PixelText';
 import { ExhibitInfo } from './ExhibitInfo';
+import { LoomScreen } from './LoomScreen';
 import { PotInfo } from './PotInfo';
 import { TouchControls } from './TouchControls';
 import { Hotbar, InventoryScreen } from './Inventory';
@@ -1003,6 +1004,7 @@ export function App() {
     s === 'map' ||
     s === 'book' ||
     s === 'sign' ||
+    s === 'loom' ||
     s === 'dailyEnd' ||
     (s === 'plans' && !!currentGame()) ||
     ((s === 'settings' || s === 'keys') && settingsReturn.value === 'paused');
@@ -1025,6 +1027,7 @@ export function App() {
       {s === 'map' && <MapScreen />}
       {s === 'book' && <CodexScreen />}
       {s === 'sign' && <SignScreen />}
+      {s === 'loom' && <LoomScreen />}
       {s === 'plans' && <PlansScreen />}
       {s === 'daily' && <DailyScreen />}
       {s === 'dailyEnd' && <DailyEnd />}

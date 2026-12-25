@@ -6,6 +6,7 @@ import type { ItemMesh, ItemModels } from './itemModels';
 interface View {
   mesh: ItemMesh;
   itemId: number;
+  design: string;
   pile: number;
   snap: ItemEntitySnapshot;
   x: number;
@@ -40,14 +41,14 @@ export class ItemRenderer {
       const orb = snap.item.id === XP_ORB;
       const pile = orb ? 1 : pileOf(snap.item.count);
       let v = this.views.get(snap.id);
-      if (!v || v.itemId !== snap.item.id || v.pile !== pile) {
+      if (!v || v.itemId !== snap.item.id || v.design !== (snap.item.design ?? '') || v.pile !== pile) {
         const at = v ? { x: v.x, y: v.y, z: v.z } : { x: snap.x, y: snap.y, z: snap.z };
         if (v) this.remove(snap.id);
-        const mesh = this.build(snap.item.id, pile);
+        const mesh = this.build(snap.item.id, pile, snap.item.design);
         const flat = this.models.get(snap.item.id).flat;
         mesh.scale.setScalar(orb ? 0.16 + Math.min(0.2, snap.item.count * 0.006) : flat ? 0.5 : 0.25);
         this.group.add(mesh);
-        v = { mesh, itemId: snap.item.id, pile, snap, ...at };
+        v = { mesh, itemId: snap.item.id, design: snap.item.design ?? '', pile, snap, ...at };
         this.views.set(snap.id, v);
       }
       v.snap = snap;
@@ -61,8 +62,8 @@ export class ItemRenderer {
     }
   }
 
-  private build(itemId: number, pile: number): ItemMesh {
-    const model = this.models.get(itemId);
+  private build(itemId: number, pile: number, design?: string): ItemMesh {
+    const model = this.models.of(itemId, design);
     const mesh = this.models.mesh(model);
     for (let i = 1; i < pile; i++) {
       const more = this.models.mesh(model);
@@ -117,7 +118,7 @@ export class ItemRenderer {
 
   clearTextures(): void {
     for (const v of this.views.values()) {
-      const { geometry } = this.models.get(v.itemId);
+      const { geometry } = this.models.of(v.itemId, v.design || undefined);
       v.mesh.traverse((m) => ((m as THREE.Mesh).geometry = geometry));
     }
   }

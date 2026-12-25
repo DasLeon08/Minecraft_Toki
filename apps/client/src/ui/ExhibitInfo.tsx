@@ -1,6 +1,6 @@
 /** Schildchen unter dem Fadenkreuz: Was ist hier ausgestellt? */
 import { itemName, runeLabel } from '@blockcraft/shared';
-import { itemIcon } from './icons';
+import { stackIcon } from './icons';
 import { exhibitInfo, textureVersion } from './state';
 
 export function ExhibitInfo() {
@@ -12,7 +12,7 @@ export function ExhibitInfo() {
     <div class="pot-info exhibit-info">
       {only ? (
         <>
-          <img class="big" src={itemIcon(only.id)} alt="" />
+          <img class="big" src={stackIcon(only)} alt="" />
           <span>
             <b>{itemName(only.id)}</b>
             {!!only.runes?.length && <small>{only.runes.map(runeLabel).join(' · ')}</small>}
@@ -22,7 +22,7 @@ export function ExhibitInfo() {
       ) : (
         <span class="codex-icons">
           {e.items.map((s, i) => (
-            <img key={i} src={itemIcon(s.id)} alt={itemName(s.id)} />
+            <img key={i} src={stackIcon(s)} alt={itemName(s.id)} />
           ))}
         </span>
       )}

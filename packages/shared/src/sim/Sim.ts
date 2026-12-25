@@ -15,6 +15,7 @@ import type { WorldGenerator } from '../gen/generator';
 import { EMBER_STONE, LEAF_PILE, ROPE, SEA_PLANT } from '../registry/blocksNacht';
 import { ventBelow } from '../physics/geyser';
 import { Exhibits } from './exhibits';
+import { weave } from './weaving';
 import { Forge } from './forge';
 import { isTang } from './placement';
 import { Caravan } from './caravan';
@@ -465,6 +466,9 @@ export class Sim {
         break;
       case 'useBlock':
         this.actions.use(p, msg.x, msg.y, msg.z, typeof msg.hy === 'number' && msg.hy >= 0 && msg.hy <= 1 ? msg.hy : 0.5);
+        break;
+      case 'weave':
+        weave(this, p, msg.x, msg.y, msg.z, msg.slot, msg.design);
         break;
       case 'knock':
         if ([msg.x, msg.y, msg.z].every(Number.isInteger) && inReach(p, msg.x, msg.y, msg.z)) this.exhibits.knock(p, msg.x, msg.y, msg.z);

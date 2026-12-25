@@ -2,7 +2,7 @@
  * Ausstellen: Schaurahmen, Vitrine und Rüstungsständer. Was darin steckt, sehen alle; der erste Schlag nimmt es
  * heraus, erst der zweite baut Rahmen oder Vitrine ab. Landkarten in Rahmen nebeneinander ergeben ein Bild.
  */
-import { EXHIBIT_KINDS, STAND, VITRINE } from '../registry/blocksNacht';
+import { STAND, VITRINE } from '../registry/blocksNacht';
 import { AIR, defs, DIR_X, DIR_Y, DIR_Z } from '../registry/blocks';
 import { getItem, STICK, WORLD_CHART } from '../registry/items';
 import type { World } from '../world/World';
@@ -20,7 +20,7 @@ export const CHART_SPANS = [64, 128, 256] as const;
 export const STAND_HAND = 4;
 const WALL_MAX = 64;
 
-export const isExhibit = (type: string): type is ExhibitEntity['type'] => type === 'rahmen' || type === 'vitrine' || type === 'staender';
+export const isExhibit = (type: string): type is ExhibitEntity['type'] => type === 'rahmen' || type === 'vitrine' || type === 'staender' || type === 'fahne';
 
 /** Unterer Teil eines Rüstungsständers (dort liegt der Inhalt). */
 export function exhibitBase(id: number, y: number): number {
@@ -30,10 +30,13 @@ export function exhibitBase(id: number, y: number): number {
 /** Inhalt an dieser Stelle; beim Ständer darf es auch die obere Hälfte sein. */
 export function exhibitAt(world: World, x: number, y: number, z: number): ExhibitEntity | null {
   const id = world.getBlock(x, y, z);
-  if (id <= 0 || !EXHIBIT_KINDS.has(defs[id].kind)) return null;
+  if (id <= 0 || !isExhibit(defs[id].kind)) return null;
   const be = world.getColumn(x >> 4, z >> 4)?.blockEntities.get(columnIndex(x & 15, exhibitBase(id, y), z & 15));
   return be && isExhibit(be.type) ? (be as ExhibitEntity) : null;
 }
+
+/** Springt beim ersten Schlag nur der Inhalt heraus? (Rahmen und Vitrine, solange etwas darin steckt) */
+export const knockable = (be: ExhibitEntity | null): be is ExhibitEntity => !!be && (be.type === 'rahmen' || be.type === 'vitrine') && !!be.container.slots[0];
 
 export interface ChartWall {
   /** Lage jedes Rahmens in der Bildebene: [x, y, z, rechts, oben]. */
@@ -101,7 +104,7 @@ export class Exhibits {
   }
 
   /** Meldet den neuen Inhalt allen und merkt die Spalte zum Speichern vor. */
-  private changed(x: number, y: number, z: number, be: ExhibitEntity): void {
+  changed(x: number, y: number, z: number, be: ExhibitEntity): void {
     const { sim } = this;
     const col = sim.world.getColumn(x >> 4, z >> 4);
     if (col) col.modified = true;
@@ -227,13 +230,21 @@ export class Exhibits {
   /** Erster Schlag auf Rahmen oder Vitrine: Der Inhalt springt heraus. Gibt true zurück, wenn etwas darin war. */
   knock(p: PlayerState, x: number, y: number, z: number): boolean {
     const be = exhibitAt(this.sim.world, x, y, z);
-    if (!be || be.type === 'staender' || !be.container.slots[0]) return false;
-    const s = be.container.slots[0];
+    if (!knockable(be)) return false;
+    const s = be.container.slots[0]!;
     be.container.slots[0] = null;
     if (p.mode !== 'creative') this.sim.spawnItem(s, x + 0.5, y + 0.5, z + 0.5);
     this.sim.sound('pickup', x + 0.5, y + 0.5, z + 0.5);
     this.changed(x, y, z, be);
     return true;
+  }
+
+  /** Setzt eine Fahne mitsamt ihrem Muster. */
+  raise(x: number, y: number, z: number, s: ItemStack): void {
+    const be = this.entity(x, y, z);
+    if (be?.type !== 'fahne') return;
+    be.container.slots[0] = { ...s, count: 1 };
+    this.changed(x, y, z, be);
   }
 
   /** Der Block verschwindet ohne Zutun (Wand weg, Tür-Hälfte fehlt): Inhalt fällt heraus. */

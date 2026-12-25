@@ -19,6 +19,7 @@ export type Screen =
   | 'map'
   | 'book'
   | 'sign'
+  | 'loom'
   | 'plans'
   | 'multiplayer'
   | 'chat'
@@ -136,6 +137,8 @@ export const potInfo = signal<{ items: number[]; burning: boolean; ready: boolea
 export const zooming = signal(false);
 export const burning = signal(false);
 /** Schrifttafel, die gerade beschriftet wird. */
+/** Webstuhl, an dem gerade gemalt wird. */
+export const loomAt = signal<{ x: number; y: number; z: number } | null>(null);
 export const signEdit = signal<{ x: number; y: number; z: number; lines: string[] } | null>(null);
 /** Endgegner in der Nähe: Lebensbalken und brennende Laternen. */
 /** Laufender Nachtansturm in der Nähe. */

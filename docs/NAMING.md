@@ -183,6 +183,7 @@ der Kampf dreht sich um Licht, das die Spieler entzünden und die Motte wieder f
 | Glutherz, Kolosshammer | Kern des Kolosses als ewige Hitzequelle und der Hammer daraus |
 | Schaurahmen, Vitrine, Rüstungsständer | Ausstellungsstücke mit eigener Mechanik: Licht, Signal, Haltungen, Schnellwechsel (`sim/exhibits.ts`) |
 | Landkarte, Wandkarte | Landkarten in Rahmen nebeneinander malen ein gemeinsames Bild der erkundeten Gegend |
+| Webstuhl, Fahne | Freies Malen auf 16 × 12 Feldern statt fertiger Bannermuster; acht eigene Vorlagen (`sim/design.ts`) |
 | Gerichte | Gemüsesuppe, Bauerntopf, Jägertopf, Grillplatte, Fischsuppe, Meeresallerlei, Pilzpfanne, Kornbrei, Süsser Brei, Beerengrütze, Kräutertee, Festmahl, Zweifelhafte Brühe |
 
 Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –

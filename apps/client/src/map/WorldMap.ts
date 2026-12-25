@@ -47,6 +47,7 @@ export async function forgetMap(worldId: string): Promise<void> {
     const d = await db();
     await d.delete('regionen', IDBKeyRange.bound(`${worldId}/`, `${worldId}/\uffff`));
     await d.delete('punkte', worldId);
+    await d.delete('punkte', `${worldId}#fahnen`);
   } catch {
     // Speicher gesperrt: dann gibt es auch keine Karte
   }
@@ -54,7 +55,18 @@ export async function forgetMap(worldId: string): Promise<void> {
 
 const cleanName = (s: unknown): string => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Wegpunkt';
 
+/** Aufgestellte Fahne: erscheint mit ihrem Muster auf der Karte. */
+export interface MapFlag {
+  x: number;
+  z: number;
+  design: string;
+}
+const MAX_FLAGS = 200;
+
 export class WorldMap {
+  /** Fahnen am Mast, je Spalte. */
+  private readonly flagsAt = new Map<number, MapFlag[]>();
+  flags: MapFlag[] = [];
   readonly regions = new Map<string, Region>();
   points: Waypoint[] = [];
   /** Wird aufgerufen, wenn sich Wegpunkte ändern. */
@@ -78,6 +90,14 @@ export class WorldMap {
     try {
       const list = (await (await db()).get('punkte', this.worldId)) as Waypoint[] | undefined;
       if (Array.isArray(list)) this.points = list.filter((p) => p && [p.x, p.y, p.z].every(Number.isFinite)).slice(0, MAX_PINS).map((p) => ({ ...p, name: cleanName(p.name) }));
+      const flags = (await (await db()).get('punkte', `${this.worldId}#fahnen`)) as MapFlag[] | undefined;
+      if (Array.isArray(flags)) {
+        for (const f of flags.slice(0, MAX_FLAGS)) {
+          const k = columnKey(f.x >> 4, f.z >> 4);
+          if (Number.isFinite(f.x + f.z) && !this.seen.has(k)) this.flagsAt.set(k, [...(this.flagsAt.get(k) ?? []), { x: f.x, z: f.z, design: String(f.design ?? '') }]);
+        }
+        this.flags = [...this.flagsAt.values()].flat();
+      }
       this.onPoints?.();
     } catch {
       // Speicher gesperrt: Karte gilt nur für diese Sitzung
@@ -142,6 +162,7 @@ export class WorldMap {
       if (!col) continue;
       this.seen.set(k, col);
       this.paint(col);
+      this.findFlags(col);
     }
     this.sinceSave += dt;
     if (this.sinceSave > 12) {
@@ -167,6 +188,22 @@ export class WorldMap {
       return [surface >= 0 ? surface : y, id, depth];
     }
     return [0, 0, depth];
+  }
+
+  /** Fahnen am Mast in dieser Spalte (Behänge an Wänden zählen nicht). */
+  private findFlags(col: ChunkColumn): void {
+    const k = columnKey(col.cx, col.cz);
+    const list: MapFlag[] = [];
+    for (const [i, be] of col.blockEntities) {
+      if (be.type !== 'fahne') continue;
+      const [x, y, z] = [i & 15, i >> 8, (i >> 4) & 15];
+      if (getBlock(col.getBlock(x, y, z)).kind === 'fahne' && getBlock(col.getBlock(x, y, z)).state === 0) list.push({ x: col.cx * 16 + x, z: col.cz * 16 + z, design: be.container.slots[0]?.design ?? '' });
+    }
+    if (JSON.stringify(list) === JSON.stringify(this.flagsAt.get(k) ?? [])) return;
+    if (list.length) this.flagsAt.set(k, list);
+    else this.flagsAt.delete(k);
+    this.flags = [...this.flagsAt.values()].flat().slice(0, MAX_FLAGS);
+    if (this.worldId) void db().then((d) => d.put('punkte', this.flags, `${this.worldId}#fahnen`)).catch(() => undefined);
   }
 
   private paint(col: ChunkColumn): void {

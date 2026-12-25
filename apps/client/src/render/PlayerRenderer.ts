@@ -17,6 +17,7 @@ interface Sample {
 interface Held {
   mesh: ItemMesh | null;
   id: number;
+  design?: string;
 }
 
 interface Figure {
@@ -218,18 +219,19 @@ export class PlayerRenderer {
     // Am Ruder sind beide Hände belegt
     const busy = pose.rowing !== undefined || !!p.zip || prone;
     if (p.zip && p.id !== -1) this.hanging.push({ x, y, z, yaw: f.yaw });
-    this.updateHeld(f.main, busy ? 0 : held, pose, RIGHT);
-    this.updateHeld(f.off, busy ? 0 : (p.off ?? 0), pose, -RIGHT as 1 | -1);
+    this.updateHeld(f.main, busy ? 0 : held, pose, RIGHT, p.design);
+    this.updateHeld(f.off, busy ? 0 : (p.off ?? 0), pose, -RIGHT as 1 | -1, p.offDesign);
   }
 
   /** Gegenstand am Ende eines Arms. */
-  private updateHeld(h: Held, id: number, pose: Pose, side: 1 | -1): void {
-    if (id !== h.id) {
+  private updateHeld(h: Held, id: number, pose: Pose, side: 1 | -1, design?: string): void {
+    if (id !== h.id || design !== h.design) {
+      h.design = design;
       if (h.mesh) this.group.remove(h.mesh);
       h.id = id;
       h.mesh = null;
       if (id && getItem(id)) {
-        h.mesh = this.models.mesh(this.models.get(id));
+        h.mesh = this.models.mesh(this.models.of(id, design));
         h.mesh.matrixAutoUpdate = false;
         this.group.add(h.mesh);
       }

@@ -7,6 +7,9 @@ import { approach, armSwing, chew, itemSwing, SWING_SECONDS, type Bob, type Swin
 
 export interface HandState {
   itemId: number;
+  /** Gewebtes Muster in Haupt- und Nebenhand. */
+  design?: string;
+  offDesign?: string;
   /** Item in der Nebenhand (0 = leer) und ob der Schild oben ist. */
   offId: number;
   guard: boolean;
@@ -38,6 +41,8 @@ export class HandRenderer {
   private readonly arm: BoxBatch;
   private mesh: ItemMesh | null = null;
   private meshId = -1;
+  private meshDesign = '';
+  private offMark = '';
   private flat = false;
   private off: ItemMesh | null = null;
   private offId = -1;
@@ -96,15 +101,16 @@ export class HandRenderer {
     this.lagYaw *= back;
     this.lagPitch *= back;
     // Beim Wechsel senkt sich die Hand, tauscht das Item und kommt wieder hoch
-    if (s.itemId !== this.meshId) {
+    if (s.itemId !== this.meshId || (s.design ?? '') !== this.meshDesign) {
       this.raise -= dt * 8;
       if (this.raise <= 0 || this.meshId < 0) {
         this.raise = 0;
         if (this.mesh) this.rig.remove(this.mesh);
         this.mesh = null;
         this.meshId = s.itemId;
+        this.meshDesign = s.design ?? '';
         if (s.itemId > 0 && getItem(s.itemId)) {
-          const model = this.models.get(s.itemId);
+          const model = this.models.of(s.itemId, s.design);
           this.flat = model.flat;
           this.mesh = this.models.mesh(model);
           this.mesh.matrixAutoUpdate = false;
@@ -190,12 +196,13 @@ export class HandRenderer {
 
   /** Item in der Nebenhand (links). */
   private updateOff(s: HandState): void {
-    if (s.offId !== this.offId) {
+    if (s.offId !== this.offId || (s.offDesign ?? '') !== this.offMark) {
       this.offId = s.offId;
+      this.offMark = s.offDesign ?? '';
       if (this.off) this.rig.remove(this.off);
       this.off = null;
       if (s.offId > 0 && getItem(s.offId)) {
-        const model = this.models.get(s.offId);
+        const model = this.models.of(s.offId, s.offDesign);
         this.offFlat = model.flat;
         this.off = this.models.mesh(model);
         this.off.matrixAutoUpdate = false;

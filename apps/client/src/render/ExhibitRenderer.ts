@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CHART_SPANS, chartWall, defs, frameAxes, getItem, isExhibit, STAND_HAND, WORLD_CHART, type ChartWall, type ExhibitEntity, type World } from '@blockcraft/shared';
 import { REGION, type WorldMap } from '../map/WorldMap';
+import { drawMapFlag } from '../ui/icons';
 import type { BoxBatch } from './BoxBatch';
 import { armorColors, drawModel, STAND_FIGURE, standArm, type Pose } from './creatures';
 import { entityLight, type LightEnv } from './entityLight';
@@ -116,7 +117,7 @@ export class ExhibitRenderer {
         const col = world.getColumn(cx + dx, cz + dz);
         if (!col || col.blockEntities.size === 0) continue;
         for (const [i, be] of col.blockEntities) {
-          if (!isExhibit(be.type)) continue;
+          if (!isExhibit(be.type) || be.type === 'fahne') continue;
           const show = be as ExhibitEntity;
           const [x, y, z] = [col.cx * 16 + (i & 15), i >> 8, col.cz * 16 + ((i >> 4) & 15)];
           const d = defs[world.getBlock(x, y, z)];
@@ -132,7 +133,7 @@ export class ExhibitRenderer {
             continue;
           }
           seen.add(at);
-          const key = `${d.state}|${show.turn}|${slots.map((s) => s?.id ?? 0).join(',')}`;
+          const key = `${d.state}|${show.turn}|${slots.map((s) => `${s?.id ?? 0}${s?.design ?? ''}`).join(',')}`;
           const old = this.views.get(at);
           if (old?.key === key) continue;
           if (old) this.drop(at, old);
@@ -145,10 +146,11 @@ export class ExhibitRenderer {
 
   private create(x: number, y: number, z: number, key: string, state: number, be: ExhibitEntity): View {
     const slots = be.container.slots;
-    const item = (be.type === 'staender' ? slots[STAND_HAND] : slots[0])?.id ?? 0;
+    const stack = be.type === 'staender' ? slots[STAND_HAND] : slots[0];
+    const item = stack?.id ?? 0;
     const v: View = { kind: be.type, x, y, z, key, state, turn: be.turn, mesh: null, flat: false, item, armor: be.type === 'staender' ? armorColors(slots.slice(0, 4).map((s) => s?.id ?? 0)) : [] };
     if (!item) return v;
-    const model = this.models.get(item);
+    const model = this.models.of(item, stack?.design);
     const mesh = this.models.mesh(model);
     v.mesh = mesh;
     v.flat = model.flat;
@@ -260,6 +262,10 @@ export class ExhibitRenderer {
     const ctx = w.canvas.getContext('2d')!;
     ctx.putImageData(w.image, 0, 0);
     const spot = (x: number, z: number): [number, number] => [Math.round((x - w.cx) / step + width / 2), Math.round((z - w.cz) / step + height / 2)];
+    for (const f of map.flags) {
+      const [x, y] = spot(f.x + 0.5, f.z + 0.5);
+      if (x > -20 && y > -10 && x < width + 10 && y < height + 20) drawMapFlag(ctx, f.design, x, y, 0.75);
+    }
     for (const p of map.points) {
       const [x, y] = spot(p.x, p.z);
       ctx.fillStyle = '#1c1410';

@@ -56,6 +56,8 @@ export type ClientMessage =
   | { t: 'setRules'; rules: Partial<WorldRules> }
   /** `hy` = Höhe des Treffers im Block (0–1), wo es darauf ankommt. */
   | { t: 'useBlock'; x: number; y: number; z: number; hy?: number }
+  /** Am Webstuhl: Muster auf die Fahne oder den Schild in diesem Inventarplatz weben. */
+  | { t: 'weave'; x: number; y: number; z: number; slot: number; design: string }
   /** Erster Schlag auf Rahmen oder Vitrine: nur den Inhalt herausnehmen. */
   | { t: 'knock'; x: number; y: number; z: number }
   | { t: 'openInventory' }
@@ -221,6 +223,8 @@ export type ServerEvent =
   | { t: 'zip'; at: [number, number, number]; to: [number, number, number]; from: [number, number, number]; end: [number, number, number] }
   /** Text einer Schrifttafel hat sich geändert. */
   | { t: 'text'; x: number; y: number; z: number; lines: string[] }
+  /** Webstuhl benutzt: Malfenster öffnen. */
+  | { t: 'loom'; x: number; y: number; z: number }
   /** Eigene Tafel gesetzt oder angeklickt: Eingabefenster öffnen. */
   | { t: 'editText'; x: number; y: number; z: number; lines: string[] }
   /** Fortschritt beim Einsetzen eines Bauplans. */

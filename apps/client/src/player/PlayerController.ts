@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import {
   exhibitAt,
+  knockable,
   collides,
   AABB,
   ARROW,
@@ -821,8 +822,7 @@ export class PlayerController {
 
   private updateBreaking(t: RayHit, dt: number, fresh: boolean): void {
     // Der erste Schlag auf Rahmen und Vitrine nimmt nur heraus, was darin steckt
-    const show = exhibitAt(this.world, t.x, t.y, t.z);
-    if (show && show.type !== 'staender' && show.container.slots[0]) {
+    if (knockable(exhibitAt(this.world, t.x, t.y, t.z))) {
       if (!fresh && this.breakCooldown > 0) return;
       this.send({ t: 'knock', x: t.x, y: t.y, z: t.z });
       this.resetBreak();

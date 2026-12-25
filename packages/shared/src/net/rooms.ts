@@ -38,6 +38,9 @@ export interface RemotePlayer {
   /** Item in der Nebenhand und ob der Schild oben ist. */
   off?: number;
   guard?: boolean;
+  /** Gewebtes Muster auf dem Gegenstand in Haupt- und Nebenhand. */
+  design?: string;
+  offDesign?: string;
   /** Spannt gerade den Bogen bzw. wurde eben getroffen (rotes Aufleuchten). */
   bow?: boolean;
   hurt?: boolean;

@@ -347,6 +347,8 @@ export class Room {
         armor: p.inventory.armor.slots.map((s) => s?.id ?? 0),
         off: p.inventory.offhand.slots[0]?.id,
         guard: p.blockStart >= 0 || undefined,
+        design: p.held()?.design,
+        offDesign: p.inventory.offhand.slots[0]?.design,
         bow: p.drawStart >= 0 || undefined,
         hurt: (p.hurtCooldown > 0 && p.hurtCooldown <= 10 && p.health < 20) || undefined,
         sneak: p.sneaking || undefined,

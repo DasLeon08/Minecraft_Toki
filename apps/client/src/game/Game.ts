@@ -106,6 +106,7 @@ import {
   bossInfo,
   raidInfo,
   buildInfo,
+  loomAt,
   signEdit,
   hurtAt,
   sleepInfo,
@@ -734,6 +735,13 @@ export class Game {
       case 'lens':
         this.starSight(ev.x, ev.z);
         break;
+      case 'loom':
+        if (screen.value !== 'playing') break;
+        loomAt.value = { x: ev.x, y: ev.y, z: ev.z };
+        this.suppressPause = true;
+        screen.value = 'loom';
+        this.input.unlock();
+        break;
       case 'editText':
         if (screen.value !== 'playing') break;
         signEdit.value = { x: ev.x, y: ev.y, z: ev.z, lines: ev.lines };
@@ -1009,6 +1017,19 @@ export class Game {
     const key = (a: 'turn'): string => keyLabel(keybindings.value[a][0]);
     const has = this.mode === 'creative' || playerState.value?.main.some((s) => getItem(s?.id ?? 0)?.plan);
     showNotice(has ? `«${name}»: ${byInput(`Rechtsklick baut, ${key('turn')} dreht, Linksklick legt weg.`, 'Antippen baut, rechts kannst du ihn drehen und weglegen.')}` : 'Dafür brauchst du das Werkzeug «Bauplan» in der Hand (Papier, Kohle, Stock).', 5500);
+  }
+
+  /** Muster vom Webstuhl auf den Gegenstand in diesem Inventarplatz. */
+  weave(slot: number, design: string): void {
+    const at = loomAt.value;
+    if (at) this.transport.send({ t: 'weave', ...at, slot, design });
+  }
+
+  closeLoom(): void {
+    if (screen.value !== 'loom') return;
+    loomAt.value = null;
+    screen.value = 'playing';
+    void this.lock(true);
   }
 
   /** Beschriftung übernehmen und weiterspielen. */
@@ -1294,6 +1315,8 @@ export class Game {
     // Der Sturm schiebt, wer im Freien steht
     const b = this.player.body;
     const open = this.world.getLight(Math.floor(b.x), Math.floor(b.y + 1), Math.floor(b.z)) >> 4 >= 14;
+    r.flags.wind = wind;
+    r.flags.strength = Math.max(this.weather ? 1 : 0.6, storm * 1.4);
     this.player.wind = storm > 0.2 && open ? [wind[0] * storm, wind[1] * storm] : null;
     this.windNoise = Math.max(storm * (cave ? 0.2 : open ? 1 : 0.45), this.ambience.roar < 26 ? 0.9 * (1 - this.ambience.roar / 26) : 0);
   }
@@ -1331,9 +1354,11 @@ export class Game {
     }
     for (const p of this.players.hanging) r.ropes.trolley(r.figures, p.x, p.y, p.z, p.yaw, this.world, env);
     r.exhibits.drawStands(r.figures, this.world, env);
+    r.flags.drawPoles(r.figures, this.world, env);
     r.figures.end();
     r.lids.update(dt, this.world, env);
     r.kitchens.update(dt, this.seconds, b.x, b.z, this.world, env);
+    r.flags.update(dt, this.seconds, b.x, b.z, this.world);
     r.exhibits.update(dt, this.seconds, b.x, b.z, this.world, env, this.map, { x: b.x, z: b.z, yaw: this.player.yaw });
     r.items.update(dt, this.seconds, this.world, env, cam, this.chest);
     r.objects.update(dt, this.seconds, this.world, env);
@@ -1366,7 +1391,9 @@ export class Game {
     entityLight(this.world, cam.position.x, cam.position.y, cam.position.z, env, this.handLight);
     r.hand.update(dt, {
       itemId: this.player.held()?.id ?? 0,
+      design: this.player.held()?.design,
       offId: playerState.value?.offhand?.id ?? 0,
+      offDesign: playerState.value?.offhand?.design,
       guard: this.player.blocking,
       bob: this.player.bob,
       charge: this.player.attackCharge,
@@ -1392,7 +1419,7 @@ export class Game {
     const eye = p.eyeAt.clone();
     const ps = playerState.value;
     this.players.drawSelf(
-      { id: -1, name: '', color: 0xf2b544, x: eye.x, y: eye.y - b.eyeHeight, z: eye.z, yaw: p.yaw, pitch: p.pitch, held: p.held()?.id ?? 0, armor: ps?.armor.map((s) => s?.id ?? 0), sneak: b.sneaking, sleeping: p.sleeping, bow: p.drawProgress > 0, hurt: performance.now() - hurtAt.value < 500, act: this.swings, ride: p.ride?.id, seat: p.ride?.seat, off: ps?.offhand?.id, guard: p.blocking, zip: !!p.zip },
+      { id: -1, name: '', color: 0xf2b544, x: eye.x, y: eye.y - b.eyeHeight, z: eye.z, yaw: p.yaw, pitch: p.pitch, held: p.held()?.id ?? 0, armor: ps?.armor.map((s) => s?.id ?? 0), sneak: b.sneaking, sleeping: p.sleeping, bow: p.drawProgress > 0, hurt: performance.now() - hurtAt.value < 500, act: this.swings, ride: p.ride?.id, seat: p.ride?.seat, off: ps?.offhand?.id, design: p.held()?.design, offDesign: ps?.offhand?.design, guard: p.blocking, zip: !!p.zip },
       dt,
       this.seconds,
       this.world,

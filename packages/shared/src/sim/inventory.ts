@@ -2,6 +2,8 @@
  * Inventare, Container und Fenster-Klicklogik (autoritativ in der Simulation).
  */
 import { getItem, maxDurability, maxStack, RUNE_CRYSTAL, type ArmorSlot } from '../registry/items';
+import { FLAG } from '../registry/blocksNacht';
+import { isDesign } from './design';
 import { BREW_PLANTS, isAgent, isBottle } from './effects';
 import { canRune, cleanRunes, type RuneList } from './runes';
 
@@ -14,6 +16,8 @@ export interface ItemStack {
   runes?: RuneList;
   /** Selbst Gekochtes: Hunger, Wirkung und Dauer in einer Zahl (siehe `cooking.ts`). */
   meal?: number;
+  /** Gewebtes Muster auf Fahne oder Schild (siehe `design.ts`). */
+  design?: string;
 }
 
 export type Slot = ItemStack | null;
@@ -23,7 +27,7 @@ export function cloneStack(s: Slot): Slot {
 }
 
 export function sameItem(a: Slot, b: Slot): boolean {
-  return !!a && !!b && a.id === b.id && (a.damage ?? 0) === (b.damage ?? 0) && (a.meal ?? 0) === (b.meal ?? 0) && sameRunes(a.runes, b.runes);
+  return !!a && !!b && a.id === b.id && (a.damage ?? 0) === (b.damage ?? 0) && (a.meal ?? 0) === (b.meal ?? 0) && a.design === b.design && sameRunes(a.runes, b.runes);
 }
 
 export function sameRunes(a: RuneList | undefined, b: RuneList | undefined): boolean {
@@ -42,8 +46,12 @@ export function cleanStack(s: ItemStack | null | undefined): Slot {
   const runes = cleanRunes(s.runes);
   if (runes) out.runes = runes;
   if (getItem(s.id)?.dish && Number.isInteger(s.meal) && s.meal! >= 0 && s.meal! < 32768) out.meal = s.meal;
+  if (weavable(s.id) && isDesign(s.design)) out.design = s.design;
   return out;
 }
+
+/** Kann der Webstuhl diesen Gegenstand mit einem Muster versehen? */
+export const weavable = (id: number): boolean => id === FLAG[0] || !!getItem(id)?.shield;
 
 export function stackLimit(s: ItemStack): number {
   return maxStack(s.id);

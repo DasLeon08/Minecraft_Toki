@@ -108,7 +108,9 @@ export type BlockKind =
   | 'glutherz'
   | 'rahmen'
   | 'vitrine'
-  | 'staender';
+  | 'staender'
+  | 'fahne'
+  | 'webstuhl';
 
 /** Einfärbung nach Biom: 0 = keine, 1 = Gras, 2 = Laub. */
 export type TintKind = 0 | 1 | 2;

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { BREW_TICKS, CATALOG_ITEMS, getItem, maxDurability, EFFECTS, runeLabel, SMELT_TICKS, TIER_NAMES, unpackMeal, type Slot, type WindowSnapshot } from '@blockcraft/shared';
 import { effectTime } from './Effects';
 import { currentGame } from './controller';
-import { itemIcon } from './icons';
+import { stackIcon } from './icons';
 import { PixelIcon } from './PixelIcon';
 import { PixelText } from './PixelText';
 import { mealText } from './PotInfo';
@@ -29,7 +29,7 @@ export function ItemView({ stack }: { stack: Slot }) {
   const def = getItem(stack.id);
   return (
     <>
-      <img class={stack.runes?.length ? 'runed' : ''} src={itemIcon(stack.id)} alt={def?.name ?? ''} draggable={false} />
+      <img class={stack.runes?.length ? 'runed' : ''} src={stackIcon(stack)} alt={def?.name ?? ''} draggable={false} />
       {stack.count > 1 && <span class="count">{stack.count}</span>}
       <Durability stack={stack} />
     </>

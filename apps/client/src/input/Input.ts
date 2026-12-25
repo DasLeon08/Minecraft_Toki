@@ -10,6 +10,9 @@ const JUMP_MS = 1500;
 /** Grösser als jede Handbewegung zwischen zwei Ereignissen: als erste bzw. als spätere Bewegung. */
 const FIRST_JUMP_PX = 40;
 const JUMP_PX = 120;
+/** Rührt man die Maus nach dem Einfangen erst später an, kommt der Sprung auch erst dann (höchstens so oft). */
+const LATE_JUMP_PX = 200;
+const LATE_JUMPS = 3;
 
 function isTextField(t: EventTarget | null): boolean {
   if (!(t instanceof HTMLElement)) return false;
@@ -54,6 +57,7 @@ export class Input {
   private lockedAt = 0;
   /** Seit dem Einfangen ist noch keine echte Bewegung angekommen. */
   private fresh = false;
+  private lateJumps = 0;
   /** Mausposition im Spielfeld (−1 … 1) für das Weiterdrehen am Rand. */
   private edgeX = 0;
   private edgeY = 0;
@@ -128,6 +132,7 @@ export class Input {
       if (locked) {
         this.lockedAt = e.timeStamp;
         this.fresh = true;
+        this.lateJumps = 0;
         this.everLocked = true;
         this.free = false;
       }
@@ -143,7 +148,9 @@ export class Input {
     const size = Math.abs(e.movementX) + Math.abs(e.movementY);
     const age = e.timeStamp - this.lockedAt;
     if (size === 0 || age < SETTLE_MS) return true;
-    const jump = age < JUMP_MS && size > (this.fresh ? FIRST_JUMP_PX : JUMP_PX);
+    const late = age >= JUMP_MS && this.fresh && size > LATE_JUMP_PX && this.lateJumps < LATE_JUMPS;
+    if (late) this.lateJumps++;
+    const jump = late || (age < JUMP_MS && size > (this.fresh ? FIRST_JUMP_PX : JUMP_PX));
     if (!jump) this.fresh = false;
     return jump;
   }

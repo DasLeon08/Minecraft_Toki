@@ -80,6 +80,9 @@ export function collisionBoxes(id: number, get: GetBlock, x: number, y: number, 
 }
 const GATE_COLLIDE: readonly (readonly Box[])[] = [[[0, 0, 6, 16, 24, 10]], [[6, 0, 0, 10, 24, 16]]];
 
+/** Fahnen: Der Mast ist dünn und das Tuch kein Block, darum zählt zum Anklicken etwas mehr. */
+const FLAG_BOX: readonly (readonly Box[])[] = [[[5, 0, 5, 11, 16, 11]], [[0, 0, 13, 16, 16, 16]], [[0, 0, 0, 3, 16, 16]], [[0, 0, 0, 16, 16, 3]], [[13, 0, 0, 16, 16, 16]]];
+
 /** Quader, die mit dem Fadenkreuz getroffen werden. */
 export function selectionBoxes(id: number, get: GetBlock, x: number, y: number, z: number): readonly Box[] {
   const d = defs[id];
@@ -91,6 +94,7 @@ export function selectionBoxes(id: number, get: GetBlock, x: number, y: number, 
       if (d.kind === 'glimmfackel') return d.state % 5 === 0 ? TORCH_BOX : WALL_TORCH_BOX[(d.state % 5) - 1];
       return d.kind === 'torch' ? WALL_TORCH_BOX[d.state] : TORCH_BOX;
     case Shape.Box:
+      if (d.kind === 'fahne') return FLAG_BOX[d.state];
       return renderBoxes(d, get(x, y, z - 1), get(x + 1, y, z), get(x, y, z + 1), get(x - 1, y, z));
     case Shape.Crop:
     case Shape.Rail:

@@ -2,7 +2,7 @@
  * Icons aus der prozeduralen Pixel-Art: Blöcke isometrisch, Items flach,
  * dazu HUD-Symbole (Herz, Hunger, Rüstung, Luft) als eigene Mini-Sprites.
  */
-import { BLOCKS, displayState, getItem, paintTexture, renderBoxes, Shape, stateOf, type BlockDef, TEXTURE_NAMES, TEXTURE_SIZE, type TextureName } from '@blockcraft/shared';
+import { BLANK_DESIGN, BLOCKS, decodeDesign, DESIGN_H, DESIGN_W, displayState, getItem, paintTexture, renderBoxes, Shape, stateOf, type BlockDef, TEXTURE_NAMES, TEXTURE_SIZE, type TextureName, type ItemStack, YARN } from '@blockcraft/shared';
 
 const urlCache = new Map<number, string>();
 const canvasCache = new Map<number, HTMLCanvasElement>();
@@ -13,6 +13,7 @@ export function clearIconCache(): void {
   urlCache.clear();
   canvasCache.clear();
   texCache.clear();
+  stackCache.clear();
 }
 
 function texCanvas(layer: number, brightness: number): HTMLCanvasElement {
@@ -121,6 +122,75 @@ export function itemIcon(id: number): string {
   if (hit) return hit;
   const url = itemIconCanvas(id).toDataURL();
   urlCache.set(id, url);
+  return url;
+}
+
+const stackCache = new Map<string, string>();
+const designCache = new Map<string, HTMLCanvasElement>();
+
+/** Muster als kleines Bild (ein Bildpunkt je Feld). */
+function designCanvas(design: string): HTMLCanvasElement {
+  const hit = designCache.get(design);
+  if (hit) return hit;
+  const c = document.createElement('canvas');
+  [c.width, c.height] = [DESIGN_W, DESIGN_H];
+  const ctx = c.getContext('2d')!;
+  decodeDesign(design).forEach((p, i) => {
+    ctx.fillStyle = `#${YARN[p].toString(16).padStart(6, '0')}`;
+    ctx.fillRect(i % DESIGN_W, Math.floor(i / DESIGN_W), 1, 1);
+  });
+  if (designCache.size > 300) designCache.clear();
+  designCache.set(design, c);
+  return c;
+}
+
+/** Kleine Fahne für Karten: Mast und Tuch, `s` Bildpunkte je Feld. Der Fuss steht bei (x, y). */
+export function drawMapFlag(ctx: CanvasRenderingContext2D, design: string, x: number, y: number, s: number): void {
+  const [w, h] = [Math.round(DESIGN_W * s), Math.round(DESIGN_H * s)];
+  const [a, b] = [Math.round(x), Math.round(y)];
+  ctx.fillStyle = '#1c1410';
+  ctx.fillRect(a - 1, b - h - 6, 3, h + 6);
+  ctx.fillRect(a, b - h - 6, w + 3, h + 2);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(designCanvas(design || BLANK_DESIGN), a + 2, b - h - 5, w, h);
+}
+
+export const designImage = (design: string): string => {
+  const key = `muster ${design}`;
+  let url = stackCache.get(key);
+  if (!url) stackCache.set(key, (url = designCanvas(design).toDataURL()));
+  return url;
+};
+
+/** Icon eines Stapels: Fahnen und Schilder zeigen ihr gewebtes Muster. */
+export function stackIcon(s: ItemStack): string {
+  if (!s.design) return itemIcon(s.id);
+  const key = `${s.id} ${s.design}`;
+  const hit = stackCache.get(key);
+  if (hit) return hit;
+  const c = document.createElement('canvas');
+  c.width = c.height = 48;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(itemIconCanvas(s.id), 0, 0);
+  const cloth = designCanvas(s.design);
+  if (getItem(s.id)?.shield) {
+    // Rand und Buckel des Schilds bleiben sichtbar
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(24, 24, 15.5, 0, Math.PI * 2);
+    ctx.arc(24, 24, 5, 0, Math.PI * 2, true);
+    ctx.clip();
+    ctx.drawImage(cloth, 2, 0, 12, 12, 8, 8, 32, 32);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = '#4a443c';
+    ctx.fillRect(11, 6, 35, 27);
+    ctx.drawImage(cloth, 12, 7, 33, 25);
+  }
+  const url = c.toDataURL();
+  if (stackCache.size > 400) stackCache.clear();
+  stackCache.set(key, url);
   return url;
 }
 

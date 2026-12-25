@@ -68,7 +68,7 @@ export class WindowManager {
       return true;
     } else if (blockEntityTypeFor(id)) {
       const be = this.sim.getBlockEntity(x, y, z) ?? this.sim.ensureBlockEntity(x, y, z, id);
-      if (!be || be.type === 'tafel' || be.type === 'kochstelle' || be.type === 'seilrolle' || be.type === 'rahmen' || be.type === 'vitrine' || be.type === 'staender') return false;
+      if (!be || be.type === 'tafel' || be.type === 'kochstelle' || be.type === 'seilrolle' || be.type === 'rahmen' || be.type === 'vitrine' || be.type === 'staender' || be.type === 'fahne') return false;
       if (id === LOOT_CHEST) this.sim.goal(p, 'schatz');
       const win = new Window(be.type, this.nextId++);
       if (be.type === 'kessel') (['plant', 'agent', 'fuel', 'bottle', 'bottle', 'bottle'] as const).forEach((kind, i) => win.add(be.container, i, kind, 'other'));
@@ -441,6 +441,7 @@ export function combineAnvil(a: Slot, b: Slot): { result: ItemStack; cost: numbe
     const result: ItemStack = { id: a.id, count: 1 };
     if (damage) result.damage = damage;
     if (runes.length) result.runes = runes;
+    if (a.design ?? b.design) result.design = a.design ?? b.design;
     return { result, cost, used: 1 };
   }
   if (repairMaterial(a.id) !== b.id || !a.damage) return null;
