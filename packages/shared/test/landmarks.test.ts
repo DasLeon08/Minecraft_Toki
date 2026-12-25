@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { WORLD_HEIGHT } from '../src/constants';
 import { Biome, isSea } from '../src/gen/biomes';
-import { AIR_VENT, FORGE_HEARTH, QUENCH_BUCKET } from '../src/registry/blocksNacht';
+import { AIR_VENT, FORGE_HEARTH, QUENCH_BUCKET, RIDDLE, Riddle } from '../src/registry/blocksNacht';
 import { LANDMARK_KINDS, type Landmark, type LandmarkKind } from '../src/gen/landmarks';
 import { TerrainGenerator } from '../src/gen/terrain';
 import { AIR, ANVIL, BED, DEEP_GLIMM_ORE, defs, GLIMM_ORE, KETTLE, LADDER, LOOT_CHEST, SANDSTONE, SPAWNER, STAR_LENS, WATER } from '../src/registry/blocks';
@@ -78,7 +78,9 @@ describe('Wahrzeichen (Generator 4)', () => {
       }
       expect(loose).toEqual([]);
       const has = (ids: readonly number[]): number => ids.reduce((n, id) => n + (count.get(id) ?? 0), 0);
-      expect(has([LOOT_CHEST])).toBe({ wrack: 2, huette: 1, brunnen: 2, sternwarte: 3, halle: 2, schmiede: 2 }[kind]);
+      expect(has([LOOT_CHEST])).toBe({ wrack: 2, huette: 1, brunnen: 2, sternwarte: 3, halle: 2, schmiede: 2, eisturm: 0, echotempel: 0 }[kind]);
+      if (kind === 'eisturm') expect([has([RIDDLE[Riddle.LichtAus], RIDDLE[Riddle.LichtAn]]), has([RIDDLE[Riddle.Siegel]]), has(LADDER)]).toEqual([16, 2, 10]);
+      if (kind === 'echotempel') expect([has(RIDDLE.slice(Riddle.Echo, Riddle.EchoKlingt)), has([RIDDLE[Riddle.Lauschstein]])]).toEqual([5, 1]);
       if (kind === 'schmiede') expect([has([QUENCH_BUCKET[0]]), has([FORGE_HEARTH[0]]), has([ANVIL])]).toEqual([4, 1, 1]);
       if (kind === 'halle') expect([has(BED), has(KETTLE), has([AIR_VENT]) > 0]).toEqual([2, 1, true]);
       if (kind === 'sternwarte') expect([has(STAR_LENS), has(BED), has(KETTLE), has(LADDER)]).toEqual([1, 2, 1, 12]);

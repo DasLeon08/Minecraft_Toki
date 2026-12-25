@@ -44,6 +44,9 @@ import {
   PEARL,
   WATER_BUCKET,
   NOTE_ROLL,
+  FROST_STAFF,
+  ICE_BRICKS,
+  SINGING_BOWL,
 } from '../registry/items';
 import { TUNES } from './tunes';
 import { EMBER_STONE } from '../registry/blocksNacht';
@@ -99,6 +102,24 @@ const THEMES: Record<LootTheme, Entry[]> = {
     [RUNE_CRYSTAL, 5, 12, 7],
     [POWER_RAIL[0], 4, 10, 6],
     [LISTENER_FUR, 2, 5, 5],
+    [TOOLS.spitzhacke[3], 1, 1, 3, true],
+  ],
+  eisturm: [
+    [ICE_BRICKS, 12, 28, 8],
+    [LUMIT, 2, 5, 8],
+    [RUNE_CRYSTAL, 5, 12, 8],
+    [CRYSTAL_SHARD, 4, 10, 8],
+    [ELIXIRS.sprung.stark!, 1, 1, 6],
+    [NOTE_ROLL, 1, 1, 5],
+    [ARMOR.lumit[2], 1, 1, 3, true],
+  ],
+  echotempel: [
+    [GOLD_INGOT, 4, 10, 9],
+    [GOLD_COIN, 8, 20, 9],
+    [NOTE_ROLL, 1, 1, 8],
+    [LUMIT, 2, 4, 7],
+    [GOLD_APPLE, 1, 2, 6],
+    [ELIXIRS.nachtsicht.lang!, 1, 2, 7],
     [TOOLS.spitzhacke[3], 1, 1, 3, true],
   ],
   schmiede: [
@@ -185,6 +206,8 @@ const THEMES: Record<LootTheme, Entry[]> = {
 };
 
 const SURE: Partial<Record<LootTheme, ItemStack[]>> = {
+  eisturm: [{ id: FROST_STAFF, count: 1 }],
+  echotempel: [{ id: SINGING_BOWL, count: 1 }],
   gleis: [
     { id: RAIL[0], count: 4 },
     { id: CART, count: 1 },

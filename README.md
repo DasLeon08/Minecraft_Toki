@@ -26,6 +26,7 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 - *Fahnen*: Muster am Webstuhl selbst malen, Fahnen wehen mit dem Wind, hängen als Behang an der Wand und stehen auf der Karte; das Muster geht auch auf den Rundschild
 - *Spieldose*: eigene Melodien in Notenrollen stanzen (64 Schritte, zwölf Töne, drei Stimmen), alle hören mit und Tiere wippen im Takt; sechs eigene Stücke zum Finden
 - *Brummeln*: leuchtende Hummeln bestäuben Felder und füllen Wabenkörbe; die Blüten ringsum bestimmen, wie der Honig wirkt. Sie stechen nie. Aus Wachs entstehen Kerzen in acht Farben
+- *Rätselruinen*: Eisturm mit Lichterkreisen und Echotempel, der Melodien vorsingt; als Schätze Froststab (friert Gegner und Wasser ein) und Klangschale (zeigt Erze durch Wände). Dazu Eis, auf dem man rutscht
 
 **Neu in 0.6.1: Bewegungen**
 - Schlagen, Abbauen, Essen, Bogenspannen, Laufen, Schleichen, Treffer und Umfallen neu animiert, für Hand, Figuren und Kreaturen

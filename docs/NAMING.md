@@ -187,6 +187,9 @@ der Kampf dreht sich um Licht, das die Spieler entzünden und die Motte wieder f
 | Spieldose, Notenrolle | Melodien werden selbst gestanzt statt gesammelt; die sechs mitgelieferten Stücke sind eigene Kompositionen (`sim/tunes.ts`) |
 | Brummel, Wabenkorb | Pelzige Hummel mit Laternenbauch, sticht nie, zieht beleidigt aus; Strohkorb statt Kasten; Blüten bestimmen die Wirkung des Honigs (`mobs/brummel.ts`) |
 | Honigglas, Bienenwachs, Kerzen | Ernte aus dem Wabenkorb |
+| Eisturm, Frostlicht, Eissiegel | Rätselruine der Schneefelder; ein Licht schaltet seine Nachbarn mit um (`gen/ruins.ts`, `sim/riddles.ts`) |
+| Echotempel, Lauschstein, Echosteine | Rätselruine des Dschungels; Melodien nachspielen |
+| Froststab, Klangschale | Fundstücke der Ruinen mit Erholungszeit (`sim/relics.ts`) |
 | Gerichte | Gemüsesuppe, Bauerntopf, Jägertopf, Grillplatte, Fischsuppe, Meeresallerlei, Pilzpfanne, Kornbrei, Süsser Brei, Beerengrütze, Kräutertee, Festmahl, Zweifelhafte Brühe |
 
 Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –

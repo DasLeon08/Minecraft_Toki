@@ -1806,6 +1806,24 @@ body,
   display: none;
 }
 
+.slot .cooldown {
+  position: absolute;
+  inset: 3px;
+  background: rgba(150, 214, 248, 0.5);
+  transform-origin: top;
+  animation: cooldown linear both;
+  pointer-events: none;
+}
+
+@keyframes cooldown {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(0);
+  }
+}
+
 .hotbar .slot.offhand {
   position: absolute;
   right: calc(100% + 12px);

@@ -113,6 +113,7 @@ import {
   punchSlot,
   signEdit,
   hurtAt,
+  cooldowns,
   sleepInfo,
   worldRules,
   debugInfo,
@@ -670,6 +671,12 @@ export class Game {
       case 'notice':
         showNotice(ev.text);
         break;
+      case 'cooldown':
+        cooldowns.value = { ...cooldowns.value, [ev.item]: { at: performance.now(), ms: ev.ticks * TICK_SECONDS * 1000 } };
+        break;
+      case 'echo':
+        this.renderer.echo.show(ev.x, ev.y, ev.z, ev.list);
+        break;
       case 'goal':
         goalToast.value = ev.id;
         this.sound.play('levelUp');
@@ -944,6 +951,7 @@ export class Game {
     this.phase = 'loading';
     bossInfo.value = null;
     raidInfo.value = null;
+    cooldowns.value = {};
     this.suppressPause = true;
     loadingProgress.value = 0;
     loadingText.value = 'Die Sterne ziehen vorbei …';
@@ -1361,6 +1369,7 @@ export class Game {
     r.hazeRange = dusty ? 70 : storm > fog ? 24 : 36;
     r.sky.clear = Math.max(this.skyNow.meteors, this.skyNow.aurora);
     const wind = windAt(this.meta.seed, this.time, this.dayLengthTicks);
+    r.echo.update(dt);
     r.show.update(dt, this.seconds, r.camera.position, this.world, { ...this.skyNow, day, wind });
     r.show.glow(r.mobs.glows, r.camera.position, this.seconds);
     // Der Sturm schiebt, wer im Freien steht
@@ -1761,6 +1770,7 @@ export class Game {
     buildInfo.value = null;
     bossInfo.value = null;
     raidInfo.value = null;
+    cooldowns.value = {};
     this.planTool.dispose();
     burning.value = false;
     aiming.value = false;

@@ -110,6 +110,9 @@ export function randomTick(sim: Sim, x: number, y: number, z: number, id: number
       if (near < 3) sim.setBlock(x, y + 1, z, SEA_PLANT[4 + defs[id].state]);
       return;
     }
+    case 'raetsel':
+      sim.riddles.hush(x, y, z);
+      return;
     case 'kerze':
       // Im Regen geht sie aus
       if (sim.isRainingAt(x + 0.5, y + 1, z + 0.5)) sim.setBlock(x, y, z, CANDLE[defs[id].state - 3]);

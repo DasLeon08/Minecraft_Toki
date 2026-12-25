@@ -58,7 +58,7 @@ import {
   IS_OPAQUE,
   FLUID_KIND,
 } from '../registry/blocks';
-import { AIR_VENT, CLAM, clamState, CORAL, SEA_PLANT, ASH, ASH_BLOOM, BASALT, EMBER_STONE, GEYSER, LEAF_PILE, MAPLE_LEAVES, SINTER } from '../registry/blocksNacht';
+import { AIR_VENT, CLAM, clamState, CORAL, SEA_PLANT, ASH, ASH_BLOOM, BASALT, EMBER_STONE, GEYSER, ICE, LEAF_PILE, MAPLE_LEAVES, SINTER } from '../registry/blocksNacht';
 import { hashInts, Rng } from '../util/hash';
 import { Biome, GENERATOR_VERSION, isSea } from './biomes';
 import type { ColumnSample, WorldGenerator } from './generator';
@@ -128,6 +128,8 @@ export interface TerrainSample extends ColumnSample {
   river: number;
   /** Vulkanische Hitze (ab Generator 6): über 0,42 Geysirfeld, darüber Aschenland, Kegel und Krater. */
   hot: number;
+  /** So kalt, dass flaches Wasser und Flüsse zufrieren (ab Generator 6). */
+  icy: boolean;
 }
 
 export class TerrainGenerator implements WorldGenerator {
@@ -254,7 +256,7 @@ export class TerrainGenerator implements WorldGenerator {
       else if (h > 0.04) biome = v > 0.24 ? Biome.BirchGrove : Biome.Forest;
       else biome = v > 0.18 ? Biome.Meadow : Biome.Plains;
     }
-    return { height, biome, continentalness: c, mountain: steep, river, hot };
+    return { height, biome, continentalness: c, mountain: steep, river, hot, icy: !!this.fire && t < -0.36 && (biome === Biome.River || biome === Biome.Snowfields || (height >= SEA_LEVEL - 6 && height < SEA_LEVEL)) };
   }
 
   /** Bereiche, in denen Höhlen bis an die Oberfläche reichen dürfen (dort stehen keine Bäume). */
@@ -266,6 +268,7 @@ export class TerrainGenerator implements WorldGenerator {
     const out = new Uint16Array(COLUMN_VOLUME);
     const heights = new Int16Array(256);
     const biomes = new Uint8Array(256);
+    const icy = new Uint8Array(256);
     const x0 = cx * CHUNK_SIZE;
     const z0 = cz * CHUNK_SIZE;
     let maxHeight = 0;
@@ -276,6 +279,7 @@ export class TerrainGenerator implements WorldGenerator {
         const s = this.sample(x0 + x, z0 + z);
         const i2 = (z << 4) | x;
         biomes[i2] = s.biome;
+        icy[i2] = s.icy ? 1 : 0;
         heights[i2] = this.fillColumn(out, x, z, s, x0 + x, z0 + z);
         if (heights[i2] > maxHeight) maxHeight = heights[i2];
       }
@@ -290,7 +294,7 @@ export class TerrainGenerator implements WorldGenerator {
       for (let x = 0; x < 16; x++)
         for (let y = heights[(z << 4) | x] + 1; y <= SEA_LEVEL; y++) {
           const i = idx(x, y, z);
-          if (out[i] === AIR) out[i] = WATER;
+          if (out[i] === AIR) out[i] = y === SEA_LEVEL && icy[(z << 4) | x] ? ICE[0] : WATER;
         }
 
     if (this.fire) {

@@ -369,11 +369,13 @@ export const TINT = new Uint8Array(MAX_BLOCK_ID);
 export const RANDOM_TICKS = new Uint8Array(MAX_BLOCK_ID);
 export const GRAVITY = new Uint8Array(MAX_BLOCK_ID);
 export const CLIMBABLE = new Uint8Array(MAX_BLOCK_ID);
+export const SLIPPERY = new Uint8Array(MAX_BLOCK_ID);
 const WATER_HEIGHT = [14, 13, 11, 10, 8, 7, 5, 4, 14];
 const LAVA_HEIGHT = [14, 11, 8, 4, 0, 0, 0, 0, 14];
 for (const d of ALL_BLOCKS) {
   IS_OPAQUE[d.id] = d.opaque ? 1 : 0;
   IS_SOLID[d.id] = d.solid ? 1 : 0;
+  SLIPPERY[d.id] = d.slippery ? 1 : 0;
   LIGHT_FILTER[d.id] = d.opaque ? 15 : d.lightFilter;
   LIGHT_EMISSION[d.id] = d.lightEmission;
   SHAPE[d.id] = d.shape;

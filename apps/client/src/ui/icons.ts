@@ -96,7 +96,7 @@ export function itemIconCanvas(id: number): HTMLCanvasElement {
   const block = def?.block !== undefined ? BLOCKS[displayState(def.block)] : undefined;
   if (!def) {
     // unbekannt: leer
-  } else if (!block || (id >= 256 && block.shape !== Shape.Cube && block.kind !== 'kerze') || block.icon >= 0 || block.shape === Shape.Cross || block.shape === Shape.Torch || block.shape === Shape.Crop || block.kind === 'ladder') {
+  } else if (!block || (id >= 256 && block.shape !== Shape.Cube && block.kind !== 'kerze' && block.kind !== 'raetsel') || block.icon >= 0 || block.shape === Shape.Cross || block.shape === Shape.Torch || block.shape === Shape.Crop || block.kind === 'ladder') {
     ctx.drawImage(texCanvas(def.icon, 1), 4, 4, 40, 40);
   } else if (block.kind === 'door') {
     // Beide Hälften übereinander, schmal wie eine Tür

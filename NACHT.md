@@ -5,9 +5,13 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 
 ## Ideenliste (nach Nutzen sortiert)
 
-17. **Rätselruinen** – Dschungelruine und Eisturm (nur neue Welten)
-18. **Neue Tagesaufgaben** – darunter Rennen mit Kahn und Lore
-19. **Leuchtraketen** – Feuerwerk aus Papier, Sporenpulver und Blüten, mit Sternsplittern als Sternenregen
+18. **Neue Tagesaufgaben** – darunter Rennen mit Kahn und Lore, damit die Tagesliste abwechslungsreicher wird
+19. **Kamera** – macht kleine Pixelbilder von dem, was man sieht; sie hängen im Schaurahmen oder stecken im Album
+20. **Schlitten** – bergab über Schnee und Eis, zu zweit, mit Schwung und Sprüngen
+21. **Fahnenraub** – Mehrspieler-Spiel mit den eigenen Fahnen: zwei Mannschaften, Glocke läutet zum Start
+22. **Leuchtraketen** – Feuerwerk aus Papier, Sporenpulver und Blüten, mit Sternsplittern als Sternenregen
+23. **Zielscheiben** – zum Üben mit dem Bogen; je näher der Mitte, desto stärker das Glimmsignal
+24. **Murmelbahn** – Rinnen, Weichen und Kugeln, die am Ende etwas auslösen
 
 ## Erledigt
 
@@ -139,6 +143,17 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
     Nebenbei behoben: Ein Bauplan mit bepflanztem Blumentopf kostete nur den leeren Topf. So liessen sich Kakteen und
     Setzlinge vermehren. Jetzt zählt die Pflanze mit.
 
+17. **Rätselruinen** – zwei neue Bauwerke in neuen Welten, beide ohne Kampf:
+    - Der *Eisturm* in den Schneefeldern hat drei Stockwerke mit je einem Kreis aus *Frostlichtern*. Wer eines berührt,
+      schaltet auch die beiden Nachbarn um. Brennt der ganze Kreis, zerspringt das Eissiegel über der Leiter.
+    - Der *Echotempel* im Dschungel singt drei Melodien vor, die man mit fünf Echosteinen nachspielt. Die Steine leuchten
+      dabei, es geht also auch ohne Ton. Dann öffnet sich die Rückwand.
+    - Schätze: Der *Froststab* lässt Gegner sechs Sekunden erstarren und friert einen Steg übers Wasser. Die *Klangschale*
+      lässt Erze und Truhen durch die Wände aufleuchten. Beide brauchen danach eine Pause, die Schnellleiste zeigt sie an
+      (auch beim Horn des Nachtvogts). Frostlichter und Echosteine darf man mitnehmen.
+    - Dazu *Eis*: Flüsse und flaches Wasser frieren in kalten Gegenden zu, und man rutscht darauf. Vier Eis ergeben Eisziegel.
+    *Testen:* In der Welt «Tal» steht der Turm bei 280 / −200, der Tempel bei −232 / −248.
+
 ## Fragen an Leon
 
 Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
@@ -175,3 +190,7 @@ Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
   herumreissen, wenn man die Maus länger nicht bewegt hatte. Beides fand der Browser-Test, beides ist behoben.
 - Frisch gehackter trockener Acker konnte schon nach wenigen Sekunden wieder zu Erde werden, noch vor dem Säen. Er bleibt
   jetzt mindestens anderthalb Minuten bestehen. Ich hielt den Fehlschlag im Browser-Test zuerst für ein Lastproblem.
+- Eis: Unter der Eisdecke zeichnete das Spiel zusätzlich die Wasseroberfläche, das gab dunkle Streifen an Spaltengrenzen.
+  Behoben, man sieht jetzt durch das Eis bis auf den Grund.
+- Nach sehr weiten Teleports steht das Bild auf der Testmaschine ohne Grafikkarte manchmal mehrere Sekunden. Der Stand
+  vor den Ruinen macht am selben Ort dasselbe (einmal 7 Sekunden). Auf einem echten Gerät habe ich es nicht prüfen können.

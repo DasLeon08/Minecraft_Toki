@@ -1,5 +1,5 @@
 /** Ein fallengelassenes Item in der Welt (Schwerkraft, Kollision, Aufsammeln). */
-import { isWater } from '../registry/blocks';
+import { isWater, SLIPPERY } from '../registry/blocks';
 import { AABB } from '../physics/aabb';
 import { solidBoxes } from '../physics/move';
 import type { World } from '../world/World';
@@ -50,7 +50,7 @@ export class ItemEntity {
       this.vz *= 0.9;
     } else this.vy -= 0.04;
     this.move(world);
-    const slip = this.onGround ? 0.6 * 0.98 : 0.98;
+    const slip = this.onGround ? (SLIPPERY[world.getBlock(Math.floor(this.x), Math.floor(this.y - 0.05), Math.floor(this.z))] ? 0.96 : 0.6 * 0.98) : 0.98;
     this.vx *= slip;
     this.vz *= slip;
     this.vy *= 0.98;

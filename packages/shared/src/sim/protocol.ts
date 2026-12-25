@@ -168,7 +168,7 @@ export type SoundName =
   | 'horn'
   | 'chime';
 
-export type ParticleKind = 'break' | 'hit' | 'crit' | 'smoke' | 'spores' | 'heart' | 'splash' | 'flame' | 'crumble' | 'rune' | 'land' | 'growth' | 'explosion' | 'note' | 'steam' | 'leaf' | 'ash' | 'bubble';
+export type ParticleKind = 'break' | 'hit' | 'crit' | 'smoke' | 'spores' | 'heart' | 'splash' | 'flame' | 'crumble' | 'rune' | 'land' | 'growth' | 'explosion' | 'note' | 'steam' | 'leaf' | 'ash' | 'bubble' | 'frost';
 
 export type WeatherKind = 0 | 1 | 2;
 
@@ -194,6 +194,10 @@ export type ServerEvent =
   | { t: 'rules'; rules: WorldRules }
   | { t: 'sleep'; sleeping: number; total: number }
   | { t: 'notice'; text: string }
+  /** Ein Gegenstand muss sich erholen: Die Schnellleiste zeigt, wie lange noch. */
+  | { t: 'cooldown'; item: number; ticks: number }
+  /** Klangschale: Was der Klang ringsum gefunden hat, [x, y, z, Block]. */
+  | { t: 'echo'; x: number; y: number; z: number; list: [number, number, number, number][] }
   | { t: 'goal'; id: string }
   /** `mob` = Kreaturentyp für artspezifische Laute. */
   | { t: 'sound'; name: SoundName; x: number; y: number; z: number; block?: number; mob?: number; pitch?: number }

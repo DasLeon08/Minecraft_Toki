@@ -259,6 +259,10 @@ export class BlockActions {
       useHive(sim, p, x, y, z);
       return;
     }
+    if (d.kind === 'raetsel') {
+      sim.riddles.use(p, x, y, z, d.state);
+      return;
+    }
     if (d.kind === 'kerze') {
       this.useCandle(p, x, y, z, id);
       return;

@@ -3,7 +3,7 @@
  * Die Werte sind auf ein vertrautes, präzises Sandbox-Gefühl abgestimmt:
  * Gehen ≈ 4,3 m/s, Sprinten ≈ 5,6 m/s, Sprunghöhe ≈ 1,25 Blöcke.
  */
-import { CLIMBABLE, FLUID_KIND } from '../registry/blocks';
+import { CLIMBABLE, FLUID_KIND, SLIPPERY } from '../registry/blocks';
 import type { World } from '../world/World';
 import { AABB } from './aabb';
 import { collides, moveBox } from './move';
@@ -18,6 +18,11 @@ const GRAVITY = 0.08;
 const AIR_DRAG = 0.98;
 const GROUND_SLIP = 0.6 * 0.91;
 const AIR_SLIP = 0.91;
+/** Auf Eis. */
+export const ICE_SLIP = 0.98 * 0.91;
+
+/** Steht jemand mit dieser Fusshöhe auf einem glatten Block? */
+export const onIce = (world: World, x: number, y: number, z: number): boolean => SLIPPERY[world.getBlock(Math.floor(x), Math.floor(y - 0.05), Math.floor(z))] === 1;
 const WALK = 0.1;
 const SPRINT = 0.13;
 const JUMP = 0.42;
@@ -164,7 +169,7 @@ export class PlayerBody {
       }
       this.fallDistance = 0;
     } else {
-      const slip = this.onGround ? GROUND_SLIP : AIR_SLIP;
+      const slip = this.onGround ? (onIce(world, this.x, this.y, this.z) ? ICE_SLIP : GROUND_SLIP) : AIR_SLIP;
       const speed = (this.sprinting ? SPRINT : WALK) * (1 + 0.2 * (input.haste ?? 0));
       const accel = this.onGround ? speed * (0.16277136 / (slip * slip * slip)) : this.sprinting ? 0.026 : 0.02;
       if (input.jump && this.onGround) {

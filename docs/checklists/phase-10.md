@@ -19,6 +19,7 @@
 - [x] Fahnen: Muster übersteht Welt, Speichern, Tasche und Amboss, kaputte Muster fallen weg, Weben kostet einen Faden, Mast und Behang, Karte; Malfenster am Handy hoch und quer; zu zweit geprüft, auch Weben als Gast
 - [x] Spieldose: Melodie übersteht Speichern und Tasche, Unsinn wird abgelehnt, läuft nach acht Durchgängen ab, mit Signal endlos, spielt nach dem Laden weiter, hört beim Abbauen auf; zu zweit und am Handy geprüft
 - [x] Brummeln: füttern, einziehen, bestäuben, nachts und bei Regen im Korb, Volk wächst bis drei, Honig nach Blüten, grobes Ernten kostet eine Bewohnerin, Abbauen lässt alle frei; Kerzen anzünden, löschen, Regen
+- [x] Rätselruinen: jede Stellung der Lichterkreise lösbar, Melodien auch ohne Ton zu erkennen, Truhe erscheint erst nach der Lösung, Abstand zu anderen Bauwerken, Froststab und Klangschale mit Pause, Eis rutscht, Flüsse frieren zu
 
 ## Manuell
 

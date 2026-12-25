@@ -159,3 +159,5 @@ export const shareState = signal<ShareState>('off');
 export const mapPoints = signal<Waypoint[]>([]);
 /** Zeitpunkt des letzten Treffers (für den roten Rand). */
 export const hurtAt = signal(0);
+/** Gegenstände, die sich gerade erholen: seit wann und wie lange (Millisekunden). */
+export const cooldowns = signal<Record<number, { at: number; ms: number }>>({});

@@ -799,7 +799,7 @@ export function reactsTo(type: number, held: number): boolean {
 }
 
 /** Anzeige-Flags im Snapshot. */
-export const MobFlag = { Baby: 1, Sheared: 2, Fire: 4, Angry: 8, Dying: 16, Grazing: 32, Love: 64, Sitting: 128 } as const;
+export const MobFlag = { Baby: 1, Sheared: 2, Fire: 4, Angry: 8, Dying: 16, Grazing: 32, Love: 64, Sitting: 128, Frozen: 256 } as const;
 
 /** [id, typ, x, y, z, yaw, kopfYaw, kopfPitch, flags, variante, aufgebläht 0–10, verletzt 0/1] */
 export type MobSnapshot = [number, number, number, number, number, number, number, number, number, number, number, number];

@@ -10,7 +10,7 @@ import { PixelText } from './PixelText';
 import { mealText } from './PotInfo';
 import { RecipeBook } from './RecipeBook';
 import { AnvilInfo, KettleHelp, RuneOffers, OrderCard, TradeList } from './SpecialWindows';
-import { byInput, playerState, selectedSlot, textureVersion, touchMode, windowState } from './state';
+import { byInput, cooldowns, playerState, selectedSlot, textureVersion, touchMode, windowState } from './state';
 
 function Durability({ stack }: { stack: NonNullable<Slot> }) {
   const max = maxDurability(stack.id);
@@ -517,6 +517,14 @@ function holdToDrop(e: PointerEvent, slot: number): void {
   for (const t of ['pointerup', 'pointercancel'] as const) document.addEventListener(t, stop);
 }
 
+/** Dunkler Schleier, der von unten nach oben schwindet, während sich ein Gegenstand erholt. */
+function Cooldown({ id }: { id: number }) {
+  const c = cooldowns.value[id];
+  const gone = c ? performance.now() - c.at : 0;
+  if (!c || gone >= c.ms) return null;
+  return <span class="cooldown" key={c.at} style={{ animationDuration: `${c.ms}ms`, animationDelay: `${-gone}ms` }} />;
+}
+
 /** Hotbar aus dem Spielerinventar (Plätze 0–8), links daneben die Nebenhand. */
 export function Hotbar() {
   void textureVersion.value;
@@ -534,6 +542,7 @@ export function Hotbar() {
       {slots.map((stack, i) => (
         <div key={i} class={`slot ${i === sel ? 'active' : ''}`} onClick={() => currentGame()?.selectSlot(i)} onPointerDown={(e) => e.pointerType === 'touch' && stack && holdToDrop(e, i)} onContextMenu={(e) => e.preventDefault()}>
           <ItemView stack={stack} />
+          {stack && <Cooldown id={stack.id} />}
           <span class="num">{i + 1}</span>
         </div>
       ))}

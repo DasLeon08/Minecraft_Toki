@@ -627,6 +627,15 @@ function exposeTestHooks(): void {
       const t = decodeTune(text);
       return { tempo: t.tempo, bars: t.bars, notes: t.cells.reduce((n, c) => n + (c ? 1 : 0), 0) };
     },
+    /** Augen des Spielers, wie sie zielen. */
+    eye() {
+      const b = game!.player.body;
+      return { x: b.x, y: b.y + b.eyeHeight, z: b.z };
+    },
+    /** Funde der Klangschale, die gerade leuchten. */
+    echoes() {
+      return game?.renderer.echo.count ?? 0;
+    },
     music() {
       return game?.renderer.mobs.beats.length ?? 0;
     },

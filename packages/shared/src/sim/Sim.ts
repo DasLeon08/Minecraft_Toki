@@ -16,6 +16,8 @@ import { EMBER_STONE, LEAF_PILE, ROPE, SEA_PLANT } from '../registry/blocksNacht
 import { ventBelow } from '../physics/geyser';
 import { feedBrummel, openHive, tickHives } from '../mobs/brummel';
 import { Exhibits } from './exhibits';
+import { useBowl, useFrost } from './relics';
+import { Riddles } from './riddles';
 import { MusicBoxes } from './musicbox';
 import { weave } from './weaving';
 import { Forge } from './forge';
@@ -204,6 +206,7 @@ export class Sim {
   readonly raids = new Raids(this);
   readonly caravan = new Caravan(this);
   readonly forge = new Forge(this);
+  readonly riddles = new Riddles(this);
   /** Frisch gehackte Felder → Tick (gilt nur, solange die Welt läuft). */
   readonly tilled = new Map<number, number>();
   readonly exhibits = new Exhibits(this);
@@ -579,6 +582,11 @@ export class Sim {
         }
         if (getItem(p.heldId() ?? 0)?.horn) {
           this.raids.blow(p);
+          break;
+        }
+        if (getItem(p.heldId() ?? 0)?.relic) {
+          if (getItem(p.heldId()!)!.relic === 'frost') useFrost(this, p);
+          else useBowl(this, p);
           break;
         }
         if (getItem(p.heldId() ?? 0)?.sketch) {
@@ -1473,6 +1481,7 @@ export class Sim {
     this.raids.tick();
     this.caravan.tick();
     this.forge.tick();
+    this.riddles.tick();
     this.boxes.tick();
     while (this.noises.length && this.tickCount - this.noises[0].tick > 40) this.noises.shift();
     this.tickStructures();

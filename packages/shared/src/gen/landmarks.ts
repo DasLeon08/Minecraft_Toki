@@ -43,14 +43,15 @@ import {
 } from '../registry/blocks';
 import { hashInts, Rng } from '../util/hash';
 import { Biome, isSea } from './biomes';
+import { drawEchoTemple, drawIceTower } from './ruins';
 import { drawWorkshop, workshopRoom, type WorkshopRoom } from './workshop';
 import type { BlockWriter, TerrainGenerator } from './terrain';
 
-export type LandmarkKind = 'wrack' | 'huette' | 'brunnen' | 'sternwarte' | 'werkstatt' | 'halle' | 'schmiede';
+export type LandmarkKind = 'wrack' | 'huette' | 'brunnen' | 'sternwarte' | 'werkstatt' | 'halle' | 'schmiede' | 'eisturm' | 'echotempel';
 
 /** Reihenfolge steht in Spielständen (Aufträge): nur hinten anhängen. */
-export const LANDMARK_KINDS: readonly LandmarkKind[] = ['wrack', 'huette', 'brunnen', 'sternwarte', 'werkstatt', 'halle', 'schmiede'];
-export const LANDMARK_NAMES: Record<LandmarkKind, string> = { wrack: 'Schiffswrack', huette: 'Waldhütte', brunnen: 'Wüstenbrunnen', sternwarte: 'Sternwarte', werkstatt: 'Alter Schornstein', halle: 'Versunkene Halle', schmiede: 'Glutschmiede' };
+export const LANDMARK_KINDS: readonly LandmarkKind[] = ['wrack', 'huette', 'brunnen', 'sternwarte', 'werkstatt', 'halle', 'schmiede', 'eisturm', 'echotempel'];
+export const LANDMARK_NAMES: Record<LandmarkKind, string> = { wrack: 'Schiffswrack', huette: 'Waldhütte', brunnen: 'Wüstenbrunnen', sternwarte: 'Sternwarte', werkstatt: 'Alter Schornstein', halle: 'Versunkene Halle', schmiede: 'Glutschmiede', eisturm: 'Eisturm', echotempel: 'Echotempel' };
 
 export interface Landmark {
   kind: LandmarkKind;
@@ -75,6 +76,8 @@ const PLAN: [LandmarkKind, number, number, number, number, number?][] = [
   ['werkstatt', 20, 1105, 0.95, 45, 5],
   ['halle', 18, 1106, 0.9, 13, 6],
   ['schmiede', 20, 1107, 1, 14, 6],
+  ['eisturm', 20, 1108, 1, 11, 6],
+  ['echotempel', 20, 1109, 1, 11, 6],
 ];
 
 const DX = [0, 1, 0, -1];
@@ -111,8 +114,8 @@ export class LandmarkPlanner {
     const [, size, salt, chance, radius] = PLAN.find((p) => p[0] === kind)!;
     const rng = new Rng(hashInts(this.gen.seed, rx, rz, salt));
     if (rng.next() > chance) return null;
-    // Aschenland ist selten und klein: dort lohnt sich gründlicheres Suchen
-    const tries = kind === 'schmiede' ? 70 : 8;
+    // Manche Biome sind selten: dort lohnt sich gründlicheres Suchen
+    const tries = kind === 'schmiede' ? 70 : kind === 'eisturm' || kind === 'echotempel' ? 40 : 8;
     for (let attempt = 0; attempt < tries; attempt++) {
       const x = (rx * size + rng.int(1, size - 2)) * 16 + 8;
       const z = (rz * size + rng.int(1, size - 2)) * 16 + 8;
@@ -138,6 +141,8 @@ export class LandmarkPlanner {
       }
       if (s.height <= SEA_LEVEL + 1 || s.river > 0.05) continue;
       if (kind === 'huette' && ![Biome.Forest, Biome.Taiga, Biome.BirchGrove].includes(s.biome)) continue;
+      if (kind === 'eisturm' && s.biome !== Biome.Snowfields) continue;
+      if (kind === 'echotempel' && s.biome !== Biome.Jungle) continue;
       if (kind === 'brunnen' && s.biome !== Biome.Desert) continue;
       if (kind === 'sternwarte' && [Biome.Ocean, Biome.Beach, Biome.Swamp, Biome.Jungle, Biome.Desert].includes(s.biome)) continue;
       // Ebener Bauplatz: Höhen ringsum vergleichen
@@ -155,9 +160,18 @@ export class LandmarkPlanner {
       // Nicht in ein Dorf hineinbauen
       const v = this.gen.structures.findVillage(x, z, 1);
       if (v && Math.hypot(v.x - x, v.z - z) < 34 + radius + 4) continue;
+      if ((kind === 'eisturm' || kind === 'echotempel') && this.crowded(x, z, radius)) continue;
       return { kind, x, y: kind === 'sternwarte' ? Math.round((min + max) / 2) : s.height, z, rot, seed, radius, turf: s.biome === Biome.Snowfields ? SNOWY_GRASS : GRASS };
     }
     return null;
+  }
+
+  /** Steht hier schon ein älteres Wahrzeichen? (Deren Lage hängt nie von den Ruinen ab.) */
+  private crowded(x: number, z: number, radius: number): boolean {
+    return (['huette', 'brunnen', 'sternwarte', 'werkstatt', 'schmiede'] as const).some((k) => {
+      const l = this.find(k, x, z, 1);
+      return !!l && Math.hypot(l.x - x, l.z - z) < radius + (k === 'werkstatt' ? 5 : l.radius) + 6;
+    });
   }
 
   private *near(x: number, z: number, reach: number): Generator<Landmark> {
@@ -225,7 +239,9 @@ export class LandmarkPlanner {
 
   apply(w: BlockWriter): void {
     for (const l of this.near(w.x0 + 8, w.z0 + 8, 9)) {
-      if (l.kind === 'halle') this.hall(w, l);
+      if (l.kind === 'eisturm') drawIceTower(w, l);
+      else if (l.kind === 'echotempel') drawEchoTemple(w, l);
+      else if (l.kind === 'halle') this.hall(w, l);
       else if (l.kind === 'schmiede') this.smithy(w, l);
       else if (l.kind === 'wrack') this.wreck(w, l);
       else if (l.kind === 'huette') this.hut(w, l);

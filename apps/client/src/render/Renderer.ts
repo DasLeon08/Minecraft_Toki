@@ -15,6 +15,7 @@ import { ObjectRenderer } from './ObjectRenderer';
 import { SignRenderer } from './SignRenderer';
 import { Particles } from './Particles';
 import { RopeRenderer } from './RopeRenderer';
+import { EchoRenderer } from './EchoRenderer';
 import { SkyShow } from './SkyShow';
 import { Weather } from './Weather';
 import type { LightEnv } from './entityLight';
@@ -53,6 +54,7 @@ export class Renderer {
   readonly particles = new Particles();
   readonly weather = new Weather();
   readonly show = new SkyShow();
+  readonly echo: EchoRenderer;
   readonly ropes = new RopeRenderer();
   /** Sichtweite im dichtesten Dunst (Nebel bzw. Sandsturm). */
   hazeRange = 34;
@@ -144,6 +146,7 @@ export class Renderer {
     this.highlight.visible = false;
     this.highlight.renderOrder = 4;
     this.scene.add(this.highlight);
+    this.echo = new EchoRenderer(this.scene);
     this.breakOverlay = new BreakOverlay(u);
     this.scene.add(this.breakOverlay.mesh, this.items.group, this.objects.group, this.lids.group, this.kitchens.group, this.exhibits.group, this.flags.group, this.figures.mesh, this.particles.points, this.weather.group, this.show.group, this.signs.group);
 
@@ -307,6 +310,7 @@ export class Renderer {
     this.particles.dispose();
     this.weather.dispose();
     this.show.dispose();
+    this.echo.clear();
     this.signs.dispose();
     this.hand.dispose();
     this.models.dispose();

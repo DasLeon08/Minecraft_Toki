@@ -117,7 +117,8 @@ export class MobRenderer {
       if (pin && pin.id === v.next[0]) [v.x, v.y, v.z, v.yaw] = [pin.x, pin.y, pin.z, pin.yaw];
       const flags = v.next[8];
       const scale = flags & MobFlag.Baby ? 0.55 : v.next[1] === MobType.Glutfalter ? 0.7 : v.next[1] === MobType.Irrlicht ? 1.7 : 1;
-      const speed = Math.hypot(v.x - px, v.z - pz) / Math.max(1e-3, dt);
+      const frozen = (flags & MobFlag.Frozen) !== 0;
+      const speed = frozen ? 0 : Math.hypot(v.x - px, v.z - pz) / Math.max(1e-3, dt);
       v.walk += Math.min(speed, 8) * dt * (3.4 / scale) * (def.height < 1 ? 1.4 : 1);
       v.swing += (Math.min(1, speed / 2.2) - v.swing) * Math.min(1, dt * 10);
       stepGait(v, flags & MobFlag.Dying ? 0 : speed, dt, flags & MobFlag.Baby ? 2 : 1);
@@ -144,7 +145,8 @@ export class MobRenderer {
         crouch: v.duck,
         headYaw: v.prev[6] + (v.next[6] - v.prev[6]) * k,
         headPitch: v.prev[7] + (v.next[7] - v.prev[7]) * k,
-        time: seconds + v.next[0] * 1.7,
+        // Eingefroren steht auch das Atmen still
+        time: (frozen ? 0 : seconds) + v.next[0] * 1.7,
         attack: v.attack,
         swell,
         sheared: (flags & MobFlag.Sheared) !== 0,
@@ -171,6 +173,11 @@ export class MobRenderer {
       if (flags & MobFlag.Fire) {
         this.light[0] = Math.max(this.light[0], 1);
         this.light[1] = Math.max(this.light[1], 0.6);
+      }
+      if (frozen) {
+        this.light[0] = this.light[0] * 0.45 + 0.08;
+        this.light[1] = this.light[1] * 0.8 + 0.16;
+        this.light[2] = this.light[2] * 0.9 + 0.5;
       }
       if (v.next[1] === MobType.Irrlicht) this.glows.push([v.x, v.y + 0.55, v.z]);
       const flash = v.hurt > 0 || v.dying > 0 ? 0.42 : swell > 0 && Math.sin(seconds * 26) > 0 ? -0.55 * swell : 0;

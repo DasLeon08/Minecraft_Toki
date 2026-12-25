@@ -4,7 +4,7 @@ import { CaveZone } from '../gen/caves';
 import { geyserAt } from '../physics/geyser';
 import { GEYSER } from '../registry/blocksNacht';
 import { startleListener } from './listener';
-import { FLUID_KIND, GRASS, IRON_BLOCK, IS_OPAQUE, OAK_PLANKS, SNOWY_GRASS } from '../registry/blocks';
+import { GLASS, FLUID_KIND, GRASS, IRON_BLOCK, IS_OPAQUE, OAK_PLANKS, SNOWY_GRASS } from '../registry/blocks';
 import { Rune, runeLevel } from '../sim/runes';
 import { EGG, getItem } from '../registry/items';
 import type { PlayerState } from '../sim/PlayerState';
@@ -119,6 +119,16 @@ export class MobManager {
       if (m.def.brain === 'gefaehrt') {
         sim.vehicles.tick(m);
         this.environment(m, day);
+        continue;
+      }
+      if (m.frozen > 0) {
+        // Eingefroren: denkt und handelt nicht, fällt aber wie immer. Solange das Eis hält, brennt nichts
+        m.frozen--;
+        m.moveSpeed = 0;
+        m.jump = m.climb = false;
+        m.physics(sim.world);
+        this.environment(m, false);
+        m.fire = 0;
         continue;
       }
       if (m.age < 0) m.age++;
@@ -261,6 +271,13 @@ export class MobManager {
       sim.particles('smoke', m.x, m.y + 0.3, m.z, 6);
       if (by) sim.notice(by, 'Das Irrlicht erschrickt und verlischt.');
       return false;
+    }
+    if (m.frozen > 0 && by) {
+      // Das Eis springt, und der Treffer sitzt tief
+      m.frozen = 0;
+      amount *= 1.5;
+      sim.particles('frost', m.x, m.y + m.height / 2, m.z, 16);
+      sim.sound('break', m.x, m.y + 0.6, m.z, GLASS);
     }
     m.health -= amount;
     m.hurtTime = 10;

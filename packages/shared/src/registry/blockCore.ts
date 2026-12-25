@@ -113,7 +113,8 @@ export type BlockKind =
   | 'webstuhl'
   | 'spieldose'
   | 'wabenkorb'
-  | 'kerze';
+  | 'kerze'
+  | 'raetsel';
 
 /** Einfärbung nach Biom: 0 = keine, 1 = Gras, 2 = Laub. */
 export type TintKind = 0 | 1 | 2;
@@ -177,6 +178,7 @@ export interface BlockDef {
   base: number;
   state: number;
   /** Daran kann man hochklettern. */
+  slippery: boolean;
   climbable: boolean;
   /** Fällt ohne Unterlage (Sand, Kies). */
   gravity: boolean;
@@ -226,6 +228,8 @@ export interface BlockInput {
   base?: number;
   state?: number;
   climbable?: boolean;
+  /** Man rutscht darauf. */
+  slippery?: boolean;
   gravity?: boolean;
   randomTicks?: boolean;
   tint?: TintKind;
@@ -297,6 +301,7 @@ export function define(id: number, input: BlockInput): number {
     base: input.base ?? id,
     state: input.state ?? 0,
     climbable: input.climbable ?? false,
+    slippery: input.slippery ?? false,
     gravity: input.gravity ?? false,
     randomTicks: input.randomTicks ?? false,
     tint: input.tint ?? 0,

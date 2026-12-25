@@ -207,6 +207,8 @@ export class PlayerState {
   zipped = 0;
   /** Tick, in dem zuletzt das Horn geblasen wurde. */
   hornAt = -10000;
+  /** Fundstücke: Item → Tick, ab dem sie wieder wirken. */
+  readonly cooldowns = new Map<number, number>();
   /** Seilrolle, an der ein angefangenes Seil festgemacht ist. */
   ropeFrom: [number, number, number] | null = null;
   /** Senkrechte Bewegung im letzten Tick (für kritische Treffer). */

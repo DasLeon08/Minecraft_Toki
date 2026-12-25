@@ -492,6 +492,11 @@ export const TEXTURE_NAMES = [
   'wabenkorb',
   'honigglas',
   'wachs',
+  'eis',
+  'eisziegel',
+  'echostein',
+  'froststab',
+  'klangschale',
 ] as const;
 
 export type TextureName = (typeof TEXTURE_NAMES)[number];

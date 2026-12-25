@@ -266,6 +266,7 @@ export class Raids {
     const wait = p.hornAt + 1200 - sim.tickCount;
     if (wait > 0) return sim.notice(p, `Dir fehlt noch die Luft. Warte ${Math.ceil(wait / 20)} Sekunden.`);
     p.hornAt = sim.tickCount;
+    sim.emit({ t: 'cooldown', item: p.heldId() ?? 0, ticks: 1200 }, p.id);
     sim.sound('horn', p.x, p.y + 1.6, p.z);
     sim.noise(p.x, p.y, p.z, 40, p.id);
     if (!this.active && this.enabled && sim.isNight() && sim.rules.difficulty > 0)

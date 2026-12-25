@@ -522,3 +522,82 @@ export const CANDLE = defineStates(247, 48, (s) => {
     mapColor: 0xe8e0c8,
   };
 });
+
+// ---------------------------------------------------------------------------
+// Eis und Rätselruinen (gen/ruins.ts, sim/riddles.ts)
+// ---------------------------------------------------------------------------
+/** 0 = blankes Eis, 1 = Eisziegel. Auf beidem rutscht man. */
+export const ICE = defineStates(248, 2, (s) => ({
+  key: 'eis',
+  name: s ? 'Eisziegel' : 'Eis',
+  all: s ? 'eisziegel' : 'eis',
+  ...(s ? {} : { layer: RenderLayer.Translucent, opaque: false, cullSame: true, lightFilter: 1 }),
+  slippery: true,
+  hardness: s ? 0.8 : 0.4,
+  tool: 'spitzhacke' as const,
+  inCatalog: s === 0,
+  mapColor: s ? 0xb4d8f0 : 0x9cccf4,
+}));
+
+/** Zustände des Rätselblocks 249. Was in einer Ruine noch zum Rätsel gehört, lässt sich nicht abbauen. */
+export const Riddle = {
+  LichtAus: 0,
+  LichtAn: 1,
+  /** Frostlicht zum Mitnehmen: aus und an. */
+  LampeAus: 2,
+  LampeAn: 3,
+  /** Fünf Echosteine, danach dieselben klingend. */
+  Echo: 4,
+  EchoKlingt: 9,
+  Lauschstein: 14,
+  LauschtVor: 15,
+  LauschGeloest: 16,
+  /** Echosteine zum Mitnehmen, danach dieselben klingend. */
+  Klang: 17,
+  KlangKlingt: 22,
+  /** Versperrt im Eisturm die Leiter. */
+  Siegel: 27,
+} as const;
+const GEM = ['wolle_rot', 'wolle_gelb', 'wolle_gruen', 'wolle_blau', 'wolle_violett'] as const;
+const TONE_NAME = ['Roter', 'Gelber', 'Grüner', 'Blauer', 'Violetter'];
+const BOWL: Box[] = [[5, 0, 5, 11, 2, 11], [7, 2, 7, 9, 5, 9], [4, 5, 4, 12, 8, 12]];
+const PILLAR: Box[] = [[1, 0, 1, 15, 3, 15], [2, 3, 2, 14, 13, 14], [1, 13, 1, 15, 16, 15]];
+export const RIDDLE = defineStates(249, 28, (s) => {
+  const base = { shape: Shape.Box, opaque: false, tool: 'spitzhacke' as const, kind: 'raetsel' as const, inCatalog: false, interactive: true };
+  if (s < 4) {
+    const lit = s === Riddle.LichtAn || s === Riddle.LampeAn;
+    return {
+      ...base,
+      key: 'frostlicht',
+      name: 'Frostlicht',
+      all: 'eisziegel',
+      // Schale auf einem Fuss; brennt sie, steht eine Flamme aus Eis darin
+      boxes: [...BOWL, ...((lit ? [[5, 8, 5, 11, 12, 11], [6, 12, 6, 10, 15, 10]] : [[7, 8, 7, 9, 10, 9]]) as Box[])],
+      boxTex: [undefined, 'polierter_tiefenstein', undefined, lit ? 'kristall_tuerkis' : 'eis', lit ? 'kristall_tuerkis' : undefined],
+      lightEmission: lit ? 12 : 0,
+      hardness: s < Riddle.LampeAus ? -1 : 0.6,
+      mapColor: 0x8adcf0,
+    };
+  }
+  if (s === Riddle.Siegel) return { ...base, key: 'eissiegel', name: 'Eissiegel', all: 'eis', boxes: [[0, 0, 0, 16, 16, 16], [3, 16, 7, 13, 17, 9], [7, 16, 3, 9, 17, 13]], boxTex: [undefined, 'kristall_tuerkis', 'kristall_tuerkis'], hardness: -1, lightEmission: 5, mapColor: 0x9cccf4 };
+  if (s >= Riddle.Lauschstein && s <= Riddle.LauschGeloest) {
+    const on = s !== Riddle.Lauschstein;
+    return { ...base, key: 'lauschstein', name: 'Lauschstein', all: 'echostein', boxes: [[1, 0, 1, 15, 3, 15], [3, 3, 3, 13, 9, 13], [1, 9, 1, 15, 12, 15], [4, 12, 4, 12, on ? 14 : 13, 12]], boxTex: [undefined, undefined, undefined, on ? 'leuchtkristall' : 'goldblock'], hardness: -1, lightEmission: on ? 11 : 3, mapColor: 0xd8b04a };
+  }
+  const free = s >= Riddle.Klang;
+  const i = (s - (free ? Riddle.Klang : Riddle.Echo)) % 5;
+  const lit = s >= (free ? Riddle.KlangKlingt : Riddle.EchoKlingt);
+  return {
+    ...base,
+    key: 'echostein',
+    name: `${TONE_NAME[i]} Echostein`,
+    all: 'echostein',
+    // Ein Edelstein geht quer durch die Säule; klingt sie, tritt er hervor
+    boxes: [...PILLAR, ...((lit ? [[0, 4, 4, 16, 12, 12], [4, 4, 0, 12, 12, 16]] : [[1, 5, 5, 15, 11, 11], [5, 5, 1, 11, 11, 15]]) as Box[])],
+    boxTex: [undefined, undefined, undefined, GEM[i], GEM[i]],
+    lightEmission: lit ? 13 : 2,
+    hardness: free ? 0.8 : -1,
+    randomTicks: lit,
+    mapColor: 0x7a7468,
+  };
+});

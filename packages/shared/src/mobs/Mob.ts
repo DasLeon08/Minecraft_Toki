@@ -4,6 +4,7 @@ import { AABB } from '../physics/aabb';
 import { moveBox } from '../physics/move';
 import type { World } from '../world/World';
 import type { PathNode } from './pathfind';
+import { ICE_SLIP, onIce } from '../physics/player';
 import { MobFlag, MOBS, MobType, type MobDef, type MobSnapshot } from './registry';
 import { fly, isFlyer } from './air';
 import { isSwimmer, swim } from './water';
@@ -55,6 +56,8 @@ export class Mob {
   fire = 0;
   sheared = false;
   variant = 0;
+  /** Ticks, die sie noch eingefroren ist (Froststab). */
+  frozen = 0;
   /** Brummel: Wirkung des gesammelten Blütenstaubs (−1 = keine). */
   nectar = -1;
   /** Verschwindet nicht von selbst (Tiere, Siedler, Wächter). */
@@ -173,7 +176,7 @@ export class Mob {
     this.inWater = fluid === 1;
     this.inLava = fluid === 2;
     const swimming = this.inWater || this.inLava;
-    const slip = swimming ? 0.8 : this.onGround ? 0.546 : 0.91;
+    const slip = swimming ? 0.8 : this.onGround ? (onIce(world, this.x, this.y, this.z) ? ICE_SLIP : 0.546) : 0.91;
     const hopping = this.def.brain === 'huepfer' && !swimming;
     if (hopping) this.hop();
     else if (this.moveSpeed > 0) {
@@ -249,7 +252,8 @@ export class Mob {
       (this.dying > 0 ? MobFlag.Dying : 0) |
       (this.grazing > 0 ? MobFlag.Grazing : 0) |
       (this.love > 0 ? MobFlag.Love : 0) |
-      (this.sitting ? MobFlag.Sitting : 0);
+      (this.sitting ? MobFlag.Sitting : 0) |
+      (this.frozen > 0 ? MobFlag.Frozen : 0);
     // Kahn: Bit 0 = Ruderplatz besetzt, Bit 1 = hinterer Platz besetzt
     const variant = this.def.type === MobType.Siedler ? this.profession : this.def.type === MobType.Kahn ? (this.riders[0] ? 1 : 0) | (this.riders[1] ? 2 : 0) : this.def.type === MobType.Lore ? (this.riders[0] ? 1 : 0) : this.variant;
     return [this.id, this.def.type, r(this.x), r(this.y), r(this.z), r(this.yaw), r(this.headYaw), r(this.headPitch), flags, variant, Math.round((this.swell / 30) * 10), this.hurtTime > 0 ? 1 : 0];

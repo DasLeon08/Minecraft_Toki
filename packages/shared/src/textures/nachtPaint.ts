@@ -113,6 +113,28 @@ export const NACHT_BLOCK_PAINTERS: Partial<Record<TextureName, Painter>> = {
     for (let i = 0; i < 9; i++) c.set(rng.int(0, 15), rng.int(0, 15), 0x2a2022);
   },
   wabenkorb: (c) => c.fill((x, y) => { const row = Math.floor(y / 2); const twist = (x + row * 2) % 4; return y % 2 ? [0xa87c30, 0x9a6e28, 0xb88a3a, 0xa87c30][twist] : [0xe0ba5e, 0xd2aa4c, 0xecca74, 0xdab254][twist]; }),
+  eis: (c, rng) => {
+    // Klar mit feinen weissen Sprüngen
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) c.set(x, y, [0x9ccdf5, 0xa8d6fa, 0x92c4f0][(Math.floor((x + y * 0.5) / 5) + (rng.next() < 0.12 ? 1 : 0)) % 3], 176);
+    for (const [x0, y0, n, dx] of [[2, 3, 6, 1], [9, 1, 4, -1], [6, 9, 6, 1], [13, 8, 5, -1]]) for (let i = 0; i < n; i++) c.set(x0 + dx * i, y0 + (i >> 1) + (i % 3 === 2 ? 1 : 0), 0xe8f8ff, 230);
+  },
+  eisziegel: (c, rng) => c.fill((x, y) => {
+    const row = Math.floor(y / 8);
+    const bx = (x + row * 4) % 8;
+    if (y % 8 === 7 || bx === 7) return 0x86b4dc;
+    if (y % 8 === 0 || bx === 0) return 0xf0faff;
+    return [0xc4e2f6, 0xb8daf2, 0xd2eafa][(Math.floor(bx / 3) + row + (rng.next() < 0.25 ? 1 : 0)) % 3];
+  }),
+  echostein: (c, rng) => {
+    // Alter Stein mit eingeritzten Schallwellen
+    patches(c, rng, [0x7e786a, 0x8c8676, 0x6e685c], 4, 0.4);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const d = Math.hypot(x - 7.5, y - 7.5);
+      if (d > 6.2 && d < 7) c.set(x, y, 0x4c463c);
+      else if (d > 3.4 && d < 4.2) c.set(x, y, 0x5a5448);
+    }
+    for (let i = 0; i < 7; i++) c.set(rng.int(0, 15), rng.int(0, 15), 0x5f7a3c);
+  },
   webstuhl_tuch: (c) => c.fill((x, y) => (y % 2 && x % 2 ? 0xd8d2c4 : [0xc4382f, 0xf2efe6, 0x3a6fd2, 0xf2efe6][Math.floor(y / 4) % 4])),
   rahmen_leinwand: (c, rng) => c.fill((x, y) => [0xd8c8a0, 0xcfbd92, 0xe0d2ae][(x * 5 + y * 3 + (rng.next() < 0.3 ? 1 : 0)) % 3]),
   glutherz: (c, rng) => {
@@ -346,6 +368,14 @@ export const NACHT_ITEM_PAINTERS: Partial<Record<TextureName, Painter>> = {
   fahne: sprite(['.oo.............', '.PpkkkkkkkkkkkK.', '.PpwwwwWwwwwwwk.', '.PpwwwWWwwwwWwk.', '.PpwwWwwwwwWwwk.', '.PpwwWwwwwWwwwk.', '.PpwwwwwwWwwwwk.', '.PpwwwwwWwwwwwk.', '.PpwwwwwwwwwwwK.', '.Ppkkkkkkkkkkk..', '.Pp.............', '.Pp.............', '.Pp.............', '.Pp.............', '.Pp.............', '.Pp.............'], { o: 0xe8b84a, P: 0x6a4826, p: 0x8f6638, k: 0x8a867c, K: 0x6e6a62, w: 0xf2efe6, W: 0xd8d4c8 }),
   honigglas: sprite(['', '.....kkkkkk.....', '....krrwrrrk....', '....krrrwrrk....', '.....kkkkkk.....', '....khhhhhhk....', '...khHhhhhhhk...', '...khHhhhhhhk...', '...khhhhhhhdk...', '...khhhhhhhdk...', '...khhhhhhddk...', '...khhhhhdddk...', '....kdddddDk....', '.....kkkkkk.....'], { k: 0x5a3414, r: 0xc8402e, w: 0xf6ead8, h: 0xf6b02c, H: 0xfff0b8, d: 0xd8861c, D: 0xb4680e }),
   wachs: sprite(['', '', '....kkk.kkk.....', '...kwWwkwWwk....', '..kwwwwwwwwwk...', '..kwkkwkkwkkk...', '...kwWwkwWwk....', '..kwwwwwwwwwk...', '.kwkkwkkwkkwk...', '..kwWwkwWwkwk...', '..kwwwwwwwwyk...', '...kykkykkyk....', '....kkk.kkk.....'], { k: 0x9a6a1c, w: 0xf2cc62, W: 0xfff0b0, y: 0xd8a63c }),
+  froststab: sprite(
+    ['............c...', '..........cWCc..', '..........CWWC..', '.........cCWCb..', '..........bCb...', '.........sSb....', '........sS......', '.......sSs......', '......sS........', '.....gGs........', '....gGg.........', '...sSg..........', '..sSs...........', '.sSs............', '.bC.............', '................'],
+    { c: 0x8ae4f8, C: 0x4ab8e8, W: 0xffffff, b: 0x2a78b8, s: 0x5a6a80, S: 0xa8bccc, g: 0xc8962c, G: 0xf8d860 },
+  ),
+  klangschale: sprite(
+    ['', '...........kk...', '..........kwwk..', '.........kwwk...', '........kwk.....', '.......kbk......', '..kkkkkkbkkkkk..', '.kGggggggggggGk.', '.kyhGGGGGGGGyyk.', '.kyhyyyyyyyyyyk.', '..kyhyyrryyyok..', '..kyyyryyryook..', '...kyyyyyyook...', '....kkoooook....', '...krrkkkkrrk...', '....kkkkkkkk....'],
+    { k: 0x3c2410, w: 0xf4ecd8, b: 0x8a5a30, g: 0x5c3a10, G: 0xffe88a, y: 0xdca02c, h: 0xfff4bc, o: 0xa86c18, r: 0xb03a3a },
+  ),
   notenrolle: sprite(['', '....kkkk........', '...kpPPpk.......', '..kpkkkkPkkkkk..', '..kpkPPkPppppppk', '..kpkPPkPphpphpk', '..kppkkpPpphpppk', '...kppPPphpphppk', '....kkkkpppppppk', '.......kphphpppk', '.......kpppphppk', '.......kphpppphk', '.......kpphphppk', '.......kppppppk.', '........kkkkkk..'], { k: 0x6a4a28, p: 0xf0e2ba, P: 0xcdb988, h: 0x5a4632 }),
   schaurahmen: sprite(['', '.kkkkkkkkkkkkk..', '.kBbbbbbbbbbBk..', '.kbppppppppPbk..', '.kbpppggpppPbk..', '.kbppgGGgppPbk..', '.kbpgGWGGgpPbk..', '.kbpgGGGGgpPbk..', '.kbpgGGGDgpPbk..', '.kbppgGDgppPbk..', '.kbpppggpppPbk..', '.kbPPPPPPPPPbk..', '.kBbbbbbbbbbBk..', '.kkkkkkkkkkkkk..'], { k: 0x33210f, b: 0x7a5432, B: 0x9a7044, p: 0xe0d2ae, P: 0xc8b68a, g: 0x1f6f74, G: 0x3fb8b0, W: 0xe8fffb, D: 0x2a8f90 }),
   ruestungsstaender: sprite(['......kkkk......', '......kbbk......', '......kbBk......', '...kkkkbBkkkk...', '..kbbbbbBbbbbk..', '..kbkkkbBkkkbk..', '..kk..kbBk..kk..', '......kbBk......', '....kkkbBkkk....', '....kbbbBbbk....', '....kkkbBkkk....', '......kbBk......', '......kbBk......', '...kkkkkkkkkk...', '..kssssssssSSk..', '..kkkkkkkkkkkk..'], { k: 0x33210f, b: 0xb08a54, B: 0x8a683a, s: 0xa4a4ac, S: 0x7c7c86 }),

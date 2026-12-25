@@ -76,6 +76,8 @@ export function planBlock(id: number): number {
       return stateOf(d.base, s & 3);
     case 'wabenkorb':
       return stateOf(d.base, s - (s % 5));
+    case 'raetsel':
+      return s >= 22 && s < 27 ? stateOf(d.base, s - 5) : id;
     case 'kerze':
       return stateOf(d.base, s - (s % 6) + (s % 3));
     default:

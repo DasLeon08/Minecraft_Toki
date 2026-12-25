@@ -2,7 +2,7 @@
  * Item-Registry. IDs 0–255 sind Block-Items (gleiche ID wie der Block),
  * IDs ab 256 sind eigenständige Items (Werkzeuge, Rüstung, Nahrung, Material).
  */
-import { CANDLE, CHARRED_LOG, CORAL, EMBER_STONE, LEAF_PILE, MAPLE_LOG, MAPLE_PLANKS, MAPLE_SAPLING, NACRE, SEA_PLANT, SINTER } from './blocksNacht';
+import { CANDLE, CHARRED_LOG, CORAL, ICE, RIDDLE, Riddle, EMBER_STONE, LEAF_PILE, MAPLE_LOG, MAPLE_PLANKS, MAPLE_SAPLING, NACRE, SEA_PLANT, SINTER } from './blocksNacht';
 import { NAMESPACE } from '../constants';
 import {
   ACACIA_LOG,
@@ -154,6 +154,8 @@ export interface ItemDef {
   chart?: boolean;
   /** Baut eine Fläche von 3 × 3 Blöcken ab (schleichend nur einen). */
   area?: boolean;
+  /** Fundstück aus einer Rätselruine: Rechtsklick entfaltet seine Kraft (sim/relics.ts). */
+  relic?: 'frost' | 'echo';
   /** Bauplan-Werkzeug: Ecken markieren und Pläne einsetzen. */
   plan?: boolean;
   /** Wirkung beim Trinken (`effect` −1 = heilt sofort). */
@@ -469,6 +471,18 @@ export const CANDLES = Array.from({ length: 8 }, (_, c) => {
   for (let s = 1; s < 6; s++) defs[CANDLE[c * 6 + s]].item = id;
   return id;
 });
+
+export const ICE_BRICKS = stateItem('eisziegel', 'Eisziegel', 'eisziegel', ICE[1]);
+/** Aus den Rätselruinen: Lampe und fünf klingende Steine zum Mitnehmen. */
+export const FROST_LAMP = stateItem('frostlampe', 'Frostlicht', 'eisziegel', RIDDLE[Riddle.LampeAn]);
+defs[RIDDLE[Riddle.LampeAus]].item = FROST_LAMP;
+export const ECHO_STONES = Array.from({ length: 5 }, (_, i) => {
+  const id = stateItem(`echostein_${WOOL_COLORS[3 + i]}`, defs[RIDDLE[Riddle.Klang + i]].name, 'echostein', RIDDLE[Riddle.Klang + i]);
+  defs[RIDDLE[Riddle.KlangKlingt + i]].item = id;
+  return id;
+});
+export const FROST_STAFF = item('froststab', 'Froststab', 'tool', 'froststab', { maxStack: 1, relic: 'frost' });
+export const SINGING_BOWL = item('klangschale', 'Klangschale', 'tool', 'klangschale', { maxStack: 1, relic: 'echo' });
 
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [

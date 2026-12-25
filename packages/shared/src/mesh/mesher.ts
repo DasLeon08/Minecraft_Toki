@@ -14,6 +14,7 @@ import {
   LIGHT_FILTER,
   RenderLayer,
   SHAPE,
+  SLIPPERY,
   Shape,
   FLUID_HEIGHT,
   WATER,
@@ -224,6 +225,11 @@ export function meshSection(blocks: Uint16Array, light: Uint8Array, tints?: Tint
           const nb = blocks[f];
           let drop = 0;
           if (isFluid(b)) {
+            // Unter Eis keine Oberfläche: Zwei durchsichtige Schichten so dicht übereinander gäben Streifen an Spaltengrenzen
+            if (axis === 1 && positive && SLIPPERY[nb]) {
+              maskA[k] = 0;
+              continue;
+            }
             // Flüssigkeit: Höhe abhängig von der Stufe; Flächen zu gleich hoher/höherer Flüssigkeit entfallen
             const kind = FLUID_KIND[b];
             const myH = FLUID_KIND[blocks[p + PAD * PAD]] === kind ? 16 : FLUID_HEIGHT[b];

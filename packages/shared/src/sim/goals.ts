@@ -53,6 +53,8 @@ export const GOALS: readonly GoalDef[] = [
   { id: 'melodie', name: 'Ohrwurm', info: 'Spiel eine Notenrolle in einer Spieldose ab.', icon: 'notenrolle', needs: 'schmelze', toki: false },
   { id: 'brummel', name: 'Untermieterin', info: 'Füttere eine Brummel mit einer Blüte, damit sie in deinen Wabenkorb zieht.', icon: 'wabenkorb', needs: 'acker', toki: false },
   { id: 'honig', name: 'Süsse Ernte', info: 'Ernte schleichend einen vollen Wabenkorb.', icon: 'honigglas', needs: 'brummel', toki: false },
+  { id: 'eisturm', name: 'Alle Lichter an', info: 'Bringe im Eisturm der Schneefelder alle drei Lichterkreise zum Leuchten.', icon: 'froststab', needs: 'eisen', toki: false },
+  { id: 'echotempel', name: 'Gutes Gehör', info: 'Gib im Echotempel des Dschungels alle drei Melodien richtig zurück.', icon: 'klangschale', needs: 'eisen', toki: false },
   { id: 'perle', name: 'Perlentaucher', info: 'Hol eine Perle aus einer offenen Riesenmuschel.', icon: 'perle', needs: 'holz', toki: false },
   { id: 'rochen', name: 'Anhalter', info: 'Lass dich gegen Seegras von einem Riffrochen mitnehmen.', icon: 'seegras', needs: 'holz', toki: false },
   { id: 'halle', name: 'Trockenen Fusses', info: 'Tauche durch das Loch im Boden in eine Versunkene Halle.', icon: 'taucherhelm', needs: 'holz', toki: false },
