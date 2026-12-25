@@ -1,8 +1,9 @@
 /** Verhalten von Wanderkrämer und Marktkröte sowie die wechselnde Ware. */
 import { BIRCH_LOG, CAVE_MOSS, CRYSTALS, LANTERN, SAPLINGS, WOOL } from '../registry/blocks';
 import { PULLEY, ROPE } from '../registry/blocksNacht';
-import { COPPER_INGOT, DISHES, ELIXIRS, FEATHER, FISH_ITEMS, GLOW_BERRY, GOLD_COIN, LEATHER, MOSS_CLUMP, RUNE_CRYSTAL, SADDLE, SKETCH, SPYGLASS, STAR_SHARD, SURPRISE_BAG } from '../registry/items';
+import { COPPER_INGOT, DISHES, ELIXIRS, FEATHER, FISH_ITEMS, GLOW_BERRY, GOLD_COIN, LEATHER, MOSS_CLUMP, NOTE_ROLL, RUNE_CRYSTAL, SADDLE, SKETCH, SPYGLASS, STAR_SHARD, SURPRISE_BAG } from '../registry/items';
 import type { Sim } from '../sim/Sim';
+import { TUNES } from '../sim/tunes';
 import { Rng } from '../util/hash';
 import { dist, flee, goTo, nearestPlayer, wander } from './ai';
 import type { Mob } from './Mob';
@@ -63,8 +64,10 @@ export function peddlerTrades(seed: number, day: number, standing = 0): TradeOff
     return Array.from({ length: Math.min(n, list.length) }, () => rest.splice(rng.int(0, rest.length - 1), 1)[0]);
   };
   const goods = pick(GOODS, 4);
+  // Jeden Tag eine andere Notenrolle
+  const roll: TradeOffer = { cost: { id: GOLD_COIN, count: 6 }, result: { id: NOTE_ROLL, count: 1, tune: TUNES[(day + (seed >>> 8)) % TUNES.length].tune }, stock: 1 };
   // Zusätzliches kommt hinten dazu, damit die Zähler des Tages stimmen
-  const out = [buy(SURPRISE_BAG, 1, 5, 4), ...goods.slice(0, 2), ...pick(SWAPS, 1), ...pick(WANTS, 2), ...goods.slice(2, 2 + Math.min(2, standing))];
+  const out = [buy(SURPRISE_BAG, 1, 5, 4), ...goods.slice(0, 2), ...pick(SWAPS, 1), ...pick(WANTS, 2), roll, ...goods.slice(2, 2 + Math.min(2, standing))];
   if (standing < 2) return out;
   return out.map((o) => (o.cost.id === GOLD_COIN && o.cost.count > 5 ? { ...o, cost: { id: GOLD_COIN, count: Math.ceil(o.cost.count * 0.85) } } : o));
 }

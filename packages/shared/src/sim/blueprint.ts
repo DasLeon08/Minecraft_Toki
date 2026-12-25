@@ -107,7 +107,8 @@ export function rotateBlock(id: number, times: number): number {
     case 'fahne':
       return group(5, 1);
     case 'webstuhl':
-      return four(0);
+    case 'spieldose':
+      return four(4);
     case 'chest':
     case 'ladder':
     case 'torch':

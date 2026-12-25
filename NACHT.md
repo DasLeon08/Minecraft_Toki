@@ -5,7 +5,6 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 
 ## Ideenliste (nach Nutzen sortiert)
 
-15. **Spieldose** – eigene Melodien aufnehmen, Notenrollen finden
 16. **Bestäuber und Waben** – leuchtende Hummeln, Honig, Kerzen, schneller wachsende Felder
 17. **Rätselruinen** – Dschungelruine und Eisturm (nur neue Welten)
 18. **Neue Tagesaufgaben** – darunter Rennen mit Kahn und Lore
@@ -112,6 +111,14 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
     Rezepte: Fahne aus 3 Stöcken und 4 Wolle, Webstuhl aus 3 Faden, 1 Stock, 4 Brettern. Weben kostet einen Faden.
     *Testen:* Webstuhl und Fahne im Kreativmodus holen, malen, auf einen Zaun stellen, dann M drücken.
 
+15. **Spieldose** – eigene Melodien statt fertiger Platten. Mit einer *Notenrolle* in der Hand in die Luft klicken öffnet
+    das Stanzfenster: 64 Schritte, zwölf Töne, drei Stimmen (Kamm, Flöte, Schlagwerk), fünf Tempi, mit Vorhören. Die Rolle
+    in die Spieldose legen, und alle in der Nähe hören dasselbe. Friedliche Tiere und Siedler wippen im Takt mit. Ein
+    Glimmwerk-Signal startet und stoppt sie. Sechs eigene Melodien liegen in Truhen (Waldhütte, Sternwarte, Versunkene
+    Halle, Glutschmiede), und der Wanderkrämer verkauft jeden Tag eine andere.
+    Rezepte: 2 Rollen aus 2 Papier und 1 Stock, Spieldose aus 6 Brettern, 2 Kupferbarren, 1 Goldbarren.
+    *Testen:* mit Ton. Ein Tier in die Nähe locken und «Grubenlied» abspielen.
+
 ## Fragen an Leon
 
 Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
@@ -131,6 +138,9 @@ Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
 
 - **Darf im Mehrspieler jeder frei malen?** Annahme: ja, wie bei den Schrifttafeln. Die Fahnen sieht nur, wer im selben
   Raum ist. Soll es für Toki enger sein, lässt sich das freie Malen für Gäste mit einer Zeile in `sim/weaving.ts` sperren.
+
+- **Klingen die Melodien gut?** Annahme: ja. Geprüft habe ich nur die Harmonien, hören kann ich hier nicht. Tempo und Noten
+  stehen lesbar in `sim/tunes.ts`, die Klangfarben in `audio/Sound.ts` (`chime`).
 
 ## Probleme
 

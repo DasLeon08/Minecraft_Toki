@@ -125,6 +125,8 @@ export class PlayerController {
   onSketch: (() => boolean) | null = null;
   /** Landkarte in der Hand benutzt. */
   onChart: (() => void) | null = null;
+  /** Notenrolle in der Hand benutzt. */
+  onRoll: (() => void) | null = null;
   /** Vorhersage gesetzter Zellen (Mehrspieler). */
   onPredict: ((cells: Cell[]) => void) | null = null;
   /** Kahn, in dem der Spieler gerade sitzt. */
@@ -748,6 +750,10 @@ export class PlayerController {
     }
     if (def.chart) {
       if (click) this.onChart?.();
+      return true;
+    }
+    if (def.roll) {
+      if (click) this.onRoll?.();
       return true;
     }
     if (def.sketch) {

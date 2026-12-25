@@ -488,6 +488,7 @@ export const TEXTURE_NAMES = [
   'landkarte',
   'fahne',
   'webstuhl_tuch',
+  'notenrolle',
 ] as const;
 
 export type TextureName = (typeof TEXTURE_NAMES)[number];

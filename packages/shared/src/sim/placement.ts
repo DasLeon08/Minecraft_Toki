@@ -343,6 +343,7 @@ export function resolvePlacement(get: GetBlock, base: number, hit: PlaceHit, yaw
       ];
     }
     case 'webstuhl':
+    case 'spieldose':
       id = stateOf(def.base, (look + 2) & 3);
       break;
     case 'fahne':

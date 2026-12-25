@@ -20,7 +20,7 @@ export const CHART_SPANS = [64, 128, 256] as const;
 export const STAND_HAND = 4;
 const WALL_MAX = 64;
 
-export const isExhibit = (type: string): type is ExhibitEntity['type'] => type === 'rahmen' || type === 'vitrine' || type === 'staender' || type === 'fahne';
+export const isExhibit = (type: string): type is ExhibitEntity['type'] => type === 'rahmen' || type === 'vitrine' || type === 'staender' || type === 'fahne' || type === 'spieldose';
 
 /** Unterer Teil eines Rüstungsständers (dort liegt der Inhalt). */
 export function exhibitBase(id: number, y: number): number {
@@ -35,8 +35,8 @@ export function exhibitAt(world: World, x: number, y: number, z: number): Exhibi
   return be && isExhibit(be.type) ? (be as ExhibitEntity) : null;
 }
 
-/** Springt beim ersten Schlag nur der Inhalt heraus? (Rahmen und Vitrine, solange etwas darin steckt) */
-export const knockable = (be: ExhibitEntity | null): be is ExhibitEntity => !!be && (be.type === 'rahmen' || be.type === 'vitrine') && !!be.container.slots[0];
+/** Springt beim ersten Schlag nur der Inhalt heraus? (Rahmen, Vitrine und Spieldose, solange etwas darin steckt) */
+export const knockable = (be: ExhibitEntity | null): be is ExhibitEntity => !!be && (be.type === 'rahmen' || be.type === 'vitrine' || be.type === 'spieldose') && !!be.container.slots[0];
 
 export interface ChartWall {
   /** Lage jedes Rahmens in der Bildebene: [x, y, z, rechts, oben]. */

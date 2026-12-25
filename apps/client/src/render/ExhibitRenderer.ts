@@ -117,7 +117,7 @@ export class ExhibitRenderer {
         const col = world.getColumn(cx + dx, cz + dz);
         if (!col || col.blockEntities.size === 0) continue;
         for (const [i, be] of col.blockEntities) {
-          if (!isExhibit(be.type) || be.type === 'fahne') continue;
+          if (!isExhibit(be.type) || be.type === 'fahne' || be.type === 'spieldose') continue;
           const show = be as ExhibitEntity;
           const [x, y, z] = [col.cx * 16 + (i & 15), i >> 8, col.cz * 16 + ((i >> 4) & 15)];
           const d = defs[world.getBlock(x, y, z)];

@@ -413,6 +413,12 @@ export class Glimmwerk {
         // Ein neues Signal entzündet sie; löschen kann sie nur eine Hand – oder die Fahlmotte
         if (this.edge(posKey(x, y, z), this.signal(x, y, z) > 0) === 1 && !s) sim.setBlock(x, y, z, stateOf(d.base, 1));
         break;
+      case 'spieldose': {
+        const e = this.edge(posKey(x, y, z), this.signal(x, y, z) > 0);
+        if (e === 1) sim.boxes.play(x, y, z);
+        else if (e === -1) sim.boxes.stop(x, y, z);
+        break;
+      }
       case 'klangstein':
         if (this.edge(posKey(x, y, z), this.signal(x, y, z) > 0) === 1) this.playNote(x, y, z, s);
         break;
@@ -474,7 +480,7 @@ export class Glimmwerk {
         this.frozen.delete(k);
         if (id < 0 || !sim.world.hasColumn(x >> 4, z >> 4)) continue; // selbst entladen: kommt beim Laden wieder
         if (isWire(id)) this.network([k]);
-        else if (defs[id].kind === 'klangstein') this.edge(k, this.signal(x, y, z) > 0); // nach dem Laden stumm
+        else if (defs[id].kind === 'klangstein' || defs[id].kind === 'spieldose') this.edge(k, this.signal(x, y, z) > 0); // nach dem Laden stumm
         else this.notify(x, y, z);
       }
     }
@@ -1005,7 +1011,7 @@ export class Glimmwerk {
         const open = d.kind === 'taster' ? d.state >= 5 : d.kind === 'platte' || d.kind === 'horchstein' ? d.state > 0 : d.kind === 'merker' || d.kind === 'meldeschiene' ? d.state >= 6 : ['glimmfackel', 'verzoegerer', 'stoesser', 'glimmlampe'].includes(d.kind);
         if (open) this.plan(x, y, z, 5 + (i % 10));
         // Offene Türen und Tore hatten vermutlich ein Signal: nicht als neue Flanke werten
-        if ((d.kind === 'door' && d.state < 8) || d.kind === 'gate' || d.kind === 'falltuer' || d.kind === 'klangstein') this.frozen.add(posKey(x, y, z));
+        if ((d.kind === 'door' && d.state < 8) || d.kind === 'gate' || d.kind === 'falltuer' || d.kind === 'klangstein' || d.kind === 'spieldose') this.frozen.add(posKey(x, y, z));
       }
     }
   }

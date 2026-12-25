@@ -1,6 +1,6 @@
 /** Verbindet die Menüs mit Speicher und Spielsitzung. */
 import { signal } from '@preact/signals';
-import {
+import { decodeTune,
   cleanRules,
   createGenerator,
   encodeFrame,
@@ -623,6 +623,13 @@ function exposeTestHooks(): void {
       return game?.sim;
     },
     /** Zahl der gerade gezeichneten Tafeltexte. */
+    decodeTune(text: string) {
+      const t = decodeTune(text);
+      return { tempo: t.tempo, bars: t.bars, notes: t.cells.reduce((n, c) => n + (c ? 1 : 0), 0) };
+    },
+    music() {
+      return game?.renderer.mobs.beats.length ?? 0;
+    },
     flags() {
       return game?.renderer.flags.count ?? 0;
     },

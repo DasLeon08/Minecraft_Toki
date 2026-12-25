@@ -73,11 +73,14 @@ import {
   STAND_POSES,
   WORLD_CHART,
   type ExhibitEntity,
+  tuneName,
+  type Tune,
 } from '@blockcraft/shared';
 import * as THREE from 'three';
 import type { BinaryFrame, WsTransport } from '../net/WsTransport';
 import { PlayerRenderer } from '../render/PlayerRenderer';
 import { Sound } from '../audio/Sound';
+import { TunePlayer } from '../audio/TunePlayer';
 import { env, testMode, workerCount } from '../config/env';
 import { Input } from '../input/Input';
 import { keybindings, keyLabel } from '../input/keybindings';
@@ -107,6 +110,7 @@ import {
   raidInfo,
   buildInfo,
   loomAt,
+  punchSlot,
   signEdit,
   hurtAt,
   sleepInfo,
@@ -178,6 +182,9 @@ export class Game {
   readonly input: Input;
   readonly player: PlayerController;
   readonly sound = new Sound();
+  /** Spieldosen in der Welt und das Vorhören im Stanzfenster. */
+  private readonly tunes = new TunePlayer(this.sound);
+  private readonly preview = new TunePlayer(this.sound);
   /** Spielerzustand in der Simulation (nur Singleplayer direkt zugreifbar). */
   readonly simPlayer: PlayerState;
   /** Multiplayer-Sitzung (null im Singleplayer). */
@@ -325,6 +332,8 @@ export class Game {
     });
     this.player.onSketch = () => this.readSketch();
     this.player.onChart = () => this.openMap();
+    this.player.onRoll = () => this.openPunch();
+    this.tunes.onStep = ([x, y, z], rows) => rows.slice(0, 2).forEach((r) => this.renderer.particles.emit('note', x + (Math.random() - 0.5) * 0.3, y + 0.5, z, 1, r * 2 + 1));
     this.player.onPlan = (use) => (use ? this.planTool.use(this.planTarget) : this.planTool.cancel());
     this.renderer.scene.add(this.players.group, this.planTool.group);
     this.players.boats = this.renderer.mobs;
@@ -735,6 +744,10 @@ export class Game {
       case 'lens':
         this.starSight(ev.x, ev.z);
         break;
+      case 'tune':
+        if (ev.tune) this.tunes.start(`${ev.x},${ev.y},${ev.z}`, ev.tune, [ev.x + 0.5, ev.y + 0.6, ev.z + 0.5]);
+        else this.tunes.stop(`${ev.x},${ev.y},${ev.z}`);
+        break;
       case 'loom':
         if (screen.value !== 'playing') break;
         loomAt.value = { x: ev.x, y: ev.y, z: ev.z };
@@ -842,7 +855,7 @@ export class Game {
       if (exhibitInfo.value) exhibitInfo.value = null;
       return;
     }
-    const note = be.type === 'rahmen' && items[0].id === WORLD_CHART ? `${CHART_SPANS[be.turn % CHART_SPANS.length]} Blöcke je Rahmen` : be.type === 'staender' ? `Haltung: ${STAND_POSES[be.turn] ?? STAND_POSES[0]}` : '';
+    const note = be.type === 'rahmen' && items[0].id === WORLD_CHART ? `${CHART_SPANS[be.turn % CHART_SPANS.length]} Blöcke je Rahmen` : be.type === 'staender' ? `Haltung: ${STAND_POSES[be.turn] ?? STAND_POSES[0]}` : tuneName(items[0].tune);
     const next = { items, note };
     if (JSON.stringify(next) !== JSON.stringify(exhibitInfo.value)) exhibitInfo.value = { items: items.map((s) => ({ ...s })), note };
   }
@@ -1017,6 +1030,42 @@ export class Game {
     const key = (a: 'turn'): string => keyLabel(keybindings.value[a][0]);
     const has = this.mode === 'creative' || playerState.value?.main.some((s) => getItem(s?.id ?? 0)?.plan);
     showNotice(has ? `«${name}»: ${byInput(`Rechtsklick baut, ${key('turn')} dreht, Linksklick legt weg.`, 'Antippen baut, rechts kannst du ihn drehen und weglegen.')}` : 'Dafür brauchst du das Werkzeug «Bauplan» in der Hand (Papier, Kohle, Stock).', 5500);
+  }
+
+  /** Stanzfenster für die Notenrolle in der Hand. */
+  private openPunch(): void {
+    if (screen.value !== 'playing') return;
+    punchSlot.value = playerState.value?.selected ?? 0;
+    this.suppressPause = true;
+    screen.value = 'punch';
+    this.input.unlock();
+  }
+
+  closePunch(): void {
+    if (screen.value !== 'punch') return;
+    screen.value = 'playing';
+    void this.lock(true);
+  }
+
+  punch(slot: number, tune: string): void {
+    this.transport.send({ t: 'punch', slot, tune });
+  }
+
+  /** Vorhören im Stanzfenster (null = Halt). */
+  previewTune(t: Tune | null): void {
+    this.sound.resume();
+    if (t) this.preview.start('vorschau', t, null);
+    else this.preview.stop('vorschau');
+  }
+
+  previewStep(): number {
+    return this.preview.stepOf('vorschau');
+  }
+
+  /** Einzelner Ton beim Stanzen. */
+  ping(voice: number, row: number): void {
+    this.sound.resume();
+    if (this.previewStep() < 0) this.sound.chime(voice, row, 0);
   }
 
   /** Muster vom Webstuhl auf den Gegenstand in diesem Inventarplatz. */
@@ -1211,7 +1260,9 @@ export class Game {
     // Im Mehrspieler läuft die Welt weiter
     const paused = !this.remote && ['paused', 'settings', 'keys', 'goals', 'map', 'book', 'plans', 'dailyEnd'].includes(screen.value);
     const dead = this.isDead;
+    this.preview.update(dt);
     if (!paused) {
+      this.tunes.update(dt);
       this.acc += dt;
       let steps = 0;
       while (this.acc >= TICK_SECONDS && steps < 10) {
@@ -1340,6 +1391,7 @@ export class Game {
     const cam = r.camera;
     this.chest.set(b.x, b.y + 0.9, b.z);
     r.figures.begin();
+    r.mobs.beats = this.tunes.beats();
     r.mobs.update(dt, this.seconds, this.world, env);
     this.players.update(dt, this.seconds, this.world, env);
     this.thirdPerson(dt, env);

@@ -36,6 +36,7 @@ import { PixelText } from './PixelText';
 import { ExhibitInfo } from './ExhibitInfo';
 import { LoomScreen } from './LoomScreen';
 import { PotInfo } from './PotInfo';
+import { PunchScreen } from './PunchScreen';
 import { TouchControls } from './TouchControls';
 import { Hotbar, InventoryScreen } from './Inventory';
 import {
@@ -1005,6 +1006,7 @@ export function App() {
     s === 'book' ||
     s === 'sign' ||
     s === 'loom' ||
+    s === 'punch' ||
     s === 'dailyEnd' ||
     (s === 'plans' && !!currentGame()) ||
     ((s === 'settings' || s === 'keys') && settingsReturn.value === 'paused');
@@ -1028,6 +1030,7 @@ export function App() {
       {s === 'book' && <CodexScreen />}
       {s === 'sign' && <SignScreen />}
       {s === 'loom' && <LoomScreen />}
+      {s === 'punch' && <PunchScreen />}
       {s === 'plans' && <PlansScreen />}
       {s === 'daily' && <DailyScreen />}
       {s === 'dailyEnd' && <DailyEnd />}

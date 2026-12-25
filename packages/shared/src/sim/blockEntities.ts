@@ -61,9 +61,9 @@ export interface PulleyEntity {
   links: [number, number, number][];
 }
 
-/** Schaurahmen und Vitrine (ein Stück), Rüstungsständer (vier Rüstungsteile und eines in der Hand), Fahne (sie selbst samt Muster). */
+/** Schaurahmen und Vitrine (ein Stück), Rüstungsständer (vier Rüstungsteile und eines in der Hand), Fahne (sie selbst samt Muster), Spieldose (Notenrolle). */
 export interface ExhibitEntity {
-  type: 'rahmen' | 'vitrine' | 'staender' | 'fahne';
+  type: 'rahmen' | 'vitrine' | 'staender' | 'fahne' | 'spieldose';
   container: Container;
   /** Rahmen: Drehung in Achteln bzw. Massstab der Karte. Ständer: Haltung. */
   turn: number;
@@ -111,7 +111,7 @@ export function blockEntityTypeFor(blockId: number): BlockEntity['type'] | null 
   if (blockId === CHEST || blockId === LOOT_CHEST) return 'chest';
   if (blockId === FURNACE || blockId === FURNACE_LIT) return 'furnace';
   const kind = defs[blockId]?.kind;
-  if (kind === 'rahmen' || kind === 'vitrine' || kind === 'fahne') return kind;
+  if (kind === 'rahmen' || kind === 'vitrine' || kind === 'fahne' || kind === 'spieldose') return kind;
   if (kind === 'staender') return defs[blockId].state < 4 ? kind : null;
   return kind === 'chest' || kind === 'furnace' || kind === 'werfer' || kind === 'trichter' || kind === 'kessel' || kind === 'tafel' || kind === 'kochstelle' || kind === 'seilrolle' ? kind : null;
 }
@@ -138,7 +138,7 @@ export function createBlockEntity(type: BlockEntity['type']): BlockEntity {
     container.slots[0] = { id: FLAG[0], count: 1 };
     return { type, container, turn: 0 };
   }
-  if (type === 'rahmen' || type === 'vitrine' || type === 'staender') return { type, container: new Container(type === 'staender' ? 5 : 1), turn: 0 };
+  if (type === 'rahmen' || type === 'vitrine' || type === 'spieldose' || type === 'staender') return { type, container: new Container(type === 'staender' ? 5 : 1), turn: 0 };
   return type === 'furnace' ? { type, container: new Container(3), burn: 0, burnMax: 0, cook: 0, xp: 0 } : { type, container: new Container(SIZE[type]) };
 }
 

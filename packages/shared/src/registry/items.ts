@@ -147,6 +147,8 @@ export interface ItemDef {
   horn?: boolean;
   /** Rechtsklick halten: vergrössert die Sicht. */
   zoom?: boolean;
+  /** Notenrolle: Rechtsklick in die Luft öffnet das Stanzfenster. */
+  roll?: boolean;
   /** Landkarte: Rechtsklick öffnet die Karte. */
   chart?: boolean;
   /** Baut eine Fläche von 3 × 3 Blöcken ab (schleichend nur einen). */
@@ -455,6 +457,8 @@ export const FINS = item('flossen', 'Flossen', 'armor', 'flossen', { armor: { sl
 export const COLOSSUS_HAMMER = item('kolosshammer', 'Kolosshammer', 'tool', 'kolosshammer', { tool: { type: 'spitzhacke', tier: 3, speed: 7, durability: 2400, attack: 8, attackSpeed: 0.9 }, area: true });
 /** Öffnet die Karte; im Schaurahmen wird sie zur Wandkarte. */
 export const WORLD_CHART = mat('landkarte', 'Landkarte', { maxStack: 16, chart: true });
+/** Trägt eine selbst gestanzte Melodie für die Spieldose. */
+export const NOTE_ROLL = mat('notenrolle', 'Notenrolle', { maxStack: 16, roll: true });
 
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [

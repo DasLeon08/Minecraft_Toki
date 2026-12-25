@@ -4,6 +4,7 @@
 import { getItem, maxDurability, maxStack, RUNE_CRYSTAL, type ArmorSlot } from '../registry/items';
 import { FLAG } from '../registry/blocksNacht';
 import { isDesign } from './design';
+import { isTune } from './tunes';
 import { BREW_PLANTS, isAgent, isBottle } from './effects';
 import { canRune, cleanRunes, type RuneList } from './runes';
 
@@ -18,6 +19,8 @@ export interface ItemStack {
   meal?: number;
   /** Gewebtes Muster auf Fahne oder Schild (siehe `design.ts`). */
   design?: string;
+  /** Gestanzte Melodie einer Notenrolle (siehe `tunes.ts`). */
+  tune?: string;
 }
 
 export type Slot = ItemStack | null;
@@ -27,7 +30,7 @@ export function cloneStack(s: Slot): Slot {
 }
 
 export function sameItem(a: Slot, b: Slot): boolean {
-  return !!a && !!b && a.id === b.id && (a.damage ?? 0) === (b.damage ?? 0) && (a.meal ?? 0) === (b.meal ?? 0) && a.design === b.design && sameRunes(a.runes, b.runes);
+  return !!a && !!b && a.id === b.id && (a.damage ?? 0) === (b.damage ?? 0) && (a.meal ?? 0) === (b.meal ?? 0) && a.design === b.design && a.tune === b.tune && sameRunes(a.runes, b.runes);
 }
 
 export function sameRunes(a: RuneList | undefined, b: RuneList | undefined): boolean {
@@ -47,6 +50,7 @@ export function cleanStack(s: ItemStack | null | undefined): Slot {
   if (runes) out.runes = runes;
   if (getItem(s.id)?.dish && Number.isInteger(s.meal) && s.meal! >= 0 && s.meal! < 32768) out.meal = s.meal;
   if (weavable(s.id) && isDesign(s.design)) out.design = s.design;
+  if (getItem(s.id)?.roll && isTune(s.tune)) out.tune = s.tune;
   return out;
 }
 

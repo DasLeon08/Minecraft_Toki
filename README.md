@@ -24,6 +24,7 @@ Bauen, graben, entdecken – in einer prozedural generierten, unendlichen Blockw
 - *Schlackenkoloss* (nur in neuen Welten): zweiter Endgegner in der Glutschmiede im Aschenland. Glühend ist er unverwundbar, unter einem gekippten Löschkübel wird er spröde. Sein Glutherz heizt Schmelzen für immer oder wird zum Kolosshammer, der 3 × 3 Blöcke abbaut
 - *Ausstellen*: Schaurahmen, beleuchtete Vitrine mit Glimmwerk-Signal, Rüstungsständer mit fünf Haltungen und Schnellwechsel, Landkarten, die in Rahmen nebeneinander zur grossen Wandkarte werden
 - *Fahnen*: Muster am Webstuhl selbst malen, Fahnen wehen mit dem Wind, hängen als Behang an der Wand und stehen auf der Karte; das Muster geht auch auf den Rundschild
+- *Spieldose*: eigene Melodien in Notenrollen stanzen (64 Schritte, zwölf Töne, drei Stimmen), alle hören mit und Tiere wippen im Takt; sechs eigene Stücke zum Finden
 
 **Neu in 0.6.1: Bewegungen**
 - Schlagen, Abbauen, Essen, Bogenspannen, Laufen, Schleichen, Treffer und Umfallen neu animiert, für Hand, Figuren und Kreaturen

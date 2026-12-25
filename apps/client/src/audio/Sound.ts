@@ -2,7 +2,7 @@
  * Prozedurale Klänge (WebAudio): Rauschen + Hüllkurven + Filter, nichts wird
  * aus Dateien geladen. Dazu leise, generative Ambient-Musik.
  */
-import { getBlock, SAND, GRAVEL, GLASS, isLeaves, isWater, MOBS, MobType, Shape, type SoundName } from '@blockcraft/shared';
+import { ROW_SEMITONES, getBlock, SAND, GRAVEL, GLASS, isLeaves, isWater, MOBS, MobType, Shape, type SoundName } from '@blockcraft/shared';
 import { settings } from '../settings';
 
 type Material = 'stone' | 'wood' | 'dirt' | 'sand' | 'grass' | 'glass' | 'water';
@@ -198,6 +198,61 @@ export class Sound {
     f.connect(g).connect(p).connect(this.fx);
     osc.start(t);
     osc.stop(t + o.len + 0.05);
+  }
+
+  /** Ein Ton einer Spieldose: Stimme 1 = Kamm, 2 = Flöte, 3 = Schlagwerk; `delay` = Sekunden bis zum Anschlag. */
+  chime(voice: number, row: number, delay: number, x?: number, y?: number, z?: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.fx || !this.noise) return;
+    // Solange eine Spieldose klingt, schweigt die Hintergrundmusik
+    this.nextMusic = Math.max(this.nextMusic, this.elapsed + 25);
+    const { gain, pan } = this.spatial(x, y, z);
+    if (gain <= 0.01) return;
+    const t = ctx.currentTime + delay + 0.005;
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(this.fx);
+    const part = (type: OscillatorType, from: number, to: number, vol: number, attack: number, hold: number, end: number): void => {
+      const o = ctx.createOscillator();
+      o.type = type;
+      o.frequency.setValueAtTime(from, t);
+      if (to !== from) o.frequency.exponentialRampToValueAtTime(to, t + end * 0.7);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol * gain, t + attack);
+      if (hold) g.gain.setValueAtTime(vol * gain, t + hold);
+      g.gain.exponentialRampToValueAtTime(0.0006, t + end);
+      o.connect(g).connect(out);
+      o.start(t);
+      o.stop(t + end + 0.03);
+    };
+    const hiss = (type: BiquadFilterType, freq: number, vol: number, end: number): void => {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise;
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vol * gain, t);
+      g.gain.exponentialRampToValueAtTime(0.0006, t + end);
+      src.connect(f).connect(g).connect(out);
+      src.start(t, (row * 0.07) % 0.6, end + 0.03);
+    };
+    const pitch = 2 ** (ROW_SEMITONES[row] / 12);
+    if (voice === 1) {
+      const f = 523.25 * pitch;
+      part('sine', f, f, 0.24, 0.003, 0, 1.3);
+      part('sine', f * 2.01, f * 2.01, 0.09, 0.002, 0, 0.6);
+      part('sine', f * 5.43, f * 5.43, 0.035, 0.001, 0, 0.12);
+    } else if (voice === 2) {
+      const f = 261.63 * pitch;
+      part('triangle', f, f, 0.15, 0.045, 0.24, 0.62);
+      part('sine', f * 2, f * 2, 0.03, 0.06, 0.2, 0.5);
+    } else if (row < 4) part('sine', 130 + row * 12, 44, 0.42, 0.003, 0, 0.2);
+    else if (row < 8) {
+      hiss('bandpass', 1500 + (row - 4) * 260, 0.32, 0.13);
+      part('triangle', 210, 150, 0.12, 0.002, 0, 0.09);
+    } else hiss('highpass', 6200 + (row - 8) * 700, 0.13, 0.05);
   }
 
   private mobVoice(mob: number, kind: 'idle' | 'hurt' | 'death', x?: number, y?: number, z?: number): void {

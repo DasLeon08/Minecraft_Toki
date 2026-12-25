@@ -20,6 +20,7 @@ export type Screen =
   | 'book'
   | 'sign'
   | 'loom'
+  | 'punch'
   | 'plans'
   | 'multiplayer'
   | 'chat'
@@ -137,6 +138,8 @@ export const potInfo = signal<{ items: number[]; burning: boolean; ready: boolea
 export const zooming = signal(false);
 export const burning = signal(false);
 /** Schrifttafel, die gerade beschriftet wird. */
+/** Inventarplatz der Notenrolle im Stanzfenster. */
+export const punchSlot = signal(0);
 /** Webstuhl, an dem gerade gemalt wird. */
 export const loomAt = signal<{ x: number; y: number; z: number } | null>(null);
 export const signEdit = signal<{ x: number; y: number; z: number; lines: string[] } | null>(null);

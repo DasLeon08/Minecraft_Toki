@@ -184,6 +184,7 @@ der Kampf dreht sich um Licht, das die Spieler entzünden und die Motte wieder f
 | Schaurahmen, Vitrine, Rüstungsständer | Ausstellungsstücke mit eigener Mechanik: Licht, Signal, Haltungen, Schnellwechsel (`sim/exhibits.ts`) |
 | Landkarte, Wandkarte | Landkarten in Rahmen nebeneinander malen ein gemeinsames Bild der erkundeten Gegend |
 | Webstuhl, Fahne | Freies Malen auf 16 × 12 Feldern statt fertiger Bannermuster; acht eigene Vorlagen (`sim/design.ts`) |
+| Spieldose, Notenrolle | Melodien werden selbst gestanzt statt gesammelt; die sechs mitgelieferten Stücke sind eigene Kompositionen (`sim/tunes.ts`) |
 | Gerichte | Gemüsesuppe, Bauerntopf, Jägertopf, Grillplatte, Fischsuppe, Meeresallerlei, Pilzpfanne, Kornbrei, Süsser Brei, Beerengrütze, Kräutertee, Festmahl, Zweifelhafte Brühe |
 
 Für spätere Kreaturen, Dimensionen und Endgegner gilt: zuerst ein eigenes Konzept, dann der Name –

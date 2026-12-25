@@ -43,7 +43,9 @@ import {
   NACRE_SHARD,
   PEARL,
   WATER_BUCKET,
+  NOTE_ROLL,
 } from '../registry/items';
+import { TUNES } from './tunes';
 import { EMBER_STONE } from '../registry/blocksNacht';
 import { hashInts, Rng } from '../util/hash';
 import type { Container, ItemStack } from './inventory';
@@ -100,6 +102,7 @@ const THEMES: Record<LootTheme, Entry[]> = {
     [TOOLS.spitzhacke[3], 1, 1, 3, true],
   ],
   schmiede: [
+    [NOTE_ROLL, 1, 1, 6],
     [EMBER_STONE, 1, 3, 12],
     [IRON_INGOT, 5, 12, 10],
     [GOLD_INGOT, 3, 8, 8],
@@ -110,6 +113,7 @@ const THEMES: Record<LootTheme, Entry[]> = {
     [TOOLS.schwert[2], 1, 1, 5, true],
   ],
   halle: [
+    [NOTE_ROLL, 1, 1, 7],
     [DIVE_HELMET, 1, 1, 9, true],
     [FINS, 1, 1, 8, true],
     [PEARL, 1, 4, 10],
@@ -151,6 +155,7 @@ const THEMES: Record<LootTheme, Entry[]> = {
     [LUMIT, 1, 2, 3],
   ],
   huette: [
+    [NOTE_ROLL, 1, 1, 5],
     [BERRIES, 3, 9, 10],
     [LAVENDER, 1, 4, 7],
     [WATER_BOTTLE, 1, 3, 8],
@@ -168,6 +173,7 @@ const THEMES: Record<LootTheme, Entry[]> = {
     [ARMOR.lumit[0], 1, 1, 2, true],
   ],
   sternwarte: [
+    [NOTE_ROLL, 1, 1, 6],
     [BOOK, 3, 7, 10],
     [RUNE_CRYSTAL, 5, 12, 9],
     [ELIXIRS.nachtsicht.lang!, 1, 2, 9],
@@ -200,6 +206,7 @@ export function fillLoot(c: Container, seed: number, x: number, y: number, z: nu
     let r = rng.next() * list.reduce((a, e) => a + e[3], 0);
     const e = list.find((k) => (r -= k[3]) <= 0) ?? list[0];
     const s: ItemStack = { id: e[0], count: rng.int(e[1], e[2]) };
+    if (e[0] === NOTE_ROLL) s.tune = TUNES[rng.int(0, TUNES.length - 1)].tune;
     if (e[4]) {
       const def = getItem(e[0])!;
       if (rng.next() < 0.7) {

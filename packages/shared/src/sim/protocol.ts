@@ -58,6 +58,8 @@ export type ClientMessage =
   | { t: 'useBlock'; x: number; y: number; z: number; hy?: number }
   /** Am Webstuhl: Muster auf die Fahne oder den Schild in diesem Inventarplatz weben. */
   | { t: 'weave'; x: number; y: number; z: number; slot: number; design: string }
+  /** Melodie in die Notenrolle in diesem Inventarplatz stanzen. */
+  | { t: 'punch'; slot: number; tune: string }
   /** Erster Schlag auf Rahmen oder Vitrine: nur den Inhalt herausnehmen. */
   | { t: 'knock'; x: number; y: number; z: number }
   | { t: 'openInventory' }
@@ -213,6 +215,8 @@ export type ServerEvent =
   | { t: 'pot'; x: number; y: number; z: number; items: number[]; cook: number; burn: number; ready: boolean; served: number }
   /** Inhalt von Schaurahmen, Vitrine oder Rüstungsständer. */
   | { t: 'show'; x: number; y: number; z: number; items: Slot[]; turn: number }
+  /** Eine Spieldose beginnt einen Durchgang (leere Melodie = sie hält an). */
+  | { t: 'tune'; x: number; y: number; z: number; tune: string }
   /** Stand eines Nachtansturms in der Nähe (null = vorbei). */
   | { t: 'raid'; raid: RaidView | null }
   /** Verbindungen einer Seilrolle. */

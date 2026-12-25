@@ -253,6 +253,10 @@ export class BlockActions {
       sim.forge.useHearth(p, x, y, z, d.state);
       return;
     }
+    if (d.kind === 'spieldose') {
+      sim.boxes.use(p, x, y, z);
+      return;
+    }
     if (d.kind === 'webstuhl') {
       sim.emit({ t: 'loom', x, y, z }, p.id);
       return;

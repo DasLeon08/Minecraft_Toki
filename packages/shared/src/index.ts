@@ -39,6 +39,7 @@ export * from './sim/recipes';
 export * from './sim/blockEntities';
 export * from './sim/exhibits';
 export * from './sim/design';
+export * from './sim/tunes';
 export * from './sim/PlayerState';
 export * from './sim/fluids';
 export * from './sim/rules';

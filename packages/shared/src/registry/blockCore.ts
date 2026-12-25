@@ -110,7 +110,8 @@ export type BlockKind =
   | 'vitrine'
   | 'staender'
   | 'fahne'
-  | 'webstuhl';
+  | 'webstuhl'
+  | 'spieldose';
 
 /** Einfärbung nach Biom: 0 = keine, 1 = Gras, 2 = Laub. */
 export type TintKind = 0 | 1 | 2;

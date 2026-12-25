@@ -327,4 +327,4 @@ export const IRON_DOOR = defineStates(162, 16, (s) => {
 });
 
 /** Blöcke, die auf Signale reagieren oder welche abgeben. */
-export const GLIMM_KINDS = new Set(['glimmstaub', 'hebel', 'taster', 'platte', 'glimmfackel', 'verzoegerer', 'glimmlampe', 'stoesser', 'stoesserkopf', 'werfer', 'trichter', 'klangstein', 'sonnenauge', 'merker', 'falltuer', 'door', 'gate', 'sternlaterne', 'schiene', 'triebschiene', 'meldeschiene', 'horchstein']);
+export const GLIMM_KINDS = new Set(['glimmstaub', 'hebel', 'taster', 'platte', 'glimmfackel', 'verzoegerer', 'glimmlampe', 'stoesser', 'stoesserkopf', 'werfer', 'trichter', 'klangstein', 'spieldose', 'sonnenauge', 'merker', 'falltuer', 'door', 'gate', 'sternlaterne', 'schiene', 'triebschiene', 'meldeschiene', 'horchstein']);

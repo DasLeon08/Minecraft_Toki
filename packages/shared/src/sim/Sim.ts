@@ -15,6 +15,7 @@ import type { WorldGenerator } from '../gen/generator';
 import { EMBER_STONE, LEAF_PILE, ROPE, SEA_PLANT } from '../registry/blocksNacht';
 import { ventBelow } from '../physics/geyser';
 import { Exhibits } from './exhibits';
+import { MusicBoxes } from './musicbox';
 import { weave } from './weaving';
 import { Forge } from './forge';
 import { isTang } from './placement';
@@ -205,6 +206,7 @@ export class Sim {
   /** Frisch gehackte Felder → Tick (gilt nur, solange die Welt läuft). */
   readonly tilled = new Map<number, number>();
   readonly exhibits = new Exhibits(this);
+  readonly boxes = new MusicBoxes(this);
   /** Geräusche der letzten Sekunden (Lauscher, Horchsteine). */
   readonly noises: Noise[] = [];
   readonly itemManager: ItemManager;
@@ -471,6 +473,9 @@ export class Sim {
         break;
       case 'weave':
         weave(this, p, msg.x, msg.y, msg.z, msg.slot, msg.design);
+        break;
+      case 'punch':
+        this.boxes.punch(p, msg.slot, msg.tune);
         break;
       case 'knock':
         if ([msg.x, msg.y, msg.z].every(Number.isInteger) && inReach(p, msg.x, msg.y, msg.z)) this.exhibits.knock(p, msg.x, msg.y, msg.z);
@@ -1461,6 +1466,7 @@ export class Sim {
     this.raids.tick();
     this.caravan.tick();
     this.forge.tick();
+    this.boxes.tick();
     while (this.noises.length && this.tickCount - this.noises[0].tick > 40) this.noises.shift();
     this.tickStructures();
     this.tickSleep();

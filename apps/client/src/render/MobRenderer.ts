@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MobFlag, MOBS, MobType, rayBox, type MobSnapshot, type World } from '@blockcraft/shared';
+import { MobFlag, MOBS, MobType, type MobDef, rayBox, type MobSnapshot, type World } from '@blockcraft/shared';
 import type { BoxBatch } from './BoxBatch';
 import { drawModel, modelFor, type Pose } from './creatures';
 import { entityLight, type LightEnv } from './entityLight';
@@ -34,6 +34,9 @@ interface View {
 }
 
 /** Stellt Kreaturen dar: Zwischenbilder, Laufen, Treffer, Umfallen. */
+/** Kähne, Loren und alles, was schwimmt oder fliegt, tanzt nicht. */
+const NO_DANCE = new Set<string>(['gefaehrt', 'fisch', 'qualle', 'rochen', 'muraene', 'falter', 'fahlfalter', 'motte', 'irrlicht']);
+
 export class MobRenderer {
   private readonly views = new Map<number, View>();
   private readonly base = new THREE.Matrix4();
@@ -88,6 +91,14 @@ export class MobRenderer {
 
   /** Orte der Irrlichter in diesem Bild (bekommen einen Schein, siehe `SkyShow`). */
   readonly glows: [number, number, number][] = [];
+
+  /** Klingende Spieldosen: Friedliche Kreaturen in der Nähe wippen im Takt. */
+  beats: { x: number; y: number; z: number; beat: number }[] = [];
+
+  private groove(x: number, y: number, z: number, def: MobDef, flags: number, speed: number): { beat: number } | null {
+    if (!this.beats.length || def.hostile || speed > 0.5 || NO_DANCE.has(def.brain) || flags & (MobFlag.Dying | MobFlag.Sitting)) return null;
+    return this.beats.find((b) => Math.hypot(b.x - x, b.y - y, b.z - z) < 9) ?? null;
+  }
 
   update(dt: number, seconds: number, world: World, env: LightEnv): void {
     this.glows.length = 0;
@@ -145,12 +156,14 @@ export class MobRenderer {
       v.flat += ((v.next[1] === MobType.Schlickling && flags & MobFlag.Grazing ? 1 : 0) - v.flat) * Math.min(1, dt * 7);
       // Lage: Füsse, Drehung, Umfallen beim Tod
       this.base.makeRotationY(v.yaw);
+      const groove = this.groove(v.x, v.y, v.z, def, flags, speed);
+      if (groove) this.base.multiply(this.rot.makeRotationZ(Math.sin(groove.beat * Math.PI) * 0.1));
       // Der ganze Körper neigt sich mit dem Sprung
       if (v.next[1] === MobType.Huepfer) this.base.multiply(this.rot.makeRotationX(v.rise * v.air * 0.3));
       if (v.next[1] === MobType.Lore) this.base.multiply(this.rot.makeRotationX(pose.headPitch));
       if (fallen > 0) this.base.multiply(this.rot.makeRotationZ((fallen * Math.PI) / 2));
       this.base.multiply(this.rot.makeScale(scale * (1 + v.flat * 0.25), scale * (1 - v.flat * 0.74), scale * (1 + v.flat * 0.25)));
-      this.base.setPosition(v.x, v.y + def.width * 0.3 * fallen, v.z);
+      this.base.setPosition(v.x, v.y + def.width * 0.3 * fallen + (groove ? Math.abs(Math.sin(groove.beat * Math.PI)) * 0.11 : 0), v.z);
       entityLight(world, v.x, v.y + def.height * 0.6 * scale, v.z, env, this.light);
       // Quallen leuchten selbst, silberne Schuppen fangen auch in der Tiefe noch Licht
       const own = v.next[1] === MobType.Irrlicht ? 1 : v.next[1] === MobType.Schlackenkoloss ? (flags & MobFlag.Grazing ? 0.4 : 0.85) : v.next[1] === MobType.Schattling ? 0.42 : v.next[1] === MobType.Nachtvogt ? 0.3 : v.next[1] === MobType.Glimmqualle || v.next[1] === MobType.Glutfalter ? 0.95 : v.next[1] === MobType.Fahlmotte ? 0.7 : v.next[1] === MobType.Fahlfalter ? 0.55 : v.next[1] === MobType.Silberling || v.next[1] === MobType.Riffling ? 0.45 : v.next[1] === MobType.Grottling ? 0.6 : v.next[1] === MobType.Kristallkrabbe ? 0.4 : 0;

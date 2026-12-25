@@ -62,6 +62,7 @@ import {
   STAND,
   VITRINE,
   FLAG,
+  MUSIC_BOX,
   LOOM,
   NACRE,
   MAPLE_LOG,
@@ -166,6 +167,7 @@ import {
   MORAY_TOOTH,
   COLOSSUS_HAMMER,
   WORLD_CHART,
+  NOTE_ROLL,
   SEA_ITEMS,
   COOKED_FISH,
   COOKED_GOLDBARSCH,
@@ -445,6 +447,8 @@ shaped(['shs', ' h ', 'ppp'], { s: STICK, h: LOGS, p: PLANKS }, STAND[0]);
 shaped(['ggg', 'glg', 'ppp'], { g: GLASS, l: LANTERN, p: PLANKS }, VITRINE[0]);
 shaped(['ppp', 'pcp', 'ppp'], { p: PAPER, c: COAL }, WORLD_CHART, 4);
 shaped(['sww', 'sww', 's  '], { s: STICK, w: WOOL }, FLAG[0]);
+shaped(['p', 's', 'p'], { p: PAPER, s: STICK }, NOTE_ROLL, 2);
+shaped(['ppp', 'cgc', 'ppp'], { p: PLANKS, c: COPPER_INGOT, g: GOLD_INGOT }, MUSIC_BOX[0]);
 shaped(['tst', 'ptp', 'p p'], { t: THREAD, s: STICK, p: PLANKS }, LOOM[0]);
 shapeless([SEA_ITEMS[1], GLASS], LANTERN);
 shaped([' t ', 'tIt', ' t '], { t: THREAD, I: IRON_INGOT }, ROPE[0], 12);

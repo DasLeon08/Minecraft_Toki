@@ -1914,6 +1914,110 @@ body,
 }
 
 /* Schrifttafel */
+/* ---------------- Notenrolle ---------------- */
+.punch-panel {
+  width: min(720px, calc(100% - 16px));
+}
+
+.punch-canvas {
+  display: block;
+  height: min(357px, calc(100vh - 322px));
+  max-width: 100%;
+  image-rendering: pixelated;
+  cursor: crosshair;
+  touch-action: none;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.5);
+  margin: 10px auto;
+}
+
+@media (max-width: 720px) and (min-height: 481px) {
+  .punch-canvas {
+    width: 100%;
+    height: auto;
+  }
+}
+
+.punch-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.punch-tools .btn {
+  flex: 1 1 auto;
+  min-width: 38px;
+  padding: 7px 9px;
+}
+
+.punch-tools .btn.on {
+  box-shadow: inset 0 0 0 3px var(--accent, #f2b544);
+}
+
+.punch-tools .btn.dim {
+  opacity: 0.55;
+}
+
+.punch-tools i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 7px;
+}
+
+.punch-panel .loom-foot {
+  margin-top: 12px;
+}
+
+/* Handy quer: Papier links, Knöpfe rechts */
+@media (max-height: 480px) {
+  .punch-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 218px;
+    grid-template-areas: 'papier oben' 'papier unten' 'fuss fuss';
+    grid-template-rows: auto 1fr auto;
+    gap: 6px 12px;
+    padding: 8px 12px;
+  }
+
+  .punch-panel .title {
+    display: none;
+  }
+
+  .punch-panel .punch-canvas {
+    grid-area: papier;
+    width: 100%;
+    height: calc(100vh - 96px);
+    margin: 0;
+  }
+
+  .punch-tools {
+    gap: 5px;
+    align-content: start;
+  }
+
+  .punch-panel .punch-tools .btn {
+    min-width: 30px;
+    min-height: 34px;
+    padding: 3px 5px;
+    font-size: 12px;
+  }
+
+  .punch-tools i {
+    margin-right: 4px;
+  }
+
+  .punch-panel .loom-foot {
+    grid-area: fuss;
+    flex-wrap: nowrap;
+    margin: 0;
+  }
+
+  .punch-panel .loom-foot .btn {
+    min-height: 38px;
+    padding: 4px 12px;
+  }
+}
+
 /* ---------------- Webstuhl ---------------- */
 .loom-panel {
   width: min(660px, calc(100% - 16px));

@@ -1,7 +1,7 @@
 /** Fenster für Inventar, Werktisch, Schmelze und Truhe sowie der Kreativ-Katalog. */
 import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { BREW_TICKS, CATALOG_ITEMS, getItem, maxDurability, EFFECTS, runeLabel, SMELT_TICKS, TIER_NAMES, unpackMeal, type Slot, type WindowSnapshot } from '@blockcraft/shared';
+import { BREW_TICKS, CATALOG_ITEMS, getItem, maxDurability, EFFECTS, runeLabel, SMELT_TICKS, TIER_NAMES, unpackMeal, type Slot, type WindowSnapshot, tuneName } from '@blockcraft/shared';
 import { effectTime } from './Effects';
 import { currentGame } from './controller';
 import { stackIcon } from './icons';
@@ -49,6 +49,7 @@ export function tooltipFor(stack: Slot): string {
   else if (def.food) t += ` · Nahrung +${def.food.hunger}`;
   const max = maxDurability(stack.id);
   if (max) t += ` · ${max - (stack.damage ?? 0)}/${max}`;
+  if (stack.tune) t += `\n«${tuneName(stack.tune)}»`;
   if (stack.runes?.length) t += `\n${stack.runes.map(runeLabel).join(' · ')}`;
   return t;
 }

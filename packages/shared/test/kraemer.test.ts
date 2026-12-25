@@ -128,7 +128,7 @@ describe('Wanderkrämer', () => {
     const seen = new Set<number>();
     for (let seed = 1; seed < 300; seed++) {
       const l = [0, 1, 2, 3].map((k) => peddlerTrades(seed, 4, k));
-      expect(l.map((x) => x.length)).toEqual([6, 7, 8, 8]);
+      expect(l.map((x) => x.length)).toEqual([7, 8, 9, 9]);
       for (let k = 1; k < 4; k++)
         l[k - 1].forEach((o, i) => {
           expect(l[k][i].result).toEqual(o.result);

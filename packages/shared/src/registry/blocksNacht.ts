@@ -454,3 +454,20 @@ export const LOOM = defineStates(244, 4, (s) => ({
   kind: 'webstuhl',
   mapColor: 0xb08a54,
 }));
+
+/** Spieldose (sim/musicbox.ts): 0–3 = Richtung, dazu 4 = spielt gerade. */
+export const MUSIC_BOX = defineStates(245, 8, (s) => ({
+  key: 'spieldose',
+  name: 'Spieldose',
+  all: 'fichte_bretter',
+  shape: Shape.Box,
+  // Kasten, Walze, Kamm, offener Deckel und die Kurbel, die beim Spielen oben steht
+  boxes: ([[2, 0, 3, 14, 5, 13], [3, 5, 6, 13, 8, 9], [4, 5, 4, 12, 6, 5], [2, 5, 12, 14, 14, 13], s < 4 ? [14, 2, 7, 16, 3, 11] : [14, 2, 7, 16, 6, 8]] as Box[]).map((b) => turned(b, s & 3)),
+  boxTex: [undefined, 'goldblock', 'eisenblock', undefined, 'eisenblock'],
+  opaque: false,
+  hardness: 0.8,
+  tool: 'axt',
+  interactive: true,
+  kind: 'spieldose',
+  mapColor: 0x7a5836,
+}));
