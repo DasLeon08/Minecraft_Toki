@@ -29,6 +29,7 @@ import { isLeaves } from '../registry/mining';
 import { buildTree, SAPLING_TREES } from '../gen/trees';
 import { Rng } from '../util/hash';
 import { canStay } from './placement';
+import { posKey } from './fluids';
 import type { Sim } from './Sim';
 
 /** Zufalls-Ticks je Section und Tick. */
@@ -61,6 +62,18 @@ export function tickRandom(sim: Sim): void {
   }
 }
 
+/** So lange bleibt frisch gehackter Boden sicher Acker, damit man in Ruhe säen kann (Ticks). */
+export const TILLED_TICKS = 1800;
+
+function freshlyTilled(sim: Sim, x: number, y: number, z: number): boolean {
+  const k = posKey(x, y, z);
+  const at = sim.tilled.get(k);
+  if (at === undefined) return false;
+  if (sim.tickCount - at < TILLED_TICKS) return true;
+  sim.tilled.delete(k);
+  return false;
+}
+
 export function randomTick(sim: Sim, x: number, y: number, z: number, id: number): void {
   const w = sim.world;
   const d = defs[id];
@@ -82,7 +95,7 @@ export function randomTick(sim: Sim, x: number, y: number, z: number, id: number
       if (wet) {
         if (id !== FARMLAND[1]) sim.setBlock(x, y, z, FARMLAND[1]);
       } else if (id === FARMLAND[1]) sim.setBlock(x, y, z, FARMLAND[0]);
-      else if (defs[w.getBlock(x, y + 1, z)]?.kind !== 'crop') sim.setBlock(x, y, z, DIRT);
+      else if (defs[w.getBlock(x, y + 1, z)]?.kind !== 'crop' && !freshlyTilled(sim, x, y, z)) sim.setBlock(x, y, z, DIRT);
       return;
     }
     case 'meerespflanze': {

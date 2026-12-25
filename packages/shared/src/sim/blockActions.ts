@@ -40,7 +40,8 @@ import { collisionBoxes } from '../world/shapes';
 import { AABB } from '../physics/aabb';
 import type { PlayerState } from './PlayerState';
 import { canStay, resolvePlacement, type Cell, type PlaceHit } from './placement';
-import { fertilizeGrass, growCrop, growSapling } from './randomTicks';
+import { posKey } from './fluids';
+import { fertilizeGrass, growCrop, growSapling, TILLED_TICKS } from './randomTicks';
 import { Rune, runeLevel } from './runes';
 import type { Sim } from './Sim';
 
@@ -332,6 +333,11 @@ export class BlockActions {
     if (def.tool?.type === 'hacke' && hit.ny >= 0 && clearAbove && (id === GRASS || id === DIRT || id === PATH)) {
       if (above !== AIR) sim.setBlock(x, y + 1, z, AIR);
       sim.setBlock(x, y, z, id === PATH ? DIRT : FARMLAND[0]);
+      if (id !== PATH) {
+        // Längst Vergangenes vergessen, bevor sich etwas ansammelt
+        if (sim.tilled.size > 2000) for (const [k, t] of sim.tilled) if (sim.tickCount - t > TILLED_TICKS) sim.tilled.delete(k);
+        sim.tilled.set(posKey(x, y, z), sim.tickCount);
+      }
       if (id !== PATH) sim.goal(p, 'acker');
       sim.sound('hoe', x + 0.5, y + 1, z + 0.5, DIRT);
       p.damageHeldTool();

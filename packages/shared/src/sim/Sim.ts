@@ -202,6 +202,8 @@ export class Sim {
   readonly raids = new Raids(this);
   readonly caravan = new Caravan(this);
   readonly forge = new Forge(this);
+  /** Frisch gehackte Felder → Tick (gilt nur, solange die Welt läuft). */
+  readonly tilled = new Map<number, number>();
   readonly exhibits = new Exhibits(this);
   /** Geräusche der letzten Sekunden (Lauscher, Horchsteine). */
   readonly noises: Noise[] = [];

@@ -143,3 +143,5 @@ Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
   Bildern pro Sekunde, auch mit dem alten Stand. Mit dem normalen Treiber ist alles wie vorher. Das Spiel betrifft es nicht.
 - Fahnen liessen sich zuerst gar nicht abbauen, und nach dem Schliessen eines Fensters konnte der erste Klick den Blick
   herumreissen, wenn man die Maus länger nicht bewegt hatte. Beides fand der Browser-Test, beides ist behoben.
+- Frisch gehackter trockener Acker konnte schon nach wenigen Sekunden wieder zu Erde werden, noch vor dem Säen. Er bleibt
+  jetzt mindestens anderthalb Minuten bestehen. Ich hielt den Fehlschlag im Browser-Test zuerst für ein Lastproblem.

@@ -23,7 +23,7 @@ import {
 } from '../src/registry/blocks';
 import { BUCKET, COMPOST, getItem, HOES, LAVA_BUCKET, WATER_BUCKET, WHEAT_ITEM, WHEAT_SEEDS } from '../src/registry/items';
 import { blockDrops, isLeaves } from '../src/registry/mining';
-import { growCrop, growSapling, randomTick } from '../src/sim/randomTicks';
+import { growCrop, growSapling, randomTick, TILLED_TICKS } from '../src/sim/randomTicks';
 import { Sim } from '../src/sim/Sim';
 import type { PlaceHit } from '../src/sim/placement';
 import { makeWorld } from './helpers';
@@ -82,6 +82,20 @@ describe('Feld', () => {
     randomTick(s, -6, 60, -6, FARMLAND[0]);
     expect(world.getBlock(5, 60, 5)).toBe(FARMLAND[1]);
     expect(world.getBlock(-6, 60, -6)).toBe(DIRT);
+  });
+
+  it('frisch gehackt bleibt der Acker anderthalb Minuten lang sicher', () => {
+    const { s, p, world } = setup();
+    s.setBlock(1, 60, 1, GRASS);
+    p.inventory.main.slots[0] = { id: HOES[1], count: 1 };
+    s.handle({ t: 'useItem', hit: top(1, 60, 1) });
+    expect(world.getBlock(1, 60, 1)).toBe(FARMLAND[0]);
+    s.tickCount += TILLED_TICKS - 1;
+    for (let i = 0; i < 50; i++) randomTick(s, 1, 60, 1, FARMLAND[0]);
+    expect(world.getBlock(1, 60, 1)).toBe(FARMLAND[0]);
+    s.tickCount += 2;
+    randomTick(s, 1, 60, 1, FARMLAND[0]);
+    expect(world.getBlock(1, 60, 1)).toBe(DIRT);
   });
 
   it('Kürbisranke trägt daneben einen Kürbis, Karotten wachsen in vier Stufen', () => {
