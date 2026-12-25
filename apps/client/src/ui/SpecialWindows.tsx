@@ -1,5 +1,5 @@
 /** Inhalte der Fenster Runentisch, Amboss und Handel. */
-import { BREW_PLANTS, brewResult, EFFECTS, ELIXIRS, getItem, GLIMM_DUST, isAgent, RUNE_CRYSTAL, runeLabel, RUNES, STANDING_FROM, STANDING_NAMES, WATER_BOTTLE, type WindowSnapshot } from '@blockcraft/shared';
+import { BREW_PLANTS, brewResult, EFFECTS, ELIXIRS, getItem, GLIMM_DUST, isAgent, RUNE_CRYSTAL, runeLabel, RUNES, STANDING_FROM, STANDING_NAMES, WATER_BOTTLE, type WindowSnapshot, stackName } from '@blockcraft/shared';
 import { currentGame } from './controller';
 import { itemIcon } from './icons';
 import { playerState } from './state';
@@ -108,7 +108,7 @@ export function TradeList({ w }: { w: WindowSnapshot }) {
             <span class="trade-arrow">→</span>
             {cell(t.result)}
             <span class="trade-text">
-              {getItem(t.result.id)?.name}
+              {stackName(t.result)}
               <small>{t.left > 0 ? `noch ${t.left}× heute` : 'heute ausverkauft'}</small>
             </span>
           </button>

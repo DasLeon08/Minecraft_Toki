@@ -1,7 +1,7 @@
 /** Fenster für Inventar, Werktisch, Schmelze und Truhe sowie der Kreativ-Katalog. */
 import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { BREW_TICKS, CATALOG_ITEMS, getItem, maxDurability, EFFECTS, runeLabel, SMELT_TICKS, TIER_NAMES, unpackMeal, type Slot, type WindowSnapshot, tuneName } from '@blockcraft/shared';
+import { BREW_TICKS, CATALOG_ITEMS, getItem, maxDurability, EFFECTS, runeLabel, SMELT_TICKS, TIER_NAMES, unpackMeal, type Slot, type WindowSnapshot, stackName, tuneName } from '@blockcraft/shared';
 import { effectTime } from './Effects';
 import { currentGame } from './controller';
 import { stackIcon } from './icons';
@@ -544,7 +544,7 @@ export function Hotbar() {
       )}
       {held && (
         <div class="held-name" key={`${sel}-${held.id}`}>
-          {getItem(held.id)?.name}
+          {stackName(held)}
         </div>
       )}
     </div>

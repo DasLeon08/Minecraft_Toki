@@ -2,6 +2,8 @@
  * Selbst gestanzte Melodien: 64 Schritte × 12 Töne, je Feld eine von drei Stimmen, dazu Tempo und Länge.
  * Gespeichert als Text am Gegenstand (je Zeichen drei Felder, leeres Ende weggelassen).
  */
+import { itemName } from '../registry/items';
+
 export const TUNE_BAR = 16;
 export const TUNE_BARS = 4;
 export const TUNE_STEPS = TUNE_BAR * TUNE_BARS;
@@ -122,3 +124,5 @@ export const TUNES: readonly { name: string; tune: string }[] = [
 const NAMES = new Map(TUNES.map((t) => [t.tune, t.name]));
 /** Name einer mitgelieferten Melodie, sonst «Eigene Melodie». */
 export const tuneName = (tune: string | undefined): string => (tune ? (NAMES.get(tune) ?? 'Eigene Melodie') : '');
+/** Name eines Stapels samt Melodie: «Notenrolle «Morgentau»». */
+export const stackName = (s: { id: number; tune?: string }): string => `${itemName(s.id)}${s.tune ? ` «${tuneName(s.tune)}»` : ''}`;

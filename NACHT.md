@@ -119,6 +119,16 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
     Rezepte: 2 Rollen aus 2 Papier und 1 Stock, Spieldose aus 6 Brettern, 2 Kupferbarren, 1 Goldbarren.
     *Testen:* mit Ton. Ein Tier in die Nähe locken und «Grubenlied» abspielen.
 
+### Prüfrunde nach 15 Features
+
+- 535 000 zufällige und kaputte Meldungen, jetzt auch zu Rahmen, Webstuhl und Notenrolle: kein Fehler.
+- 280 000 zufällige Handgriffe an Rahmen, Vitrinen, Ständern, Spieldosen und Fahnen: nichts verdoppelt, nichts verloren.
+- Alte Welten: 0 Unterschiede, alte Generatoren gleich.
+- Tempo mit 60 Fahnen, 144 Rahmen, 24 Rüstungsständern, 20 Vitrinen, Musik und 30 Tieren: rund 10 ms Rechenzeit je Bild auf
+  der Testmaschine, ohne Ausstellung 4 ms.
+- Alle Fenster am Handy hoch und quer durchgesehen. Beim Krämer steht jetzt dabei, welche Melodie auf der Rolle ist.
+- Block-Nummern werden knapp: 10 sind noch frei (belegt bis 245), dazu 40 von 512 Bildern. Neues nutzt darum Zustände.
+
 ## Fragen an Leon
 
 Jede Frage mit der Annahme, mit der ich weitergearbeitet habe.
