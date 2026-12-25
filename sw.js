@@ -1,7 +1,7 @@
 /* Blockcraft Service Worker: gehashte Assets cache-first, Seite network-first. */
 // Die Kennung setzt der Build ein: Nach einem Update wird der alte Cache gelöscht.
 const PREFIX = 'blockcraft-';
-const CACHE = PREFIX + 'BF5vuPwQ';
+const CACHE = PREFIX + 'CFk50UXn';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {
