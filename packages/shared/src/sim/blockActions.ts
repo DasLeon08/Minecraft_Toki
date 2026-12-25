@@ -1,5 +1,6 @@
 /** Was Spieler mit Blöcken tun: abbauen, platzieren, benutzen, Items auf Blöcke anwenden. */
-import { CLAM, clamState, EXHIBIT_KINDS, FLAG, MAPLE_LOG, ROPE, STAR_ROCK } from '../registry/blocksNacht';
+import { CANDLE, CLAM, clamState, EXHIBIT_KINDS, FLAG, MAPLE_LOG, ROPE, STAR_ROCK } from '../registry/blocksNacht';
+import { useHive } from '../mobs/brummel';
 import { useKitchen } from './cooking';
 import { REACH_CREATIVE, REACH_SURVIVAL, WORLD_HEIGHT } from '../constants';
 import {
@@ -20,6 +21,7 @@ import {
   isSeaBlock,
   isWater,
   Shape,
+  TORCH,
   SAND,
   LAVA,
   LAVA_LEVEL,
@@ -253,6 +255,14 @@ export class BlockActions {
       sim.forge.useHearth(p, x, y, z, d.state);
       return;
     }
+    if (d.kind === 'wabenkorb') {
+      useHive(sim, p, x, y, z);
+      return;
+    }
+    if (d.kind === 'kerze') {
+      this.useCandle(p, x, y, z, id);
+      return;
+    }
     if (d.kind === 'spieldose') {
       sim.boxes.use(p, x, y, z);
       return;
@@ -293,6 +303,32 @@ export class BlockActions {
       return;
     }
     if (id === BLAST_BARREL && p.heldId() === FIRE_STEEL) this.ignite(p, x, y, z);
+  }
+
+  /** Kerze: mit gleicher Farbe dazustellen, mit Feuer anzünden, mit leerer Hand löschen. */
+  private useCandle(p: PlayerState, x: number, y: number, z: number, id: number): void {
+    const { sim } = this;
+    const s = defs[id].state;
+    const [count, lit] = [s % 3, s % 6 >= 3];
+    const held = p.heldId() ?? 0;
+    if (held === defs[id].item && count < 2) {
+      sim.setBlock(x, y, z, CANDLE[s + 1]);
+      p.consumeHeld();
+      sim.sound('place', x + 0.5, y + 0.3, z + 0.5, id);
+      return;
+    }
+    if (!lit && (held === FIRE_STEEL || held === TORCH)) {
+      sim.setBlock(x, y, z, CANDLE[s + 3]);
+      if (held === FIRE_STEEL) p.damageHeldTool();
+      sim.sound('fizz', x + 0.5, y + 0.4, z + 0.5);
+      sim.particles('flame', x + 0.5, y + 0.55, z + 0.5, 2);
+      return;
+    }
+    if (lit) {
+      sim.setBlock(x, y, z, CANDLE[s - 3]);
+      sim.sound('fizz', x + 0.5, y + 0.4, z + 0.5);
+      sim.particles('smoke', x + 0.5, y + 0.6, z + 0.5, 3);
+    } else sim.notice(p, 'Mit Feuerstahl oder einer Fackel zündest du sie an.');
   }
 
   /** Blumentopf: Pflanze aus der Hand einsetzen oder herausnehmen. */

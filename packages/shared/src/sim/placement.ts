@@ -130,6 +130,8 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
       const up = get(x, y + 1, z);
       return supportsTop(below) && (up < 0 || (defs[up]?.base === d.base && defs[up].state >= 4));
     }
+    case 'kerze':
+      return supportsTop(below);
     case 'fahne': {
       if (d.state === 0) return supportsTop(below);
       const w = get(x - FDX[d.state - 1], y, z - FDZ[d.state - 1]);
@@ -245,7 +247,7 @@ export function canStay(get: GetBlock, x: number, y: number, z: number, id: numb
   return true;
 }
 
-const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf', 'teppich', 'topf', 'tafel', 'schiene', 'triebschiene', 'meldeschiene', 'ranke', 'druse', 'zapfen', 'seil', 'seilrolle', 'riesenmuschel', 'rahmen', 'staender', 'fahne']);
+const SUPPORTED = new Set(['glimmstaub', 'platte', 'verzoegerer', 'hebel', 'taster', 'stoesser', 'stoesserkopf', 'teppich', 'topf', 'tafel', 'schiene', 'triebschiene', 'meldeschiene', 'ranke', 'druse', 'zapfen', 'seil', 'seilrolle', 'riesenmuschel', 'rahmen', 'staender', 'fahne', 'kerze']);
 
 /** Blöcke mit eigenen Regeln für `canStay` (sonst muss nichts geprüft werden). */
 export function needsSupport(id: number): boolean {
@@ -342,6 +344,9 @@ export function resolvePlacement(get: GetBlock, base: number, hit: PlaceHit, yaw
         { x, y: y + 1, z, id: stateOf(def.base, f + 4) },
       ];
     }
+    case 'wabenkorb':
+      id = stateOf(def.base, ((look + 2) & 3) * 5);
+      break;
     case 'webstuhl':
     case 'spieldose':
       id = stateOf(def.base, (look + 2) & 3);

@@ -24,7 +24,7 @@ import {
   VINE,
   WHEAT,
 } from '../registry/blocks';
-import { CLAM, clamState, SEA_PLANT, LEAF_PILE, MAPLE_LEAVES, MAPLE_LOG, MAPLE_SAPLING, STAR_ROCK } from '../registry/blocksNacht';
+import { CANDLE, CLAM, clamState, SEA_PLANT, LEAF_PILE, MAPLE_LEAVES, MAPLE_LOG, MAPLE_SAPLING, STAR_ROCK } from '../registry/blocksNacht';
 import { isLeaves } from '../registry/mining';
 import { buildTree, SAPLING_TREES } from '../gen/trees';
 import { Rng } from '../util/hash';
@@ -110,6 +110,10 @@ export function randomTick(sim: Sim, x: number, y: number, z: number, id: number
       if (near < 3) sim.setBlock(x, y + 1, z, SEA_PLANT[4 + defs[id].state]);
       return;
     }
+    case 'kerze':
+      // Im Regen geht sie aus
+      if (sim.isRainingAt(x + 0.5, y + 1, z + 0.5)) sim.setBlock(x, y, z, CANDLE[defs[id].state - 3]);
+      return;
     case 'loeschkuebel':
       sim.forge.refill(x, y, z);
       return;

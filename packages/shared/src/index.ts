@@ -52,6 +52,7 @@ export * from './sim/blueprint';
 export { BLIND_LANTERNS, HEART_RANGE } from './sim/rim';
 export * from './sim/placement';
 export * from './mobs/registry';
+export * from './mobs/brummel';
 export * from './mobs/trades';
 export * from './mobs/Mob';
 export * from './mobs/pathfind';

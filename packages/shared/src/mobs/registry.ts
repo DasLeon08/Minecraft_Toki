@@ -39,8 +39,8 @@ import {
   MORAY_TOOTH,
   GOLD_INGOT,
 } from '../registry/items';
-import { CLAY, GLIMM_DUST, LIGHT_HEART, WOOL } from '../registry/blocks';
-import { BASALT, EMBER_HEART } from '../registry/blocksNacht';
+import { CLAY, DAISY, EMBER_POPPY, GLIMM_DUST, LAVENDER, LIGHT_HEART, LILY_PAD, STAR_FLOWER, SUNCUP, WOOL } from '../registry/blocks';
+import { ASH_BLOOM, BASALT, EMBER_HEART } from '../registry/blocksNacht';
 import type { ItemStack } from '../sim/inventory';
 
 export enum MobType {
@@ -77,9 +77,10 @@ export enum MobType {
   Riffrochen = 30,
   Lanzenmuraene = 31,
   Schlackenkoloss = 32,
+  Brummel = 33,
 }
 
-export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter' | 'fahlfalter' | 'motte' | 'lauscher' | 'huepfer' | 'irrlicht' | 'schattling' | 'vogt' | 'kraemer' | 'lasttier' | 'rochen' | 'muraene' | 'koloss';
+export type MobBrain = 'tier' | 'nahkampf' | 'fernkampf' | 'kletterer' | 'berster' | 'waechter' | 'siedler' | 'gefaehrt' | 'fisch' | 'qualle' | 'begleiter' | 'huscher' | 'schlamm' | 'falter' | 'fahlfalter' | 'motte' | 'lauscher' | 'huepfer' | 'irrlicht' | 'schattling' | 'vogt' | 'kraemer' | 'lasttier' | 'rochen' | 'muraene' | 'koloss' | 'brummel';
 
 export interface MobDef {
   type: MobType;
@@ -757,12 +758,35 @@ export const MOBS: readonly MobDef[] = [
     pitch: 0.35,
     loot: (r) => [{ id: EMBER_HEART, count: 1 }, ...stack(LUMIT, n(r, 4, 7)), ...stack(GOLD_INGOT, n(r, 6, 11)), ...stack(BASALT, n(r, 6, 12))],
   },
+  {
+    // Pelzige Hummel mit Laternenbauch (Verhalten in brummel.ts). `sheared` = trägt Blütenstaub
+    type: MobType.Brummel,
+    key: 'brummel',
+    name: 'Brummel',
+    killer: 'einer Brummel',
+    hostile: false,
+    brain: 'brummel',
+    health: 6,
+    width: 0.55,
+    height: 0.5,
+    speed: 0.026,
+    attack: 0,
+    heavy: 0,
+    xp: [1, 2],
+    food: [],
+    sunWeak: false,
+    pitch: 1.4,
+    loot: () => [],
+  },
 ];
 
 export const HOSTILE_TYPES = [MobType.Moderling, MobType.Dornling, MobType.Krabbler, MobType.Sporling];
 export const ANIMAL_TYPES = [MobType.Wollbock, MobType.Grunzel, MobType.Hornrind, MobType.Pickhuhn];
 
 /** Reagiert diese Kreatur auf «Benutzen» mit dem Gegenstand? Sonst ist Antippen am Handy ein Angriff. */
+/** Blüten, die eine Brummel mag (Wirkung des Honigs in brummel.ts). */
+export const BLOSSOMS = new Set<number>([DAISY, SUNCUP, STAR_FLOWER, LAVENDER, EMBER_POPPY, ASH_BLOOM, LILY_PAD]);
+
 export function reactsTo(type: number, held: number): boolean {
   const def = MOBS[type];
   if (!def) return false;
@@ -770,6 +794,7 @@ export function reactsTo(type: number, held: number): boolean {
   if (type === MobType.Wollbock) return held === SHEARS;
   if (type === MobType.Hornrind) return getItem(held)?.bucket === 'leer';
   if (type === MobType.Grottling) return held === GLOW_BERRY;
+  if (type === MobType.Brummel) return BLOSSOMS.has(held);
   return type === MobType.Glutfalter && held === BOTTLE;
 }
 

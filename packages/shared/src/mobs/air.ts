@@ -7,7 +7,7 @@ import { acquire } from './ai';
 import type { Mob } from './Mob';
 import { MobType, type MobBrain } from './registry';
 
-export const isFlyer = (b: MobBrain): boolean => b === 'falter' || b === 'fahlfalter' || b === 'motte' || b === 'irrlicht';
+export const isFlyer = (b: MobBrain): boolean => b === 'falter' || b === 'fahlfalter' || b === 'motte' || b === 'irrlicht' || b === 'brummel';
 
 /** Freies Schweben mit weichem Ausgleiten; Wasser meidet der Falter. */
 export function fly(m: Mob, world: World): void {
@@ -124,7 +124,7 @@ export function spawnMoths(sim: Sim): void {
   if (sim.tickCount % 40 !== 0 || !sim.isNight() || sim.weather !== 0) return;
   for (const p of sim.players.values()) {
     let n = 0;
-    for (const m of sim.mobs.list.values()) if (isFlyer(m.def.brain) && Math.abs(m.x - p.x) < 56 && Math.abs(m.z - p.z) < 56) n++;
+    for (const m of sim.mobs.list.values()) if (isFlyer(m.def.brain) && m.def.brain !== 'brummel' && Math.abs(m.x - p.x) < 56 && Math.abs(m.z - p.z) < 56) n++;
     if (n >= 6) continue;
     const a = sim.random() * Math.PI * 2;
     const r = 10 + sim.random() * 24;

@@ -69,7 +69,19 @@ export interface ExhibitEntity {
   turn: number;
 }
 
-export type BlockEntity = ExhibitEntity | ChestEntity | FurnaceEntity | KettleEntity | SignEntity | KitchenEntity | PulleyEntity;
+/** Wabenkorb. */
+export interface HiveEntity {
+  type: 'wabenkorb';
+  container: Container;
+  /** Bewohnerinnen, die gerade drinnen sind. */
+  inside: number;
+  /** Ticks, bis die nächste ausfliegt. */
+  rest: number;
+  /** Wirkung je Einlage (−1 = ohne), älteste zuerst. */
+  nectar: number[];
+}
+
+export type BlockEntity = HiveEntity | ExhibitEntity | ChestEntity | FurnaceEntity | KettleEntity | SignEntity | KitchenEntity | PulleyEntity;
 
 /** Bereinigt gespeicherte Verbindungen einer Seilrolle. */
 export function cleanLinks(v: unknown): [number, number, number][] {
@@ -105,6 +117,8 @@ export interface BlockEntityData {
   served?: number;
   links?: [number, number, number][];
   turn?: number;
+  inside?: number;
+  nectar?: number[];
 }
 
 export function blockEntityTypeFor(blockId: number): BlockEntity['type'] | null {
@@ -112,6 +126,7 @@ export function blockEntityTypeFor(blockId: number): BlockEntity['type'] | null 
   if (blockId === FURNACE || blockId === FURNACE_LIT) return 'furnace';
   const kind = defs[blockId]?.kind;
   if (kind === 'rahmen' || kind === 'vitrine' || kind === 'fahne' || kind === 'spieldose') return kind;
+  if (kind === 'wabenkorb') return kind;
   if (kind === 'staender') return defs[blockId].state < 4 ? kind : null;
   return kind === 'chest' || kind === 'furnace' || kind === 'werfer' || kind === 'trichter' || kind === 'kessel' || kind === 'tafel' || kind === 'kochstelle' || kind === 'seilrolle' ? kind : null;
 }
@@ -133,6 +148,7 @@ export function createBlockEntity(type: BlockEntity['type']): BlockEntity {
   if (type === 'kochstelle') return { type, container: new Container(POT_SLOTS), burn: 0, cook: 0, ready: false, served: 0, changed: false };
   if (type === 'seilrolle') return { type, container: new Container(0), links: [] };
   if (type === 'tafel') return { type, container: new Container(0), lines: cleanSign([]) };
+  if (type === 'wabenkorb') return { type, container: new Container(0), inside: 0, rest: 0, nectar: [] };
   if (type === 'fahne') {
     const container = new Container(1);
     container.slots[0] = { id: FLAG[0], count: 1 };
@@ -146,6 +162,7 @@ export function serializeBlockEntity(i: number, be: BlockEntity): BlockEntityDat
   const d: BlockEntityData = { i, type: be.type, items: be.container.toJSON() };
   if (be.type === 'tafel') d.lines = be.lines;
   if (be.type === 'seilrolle') d.links = be.links;
+  if (be.type === 'wabenkorb') Object.assign(d, { inside: be.inside || undefined, nectar: be.nectar.length ? be.nectar : undefined });
   if (be.type === 'rahmen' || be.type === 'vitrine' || be.type === 'staender') d.turn = be.turn || undefined;
   if (be.type === 'kochstelle') Object.assign(d, { burn: be.burn, cook: be.cook, ready: be.ready || undefined, served: be.served || undefined });
   if (be.type === 'furnace' || be.type === 'kessel') {
@@ -162,6 +179,10 @@ export function deserializeBlockEntity(d: BlockEntityData): BlockEntity {
   be.container.load(d.items);
   if (be.type === 'tafel') be.lines = cleanSign(d.lines);
   if (be.type === 'seilrolle') be.links = cleanLinks(d.links);
+  if (be.type === 'wabenkorb') {
+    be.inside = Math.max(0, Math.min(3, Math.floor(Number(d.inside) || 0)));
+    be.nectar = (Array.isArray(d.nectar) ? d.nectar : []).filter((n) => Number.isInteger(n) && n >= -1 && n <= 6).slice(-4);
+  }
   if (be.type === 'rahmen' || be.type === 'vitrine' || be.type === 'staender') be.turn = Number.isInteger(d.turn) ? d.turn! & 7 : 0;
   if (be.type === 'kochstelle') {
     be.burn = Math.max(0, Number(d.burn) || 0);

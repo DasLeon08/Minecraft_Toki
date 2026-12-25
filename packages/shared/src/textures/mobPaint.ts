@@ -218,6 +218,13 @@ const PAINTERS: Record<string, Painter> = {
   },
   rochen_gesicht: face(plain(0xdfeaee), ['........', '.k....k.', '........', '..mmmm..'], { k: 0x101820, m: 0x6a8494 }),
   rochen_schwanz: (c) => c.fill((x, y) => ((x + y) % 4 === 0 ? 0xc8e4ec : 0x1e3448)),
+  // Brummel: dichter Pelz mit Ringeln, Laternenbauch und Blütenstaub
+  brummel_pelz: (c, rng) => c.fill(() => { const t = rng.next(); return t < 0.2 ? 0xffe29a : t < 0.55 ? 0xf0b63c : t < 0.85 ? 0xdc9a28 : 0xb87818; }),
+  brummel_dunkel: (c, rng) => c.fill(() => { const t = rng.next(); return t < 0.2 ? 0x5e4638 : t < 0.7 ? 0x3c2a22 : 0x2a1c18; }),
+  brummel_licht: (c) => c.fill((x, y) => ((x + y) % 3 === 0 ? 0xfffbe0 : (x * 2 + y) % 5 === 0 ? 0xffe06a : 0xfff0a8)),
+  brummel_gesicht: face((c, rng) => c.fill(() => (rng.next() < 0.4 ? 0xf0b63c : 0xdc9a28)), ['........', '.kk..kk.', '.kw..kw.', '.kk..kk.', '...rr...'], { k: 0x1c1412, w: 0xffffff, r: 0x8a4a2a }),
+  brummel_fluegel: (c) => c.fill((x, y) => ((x + y) % 5 === 0 ? 0x9ac4d4 : 0xe4f4fa)),
+  bluetenstaub: (c, rng) => c.fill(() => (rng.next() < 0.5 ? 0xffe23c : 0xffb81c)),
   // Schlackenkoloss: glühende Risse in schwarzer Schlacke; abgeschreckt grau mit hellen Sprüngen
   schlacke: (c, rng) => {
     patches(c, rng, [0x2a2426, 0x363030, 0x1e1a1c], 4, 0.5);

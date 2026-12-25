@@ -471,3 +471,54 @@ export const MUSIC_BOX = defineStates(245, 8, (s) => ({
   kind: 'spieldose',
   mapColor: 0x7a5836,
 }));
+
+const CANDLE_COLORS = [['weiss', 'Weisse'], ['grau', 'Graue'], ['schwarz', 'Schwarze'], ['rot', 'Rote'], ['gelb', 'Gelbe'], ['gruen', 'Grüne'], ['blau', 'Blaue'], ['violett', 'Violette']] as const;
+
+// ---------------------------------------------------------------------------
+// Bestäuber (mobs/brummel.ts)
+// ---------------------------------------------------------------------------
+export const HIVE_FULL = 4;
+const STRAW: Box[] = [[2, 0, 2, 14, 6, 14], [3, 6, 3, 13, 11, 13], [5, 11, 5, 11, 14, 11]];
+/** Mit jeder Füllung quillt mehr Honig hervor. */
+const OOZE: Box[] = [[6, 1, 1, 10, 2, 2], [3, 4, 1, 5, 6, 2], [11, 3, 1, 13, 6, 2], [5, 6, 2, 11, 9, 3]];
+/** Wabenkorb aus Stroh: Richtung des Fluglochs × 5 + Füllung 0–4. Bewohner stehen in der Block-Entity. */
+export const HIVE = defineStates(246, 20, (s) => {
+  const fill = s % (HIVE_FULL + 1);
+  return {
+    key: 'wabenkorb',
+    name: 'Wabenkorb',
+    all: 'wabenkorb',
+    shape: Shape.Box,
+    boxes: [...STRAW, [6, 2, 1, 10, 4, 2] as Box, ...OOZE.slice(0, fill)].map((b) => turned(b, Math.floor(s / (HIVE_FULL + 1)))),
+    boxTex: [undefined, undefined, undefined, 'wolle_schwarz', 'goldblock', 'goldblock', 'goldblock', 'goldblock'],
+    opaque: false,
+    hardness: 0.6,
+    tool: 'axt',
+    interactive: true,
+    kind: 'wabenkorb',
+    mapColor: 0xc8a24a,
+  };
+});
+const CANDLE_AT: [number, number, number][][] = [[[7, 6, 7]], [[5, 7, 6], [9, 5, 9]], [[5, 7, 5], [9, 5, 7], [6, 4, 10]]];
+/** Kerzen: Farbe × 6 + Anzahl − 1 (0–2) + 3, wenn sie brennen. */
+export const CANDLE = defineStates(247, 48, (s) => {
+  const [color, count, lit] = [Math.floor(s / 6), s % 3, s % 6 >= 3];
+  const wool = `wolle_${CANDLE_COLORS[color][0]}` as TextureName;
+  return {
+    key: 'kerze',
+    name: `${CANDLE_COLORS[color][1]} Kerze`,
+    all: wool,
+    shape: Shape.Box,
+    boxes: CANDLE_AT[count].flatMap(([x, h, z]): Box[] => [[x, 0, z, x + 2, h, z + 2], [x, h, z, x + 1, h + (lit ? 2 : 1), z + 1]]),
+    boxTex: CANDLE_AT[count].flatMap(() => [undefined, lit ? ('goldblock' as const) : ('wolle_schwarz' as const)]),
+    solid: false,
+    opaque: false,
+    lightEmission: lit ? [6, 10, 13][count] : 0,
+    hardness: 0.1,
+    interactive: true,
+    randomTicks: lit,
+    kind: 'kerze',
+    inCatalog: false,
+    mapColor: 0xe8e0c8,
+  };
+});

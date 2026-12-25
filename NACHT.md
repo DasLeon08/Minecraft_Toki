@@ -5,7 +5,6 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
 
 ## Ideenliste (nach Nutzen sortiert)
 
-16. **Bestäuber und Waben** – leuchtende Hummeln, Honig, Kerzen, schneller wachsende Felder
 17. **Rätselruinen** – Dschungelruine und Eisturm (nur neue Welten)
 18. **Neue Tagesaufgaben** – darunter Rennen mit Kahn und Lore
 19. **Leuchtraketen** – Feuerwerk aus Papier, Sporenpulver und Blüten, mit Sternsplittern als Sternenregen
@@ -128,6 +127,17 @@ Render bleiben unberührt. Live geht erst etwas, wenn Leon es sagt.
   der Testmaschine, ohne Ausstellung 4 ms.
 - Alle Fenster am Handy hoch und quer durchgesehen. Beim Krämer steht jetzt dabei, welche Melodie auf der Rolle ist.
 - Block-Nummern werden knapp: 10 sind noch frei (belegt bis 245), dazu 40 von 512 Bildern. Neues nutzt darum Zustände.
+
+16. **Brummeln und Honig** – die *Brummel* ist eine pelzige Hummel mit leuchtendem Bauch. Bei Tag fliegt sie über Wiesen
+    mit Blüten, auch in alten Welten. Mit einer Blüte gefüttert zieht sie in einen *Wabenkorb*, bestäubt die Felder ringsum
+    (sie reifen gut ein Drittel schneller) und füllt den Korb in rund vier Minuten. **Die Blüten bestimmen den Honig:**
+    Lavendel gibt Nachtsicht, Sonnenkelch Eile, Sternblume Sprungkraft, Glutmohn Kraft, Aschenblüte Feuerschutz, Seerose
+    Wasseratmung. Nur eine Sorte wirkt doppelt so lange. Brummeln stechen nie, aber wer nicht schleichend erntet, dem zieht
+    eine beleidigt aus. Mit der Schere gibt es *Bienenwachs* für *Kerzen* in acht Farben, bis zu drei nebeneinander.
+    Rezepte: Wabenkorb aus 8 Weizen und 1 Stock, 2 Kerzen aus 1 Faden und 1 Wachs.
+    *Testen:* Korb und Lavendel hinstellen, eine Brummel mit einer Blüte in der Hand anlocken und füttern.
+    Nebenbei behoben: Ein Bauplan mit bepflanztem Blumentopf kostete nur den leeren Topf. So liessen sich Kakteen und
+    Setzlinge vermehren. Jetzt zählt die Pflanze mit.
 
 ## Fragen an Leon
 

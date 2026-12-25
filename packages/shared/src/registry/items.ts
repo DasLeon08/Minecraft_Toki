@@ -2,7 +2,7 @@
  * Item-Registry. IDs 0–255 sind Block-Items (gleiche ID wie der Block),
  * IDs ab 256 sind eigenständige Items (Werkzeuge, Rüstung, Nahrung, Material).
  */
-import { CHARRED_LOG, CORAL, EMBER_STONE, LEAF_PILE, MAPLE_LOG, MAPLE_PLANKS, MAPLE_SAPLING, NACRE, SEA_PLANT, SINTER } from './blocksNacht';
+import { CANDLE, CHARRED_LOG, CORAL, EMBER_STONE, LEAF_PILE, MAPLE_LOG, MAPLE_PLANKS, MAPLE_SAPLING, NACRE, SEA_PLANT, SINTER } from './blocksNacht';
 import { NAMESPACE } from '../constants';
 import {
   ACACIA_LOG,
@@ -15,6 +15,7 @@ import {
   CHEST,
   CRAFTING_TABLE,
   defs,
+  WOOL_COLORS,
   JUNGLE_LOG,
   JUNGLE_PLANKS,
   LADDER,
@@ -459,6 +460,15 @@ export const COLOSSUS_HAMMER = item('kolosshammer', 'Kolosshammer', 'tool', 'kol
 export const WORLD_CHART = mat('landkarte', 'Landkarte', { maxStack: 16, chart: true });
 /** Trägt eine selbst gestanzte Melodie für die Spieldose. */
 export const NOTE_ROLL = mat('notenrolle', 'Notenrolle', { maxStack: 16, roll: true });
+/** Honig: Wirkung und Dauer stehen wie bei Gerichten am Stapel (`meal`). */
+export const HONEY = food('honigglas', 'Honigglas', 6, 5, { always: true, leftover: BOTTLE }, { maxStack: 16, dish: true });
+export const WAX = mat('wachs', 'Bienenwachs');
+/** Kerzen in den acht Wollfarben. */
+export const CANDLES = Array.from({ length: 8 }, (_, c) => {
+  const id = stateItem(`kerze_${WOOL_COLORS[c]}`, defs[CANDLE[c * 6]].name, `wolle_${WOOL_COLORS[c]}`, CANDLE[c * 6]);
+  for (let s = 1; s < 6; s++) defs[CANDLE[c * 6 + s]].item = id;
+  return id;
+});
 
 // Feldfrüchte werden durch ihr Saatgut repräsentiert
 for (const [ids, seed] of [

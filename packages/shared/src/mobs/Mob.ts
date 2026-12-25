@@ -25,6 +25,8 @@ export interface MobSave {
   village?: [number, number];
   /** Gezähmter Begleiter sitzt. */
   sit?: boolean;
+  /** Brummel: Blütensorte im Pelz. */
+  nectar?: number;
 }
 
 export const BABY_TICKS = 12000;
@@ -53,6 +55,8 @@ export class Mob {
   fire = 0;
   sheared = false;
   variant = 0;
+  /** Brummel: Wirkung des gesammelten Blütenstaubs (−1 = keine). */
+  nectar = -1;
   /** Verschwindet nicht von selbst (Tiere, Siedler, Wächter). */
   persistent = false;
   /** In einer Höhle entstanden (zählt für die Höhlen-Obergrenze). */
@@ -267,6 +271,7 @@ export class Mob {
       home: this.home ?? undefined,
       village: this.village ?? undefined,
       sit: this.sitting || undefined,
+      nectar: this.nectar >= 0 ? this.nectar : undefined,
     };
   }
 }

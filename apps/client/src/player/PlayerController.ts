@@ -696,8 +696,9 @@ export class PlayerController {
       this.placeCooldown = 0.3;
       return true;
     }
-    // Schleichend setzt man an Truhen und Co. Blöcke an; mit leerer Hand oder an einer Muschel greift man trotzdem zu
-    const reach = !inp.isDown('sneak') || !held || (t !== null && getBlock(t.id).kind === 'riesenmuschel');
+    // Schleichend setzt man an Truhen und Co. Blöcke an; mit leerer Hand, an Muschel und Wabenkorb greift man trotzdem zu
+    const kind = t ? getBlock(t.id).kind : 'normal';
+    const reach = !inp.isDown('sneak') || !held || kind === 'riesenmuschel' || (kind === 'wabenkorb' && def?.block === undefined);
     if (t && !this.entity && getBlock(t.id).interactive && reach) {
       if (click) {
         this.send({ t: 'useBlock', x: t.x, y: t.y, z: t.z, hy: t.hy });

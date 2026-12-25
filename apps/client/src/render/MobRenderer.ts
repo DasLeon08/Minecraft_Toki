@@ -35,7 +35,7 @@ interface View {
 
 /** Stellt Kreaturen dar: Zwischenbilder, Laufen, Treffer, Umfallen. */
 /** Kähne, Loren und alles, was schwimmt oder fliegt, tanzt nicht. */
-const NO_DANCE = new Set<string>(['gefaehrt', 'fisch', 'qualle', 'rochen', 'muraene', 'falter', 'fahlfalter', 'motte', 'irrlicht']);
+const NO_DANCE = new Set<string>(['gefaehrt', 'fisch', 'qualle', 'rochen', 'muraene', 'falter', 'brummel', 'fahlfalter', 'motte', 'irrlicht']);
 
 export class MobRenderer {
   private readonly views = new Map<number, View>();
@@ -166,7 +166,7 @@ export class MobRenderer {
       this.base.setPosition(v.x, v.y + def.width * 0.3 * fallen + (groove ? Math.abs(Math.sin(groove.beat * Math.PI)) * 0.11 : 0), v.z);
       entityLight(world, v.x, v.y + def.height * 0.6 * scale, v.z, env, this.light);
       // Quallen leuchten selbst, silberne Schuppen fangen auch in der Tiefe noch Licht
-      const own = v.next[1] === MobType.Irrlicht ? 1 : v.next[1] === MobType.Schlackenkoloss ? (flags & MobFlag.Grazing ? 0.4 : 0.85) : v.next[1] === MobType.Schattling ? 0.42 : v.next[1] === MobType.Nachtvogt ? 0.3 : v.next[1] === MobType.Glimmqualle || v.next[1] === MobType.Glutfalter ? 0.95 : v.next[1] === MobType.Fahlmotte ? 0.7 : v.next[1] === MobType.Fahlfalter ? 0.55 : v.next[1] === MobType.Silberling || v.next[1] === MobType.Riffling ? 0.45 : v.next[1] === MobType.Grottling ? 0.6 : v.next[1] === MobType.Kristallkrabbe ? 0.4 : 0;
+      const own = v.next[1] === MobType.Irrlicht ? 1 : v.next[1] === MobType.Brummel ? 0.5 : v.next[1] === MobType.Schlackenkoloss ? (flags & MobFlag.Grazing ? 0.4 : 0.85) : v.next[1] === MobType.Schattling ? 0.42 : v.next[1] === MobType.Nachtvogt ? 0.3 : v.next[1] === MobType.Glimmqualle || v.next[1] === MobType.Glutfalter ? 0.95 : v.next[1] === MobType.Fahlmotte ? 0.7 : v.next[1] === MobType.Fahlfalter ? 0.55 : v.next[1] === MobType.Silberling || v.next[1] === MobType.Riffling ? 0.45 : v.next[1] === MobType.Grottling ? 0.6 : v.next[1] === MobType.Kristallkrabbe ? 0.4 : 0;
       if (own) for (let i = 0; i < 3; i++) this.light[i] = Math.max(this.light[i], own);
       if (flags & MobFlag.Fire) {
         this.light[0] = Math.max(this.light[0], 1);

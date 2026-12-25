@@ -20,6 +20,7 @@ import {
   CHESTNUT,
   ROAST_CHESTNUT,
   SYRUP,
+  HONEY,
   TANG,
   DRIED_TANG,
   SEAGRASS,
@@ -78,6 +79,7 @@ add('fisch', 8, FISH_ITEMS.schlammwels, FISH_ITEMS.farnhecht, FISH_ITEMS.tiefena
 add('fisch', 16, FISH_ITEMS.bartkoenig);
 add('obst', 3, CHESTNUT, ROAST_CHESTNUT);
 add('gemuese', 2, TANG, DRIED_TANG, SEAGRASS);
+add('obst', 5, HONEY);
 ingredients.set(SYRUP, { taste: 'obst', value: 4, effect: Effect.Eile });
 spice(ASH_BLOOM, Effect.Feuerschutz);
 add('pilz', 3, BROWN_MUSHROOM);

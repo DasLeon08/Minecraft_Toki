@@ -8,6 +8,7 @@ import { canStand, findPath, pathWork } from './pathfind';
 import { MobType } from './registry';
 import type { Mob } from './Mob';
 import { thinkMoth, thinkPale } from './air';
+import { thinkBrummel } from './brummel';
 import { thinkFox } from './fox';
 import { thinkHopper } from './hopper';
 import { thinkPeddler, thinkToad } from './peddler';
@@ -511,6 +512,7 @@ export function think(sim: Sim, m: Mob): void {
   else if (m.def.brain === 'fahlfalter') thinkPale(sim, m);
   else if (m.def.brain === 'motte') sim.rim.thinkMoth(m);
   else if (m.def.brain === 'koloss') sim.forge.think(m);
+  else if (m.def.brain === 'brummel') thinkBrummel(sim, m);
   else if (m.def.brain === 'irrlicht') thinkWisp(sim, m);
   else if (m.def.brain === 'begleiter') thinkFox(sim, m);
   else if (m.def.brain === 'huepfer') thinkHopper(sim, m);

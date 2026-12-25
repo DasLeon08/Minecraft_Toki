@@ -55,7 +55,7 @@ test('eigene Melodie stanzen und in der Spieldose abspielen', async ({ page }) =
   await page.getByRole('button', { name: 'Halt' }).click();
   await page.getByRole('button', { name: 'Stanzen' }).click();
   await expect.poll(tune).toBeTruthy();
-  await expect(page.getByText('Eigene Melodie')).toBeVisible();
+  await expect(page.locator('.punch-panel')).toContainText('Eigene Melodie');
   const song = (await tune())!;
   // Schritt 0: C mit dem Kamm (Stimme 1), dazu Schlagwerk in Reihe 9
   expect(await page.evaluate((s) => (window as any).__bc.decodeTune(s), song)).toMatchObject({ tempo: 3, bars: 1, notes: 20 });

@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   AIR,
   BED,
+  CACTUS,
   CARPETS,
   CHESTS,
   defs,
   DIRT,
   FENCE_GATE,
+  FLOWER_POT,
   GLASS,
   GLIMM_DUST,
   GLIMM_LAMP,
@@ -18,6 +20,7 @@ import {
   LOOT_CHEST,
   OAK_DOOR,
   PISTON,
+  POT_PLANTS,
   REPEATER,
   SIGN,
   SPAWNER,
@@ -28,7 +31,9 @@ import {
   WALL_TORCH,
   WATER,
 } from '../src/registry/blocks';
-import { getItem } from '../src/registry/items';
+import { CANDLE, HIVE } from '../src/registry/blocksNacht';
+import { CANDLES, getItem } from '../src/registry/items';
+import { blockDrops } from '../src/registry/mining';
 import {
   blueprintCost,
   blueprintSize,
@@ -175,6 +180,29 @@ describe('Baupläne', () => {
     expect(p.goals.has('bauplan')).toBe(true);
   });
 
+  it('jeder Block kostet mindestens so viel, wie er beim Abbauen wieder hergibt', () => {
+    const cheap: string[] = [];
+    for (const d of defs) {
+      const id = d ? planBlock(d.id) : 0;
+      if (!id || id !== d.id) continue;
+      const cost = blueprintCost({ name: 'x', w: 1, h: 1, d: 1, cells: new Uint16Array([id]) });
+      if (!cost.size) continue; // zweite Hälfte von Tür oder Bett
+      for (const drop of blockDrops(id, null, () => 0.99)) {
+        // Erze, Laub und Ähnliches geben etwas anderes her; hier zählen nur Dinge, die man selbst hinstellt
+        if ((cost.get(drop.id) ?? 0) < drop.count && getItem(drop.id)?.block !== undefined && cost.has(d.item) && blockDrops(id, null, () => 0.99).some((o) => o.id === d.item)) cheap.push(`${d.key} → ${getItem(drop.id)!.key}`);
+      }
+    }
+    expect(cheap).toEqual([]);
+  });
+
+  it('Kerzen und bepflanzte Töpfe kosten alles, was darin steckt', () => {
+    const cost = (id: number) => [...blueprintCost({ name: 'x', w: 1, h: 1, d: 1, cells: new Uint16Array([planBlock(id)]) })];
+    expect(cost(CANDLE[3 * 6 + 5])).toEqual([[CANDLES[3], 3]]);
+    expect(planBlock(CANDLE[3 * 6 + 5])).toBe(CANDLE[3 * 6 + 2]);
+    expect(planBlock(HIVE[14])).toBe(HIVE[10]);
+    expect(cost(FLOWER_POT[POT_PLANTS.indexOf(CACTUS) + 1])).toEqual([[FLOWER_POT[0], 1], [CACTUS, 1]]);
+  });
+
   it('baut nicht in Spieler hinein und wartet, bis der Platz frei ist', () => {
     const { s, p, run, world } = setup();
     const b: Blueprint = { name: 'Block', w: 1, h: 2, d: 1, cells: new Uint16Array([STONE, STONE]) };
@@ -233,6 +261,7 @@ describe('Baupläne', () => {
     const text = encodeBlueprint(b);
     expect(text).not.toBeNull();
     expect(plan(decodeBlueprint(text)).cells).toEqual(cells);
-    expect([...blueprintCost(b).values()].reduce((a, n) => a + n, 0)).toBe(PLAN_MAX_BLOCKS);
+    expect(blueprintSize(b)).toBe(PLAN_MAX_BLOCKS);
+    expect([...blueprintCost(b).values()].reduce((a, n) => a + n, 0)).toBeGreaterThanOrEqual(PLAN_MAX_BLOCKS);
   });
 });

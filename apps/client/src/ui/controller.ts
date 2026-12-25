@@ -1,6 +1,6 @@
 /** Verbindet die Menüs mit Speicher und Spielsitzung. */
 import { signal } from '@preact/signals';
-import { decodeTune,
+import { decodeTune, stateOf,
   cleanRules,
   createGenerator,
   encodeFrame,
@@ -662,6 +662,11 @@ function exposeTestHooks(): void {
       return game?.generator.sample(x, z).biome ?? -1;
     },
     /** Art und Zustand eines Blocks (Wachstum, Richtung …). */
+    /** Zustand `n` des Blocks, zu dem dieses Item gehört. */
+    stateId(key: string, n: number) {
+      const id = getItemByKey(key)?.block ?? 0;
+      return stateOf(getBlock(id).base, n);
+    },
     blockInfo(x: number, y: number, z: number) {
       const d = getBlock(game?.world.getBlock(x, y, z) ?? 0);
       return { id: d.id, key: d.key, kind: d.kind, state: d.state };

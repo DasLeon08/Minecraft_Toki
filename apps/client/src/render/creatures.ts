@@ -845,3 +845,21 @@ MODELS[MobType.Schlackenkoloss] = [
     ...slag('schlacke', 'schlacke_kalt', { size: [5, 9, 5], pivot: [0, 15, 0], at: [11 * d, 33, 5], rot: (p) => [sag(p) * 0.42 + 0.25 - p.attack * 0.22, 0, d * -0.3] }),
   ]),
 ];
+
+/** Brummel: runder Pelz, winzige schwirrende Flügel, leuchtender Bauch; mit Blütenstaub hängen gelbe Höschen an den Beinen. */
+const buzz = (d: 1 | -1, lag: number) => (p: Pose): V3 => [0.15, 0, d * (0.55 + Math.sin(p.time * 46 + lag) * 0.62)];
+const hover = (p: Pose): number => Math.sin(p.time * 3.1) * 0.05;
+MODELS[MobType.Brummel] = [
+  { size: [6.4, 5.8, 4], pivot: [0, 3.6, -1.6], at: [0, 0, 0], side: s('brummel_pelz'), rot: (p) => [hover(p), 0, 0], tint: (p) => [0xffffff, 0xffe0c0, 0xf0ffd0, 0xffd8e4][p.variant & 3] },
+  { size: [7, 6.4, 2.2], pivot: [0, 3.6, 1.2], at: [0, 0, 0], side: s('brummel_dunkel'), rot: (p) => [hover(p), 0, 0] },
+  { size: [6.6, 6, 2.4], pivot: [0, 3.5, 3.3], at: [0, 0, 0], side: s('brummel_licht'), rot: (p) => [hover(p), 0, 0], grow: (p) => 0.15 + Math.sin(p.time * 2.4) * 0.2 },
+  { size: [5, 4.6, 1.8], pivot: [0, 3.3, 5.2], at: [0, 0, 0], side: s('brummel_dunkel'), rot: (p) => [hover(p), 0, 0] },
+  head([0, 3.8, -3.6], [0, 0, -1.4], [5, 4.6, 3.2], 'brummel_pelz', 'brummel_gesicht'),
+  ...([1, -1] as const).flatMap((d): Limb[] => [
+    head([0, 3.8, -3.6], [1.3 * d, 3.2, -2.2], [0.5, 2.4, 0.5], 'brummel_dunkel', undefined, { rot: (p) => [p.headPitch - 0.4, p.headYaw, -0.25 * d] }),
+    { size: [6, 0.3, 3.6], pivot: [1.4 * d, 6.4, -0.6], at: [3 * d, 0, 0], side: s('brummel_fluegel'), rot: buzz(d, 0) },
+    { size: [4.2, 0.3, 2.6], pivot: [1.4 * d, 6.2, 1.8], at: [2.1 * d, 0, 0], side: s('brummel_fluegel'), rot: buzz(d, 0.7) },
+    ...[-2, 0.4, 2.4].map((z, i): Limb => ({ size: [0.8, 1.8, 0.8], pivot: [2 * d, 1, z], at: [0, -0.7, 0], side: s('brummel_dunkel'), rot: (p) => [0.25 + Math.sin(p.time * 5 + i) * 0.1, 0, 0.3 * d] })),
+    { size: [1.8, 1.8, 2], pivot: [2.4 * d, 0.6, 2.2], at: [0, -0.4, 0], side: s('bluetenstaub'), show: (p) => p.sheared },
+  ]),
+];

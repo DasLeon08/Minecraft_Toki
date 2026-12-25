@@ -4,7 +4,7 @@
  * Flüssigkeiten und besondere Blöcke (Urgestein, Brutstein, Schatztruhen …) werden nie aufgenommen.
  */
 import { WORLD_HEIGHT } from '../constants';
-import { AIR, defs, DIRT, FARMLAND, FLUID_KIND, GRASS, LOOT_CHEST, PATH, SNOWY_GRASS, SPAWNER } from '../registry/blocks';
+import { AIR, defs, DIRT, FARMLAND, FLUID_KIND, GRASS, LOOT_CHEST, PATH, POT_PLANTS, SNOWY_GRASS, SPAWNER } from '../registry/blocks';
 import { getItem } from '../registry/items';
 import type { PlayerState } from './PlayerState';
 import { canStay, needsSupport, stateOf } from './placement';
@@ -74,6 +74,10 @@ export function planBlock(id: number): number {
     case 'linse':
     case 'furnace':
       return stateOf(d.base, s & 3);
+    case 'wabenkorb':
+      return stateOf(d.base, s - (s % 5));
+    case 'kerze':
+      return stateOf(d.base, s - (s % 6) + (s % 3));
     default:
       return id;
   }
@@ -106,6 +110,8 @@ export function rotateBlock(id: number, times: number): number {
       return group(6, 1);
     case 'fahne':
       return group(5, 1);
+    case 'wabenkorb':
+      return stateOf(d.base, (((Math.floor(s / 5) + r) & 3) * 5));
     case 'webstuhl':
     case 'spieldose':
       return four(4);
@@ -161,13 +167,20 @@ export function rotateBlueprint(b: Blueprint, times: number): Blueprint {
 /** Zweite Hälfte von Tür oder Bett: kostet nichts und steht nie allein. */
 const isPartner = (id: number): boolean => (defs[id].kind === 'door' && defs[id].state >= 8) || ((defs[id].kind === 'bed' || defs[id].kind === 'staender') && defs[id].state >= 4);
 
+/** Material für einen Block: Kerzen einzeln, im Blumentopf auch die Pflanze. */
+const materials = (id: number): [number, number][] => {
+  const d = defs[id];
+  if (d.kind === 'kerze') return [[d.item, (d.state % 3) + 1]];
+  if (d.kind === 'topf' && d.state) return [[d.item, 1], [defs[POT_PLANTS[d.state - 1]].item, 1]];
+  return [[d.item, 1]];
+};
+
 /** Benötigtes Material: Item → Anzahl. */
 export function blueprintCost(b: Blueprint): Map<number, number> {
   const out = new Map<number, number>();
   for (const id of b.cells) {
     if (id === AIR || isPartner(id)) continue;
-    const item = defs[id].item;
-    out.set(item, (out.get(item) ?? 0) + 1);
+    for (const [item, n] of materials(id)) out.set(item, (out.get(item) ?? 0) + n);
   }
   return out;
 }
@@ -450,10 +463,12 @@ export class Builder {
     }
     // Material erst jetzt verbrauchen: so geht nichts verloren, wenn die Baustelle abbricht
     if (p.mode !== 'creative') {
-      if (p.inventory.take(defs[u[0].id].item, 1) === 0) {
+      const need = materials(u[0].id);
+      if (need.some(([item, n]) => p.inventory.count(item) < n)) {
         j.skipped++;
         return;
       }
+      for (const [item, n] of need) p.inventory.take(item, n);
       p.dirty = true;
     }
     sim.placing = true;

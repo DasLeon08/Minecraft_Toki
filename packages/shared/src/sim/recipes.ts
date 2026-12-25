@@ -62,6 +62,7 @@ import {
   STAND,
   VITRINE,
   FLAG,
+  HIVE,
   MUSIC_BOX,
   LOOM,
   NACRE,
@@ -168,6 +169,8 @@ import {
   COLOSSUS_HAMMER,
   WORLD_CHART,
   NOTE_ROLL,
+  CANDLES,
+  WAX,
   SEA_ITEMS,
   COOKED_FISH,
   COOKED_GOLDBARSCH,
@@ -447,6 +450,10 @@ shaped(['shs', ' h ', 'ppp'], { s: STICK, h: LOGS, p: PLANKS }, STAND[0]);
 shaped(['ggg', 'glg', 'ppp'], { g: GLASS, l: LANTERN, p: PLANKS }, VITRINE[0]);
 shaped(['ppp', 'pcp', 'ppp'], { p: PAPER, c: COAL }, WORLD_CHART, 4);
 shaped(['sww', 'sww', 's  '], { s: STICK, w: WOOL }, FLAG[0]);
+shaped(['www', 'wsw', 'www'], { w: WHEAT_ITEM, s: STICK }, HIVE[0]);
+shaped(['t', 'w'], { t: THREAD, w: WAX }, CANDLES[0], 2);
+for (const [dye, color] of DYES) shapeless([CANDLES, dye], CANDLES[color]);
+shapeless([CANDLES[0], CANDLES[2]], CANDLES[1], 2);
 shaped(['p', 's', 'p'], { p: PAPER, s: STICK }, NOTE_ROLL, 2);
 shaped(['ppp', 'cgc', 'ppp'], { p: PLANKS, c: COPPER_INGOT, g: GOLD_INGOT }, MUSIC_BOX[0]);
 shaped(['tst', 'ptp', 'p p'], { t: THREAD, s: STICK, p: PLANKS }, LOOM[0]);

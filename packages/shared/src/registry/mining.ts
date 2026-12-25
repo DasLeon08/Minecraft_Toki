@@ -161,6 +161,10 @@ export function blockDrops(blockId: number, toolItem: number | null, rand: () =>
     case 'bed':
     case 'staender':
       return def.state >= 4 ? [] : one(def.item);
+    case 'wabenkorb':
+      return one(def.base);
+    case 'kerze':
+      return one(def.item, (def.state % 3) + 1);
     case 'fahne':
       // Die Fahne samt Muster liegt in der Block-Entity
       return [];

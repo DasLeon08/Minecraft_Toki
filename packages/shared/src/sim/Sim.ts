@@ -14,6 +14,7 @@ import type { ItemEntity, ItemEntitySnapshot } from '../entity/ItemEntity';
 import type { WorldGenerator } from '../gen/generator';
 import { EMBER_STONE, LEAF_PILE, ROPE, SEA_PLANT } from '../registry/blocksNacht';
 import { ventBelow } from '../physics/geyser';
+import { feedBrummel, openHive, tickHives } from '../mobs/brummel';
 import { Exhibits } from './exhibits';
 import { MusicBoxes } from './musicbox';
 import { weave } from './weaving';
@@ -834,6 +835,10 @@ export class Sim {
       this.mobs.useFox(p, m);
       return;
     }
+    if (m.def.brain === 'brummel') {
+      feedBrummel(this, p, m);
+      return;
+    }
     if (m.def.brain === 'rochen') {
       useRay(this, p, m);
       return;
@@ -1102,6 +1107,7 @@ export class Sim {
       const key = columnIndex(x & 15, y, z & 15);
       const type = blockEntityTypeFor(id);
       const gone = col.blockEntities.get(key);
+      if (gone?.type === 'wabenkorb' && type !== 'wabenkorb') openHive(this, gone, x, y, z);
       if (gone?.type === 'seilrolle' && type !== 'seilrolle') {
         col.blockEntities.delete(key);
         this.ropes.removed(x, y, z, gone.links);
@@ -1453,6 +1459,7 @@ export class Sim {
     this.lava.tick(this.time);
     tickRandom(this);
     tickFurnaces(this);
+    tickHives(this);
     this.itemManager.tick();
     this.objects.tick();
     this.mobs.tick();

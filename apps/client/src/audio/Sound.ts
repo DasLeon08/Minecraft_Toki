@@ -317,6 +317,9 @@ export class Sound {
         this.voice({ freq: 132 * k, len: 1.1, glide: [1.5, 0.8], type: 'sine', form: [240, 420], wobble: 3, vol: 0.55 }, x, y, z);
         setTimeout(() => this.voice({ freq: 198 * k, len: 0.8, glide: [0.8, 1.25], type: 'sine', form: [300, 520], wobble: 4, vol: 0.35 }, x, y, z), 700);
         return;
+      case MobType.Brummel:
+        // Zufriedenes Brummen, das in der Tonhöhe schaukelt
+        return this.voice({ freq: 118 * k, len: kind === 'idle' ? 0.7 : 0.35, glide: [1.18, 0.9], type: 'sawtooth', form: [520, 700], wobble: 34, vol: 0.16 }, x, y, z);
       case MobType.Schlackenkoloss:
         // Mahlendes Gestein und ein Grollen wie aus einem Hochofen
         this.burst('stone', 0.9, x, y, z, 0.28);

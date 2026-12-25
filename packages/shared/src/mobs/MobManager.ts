@@ -1,4 +1,5 @@
 /** Verwaltet alle Kreaturen einer Welt: Spawnen, Ticken, Schaden, Zucht, Speichern. */
+import { spawnBrummels } from './brummel';
 import { CaveZone } from '../gen/caves';
 import { geyserAt } from '../physics/geyser';
 import { GEYSER } from '../registry/blocksNacht';
@@ -95,6 +96,7 @@ export class MobManager {
       this.spawnAnimals();
       spawnWater(sim, Math.min(12, this.animalCap + 2));
       spawnMoths(sim);
+      spawnBrummels(sim);
       this.spawnCaveLife();
     }
     const day = !sim.isNight() && sim.weather === 0;
@@ -637,6 +639,7 @@ export class MobManager {
       m.sitting = def.brain === 'begleiter' && m.variant > 0 && !!d.sit;
       m.health = Math.max(1, Math.min(m.maxHealth, Number(d.health) || def.health));
       m.sheared = !!d.sheared;
+      m.nectar = Number.isInteger(d.nectar) && d.nectar! >= 0 && d.nectar! <= 6 ? d.nectar! : -1;
       if (d.seed) m.seed = d.seed | 0;
       m.profession = Number(d.profession) || 0;
       m.home = Array.isArray(d.home) && d.home.every(Number.isFinite) ? [d.home[0], d.home[1], d.home[2]] : null;
